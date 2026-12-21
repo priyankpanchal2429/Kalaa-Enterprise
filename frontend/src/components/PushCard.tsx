@@ -10,6 +10,83 @@ import {
 } from '@/lib/push';
 import { useApp } from '@/contexts/AppContext';
 
+export function PushMenuRow({ onDone }: { onDone?: () => void }) {
+  const { toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const supported = isPushSupported();
+  const ios = isIosDevice();
+  const standalone = isStandalonePwa();
+  const permission = supported ? Notification.permission : 'unsupported';
+  const enabled = supported && permission === 'granted';
+
+  const handleClick = async () => {
+    if (busy) return;
+    if (ios && !standalone) {
+      toast('Tap Share → Add to Home Screen in Safari to enable push alerts', 'info');
+      onDone?.();
+      return;
+    }
+    if (!supported) {
+      toast('Push notifications are not supported in this browser', 'info');
+      onDone?.();
+      return;
+    }
+    if (permission === 'denied') {
+      toast('Notifications are blocked in browser settings', 'error');
+      onDone?.();
+      return;
+    }
+    setBusy(true);
+    try {
+      if (enabled) {
+        await unsubscribeDeviceFromPush();
+        toast('Push notifications disabled', 'info');
+      } else {
+        await subscribeDeviceToPush();
+        toast('Push notifications enabled', 'success');
+      }
+      onDone?.();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const statusLabel =
+    ios && !standalone
+      ? 'Install'
+      : !supported
+        ? 'N/A'
+        : permission === 'denied'
+          ? 'Blocked'
+          : enabled
+            ? 'On'
+            : 'Off';
+
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={busy}
+      onClick={() => void handleClick()}
+      className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] disabled:opacity-60 cursor-pointer"
+    >
+      <span className="flex items-center gap-2.5">
+        {enabled ? (
+          <RiNotification3Line className="h-4 w-4 text-text-secondary" />
+        ) : (
+          <RiNotificationOffLine className="h-4 w-4 text-text-secondary" />
+        )}
+        <span>Push alerts</span>
+      </span>
+      <span className="text-caption-1-semibold text-text-secondary">
+        {busy ? '...' : statusLabel}
+      </span>
+    </button>
+  );
+}
+
 export function PushOptInCard() {
   const { toast } = useApp();
   const [busy, setBusy] = useState(false);

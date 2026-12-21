@@ -34,7 +34,6 @@ import {
   Textarea,
   orderStatusTone,
 } from '../../components/ui';
-import { PushOptInCard } from '../../components/PushCard';
 import { OrderVolumeChart } from '../../components/OrderVolumeChart';
 
 interface OrderSummary {
@@ -247,10 +246,6 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="lg:hidden">
-            <PushOptInCard />
-          </div>
-
           {/* Recent Orders */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
@@ -389,7 +384,6 @@ export function AdminDashboardPage() {
           </div>
 
           <OrderVolumeChart orders={stats.recentOrders} />
-          <PushOptInCard />
         </div>
       </div>
     </div>

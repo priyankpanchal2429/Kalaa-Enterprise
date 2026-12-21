@@ -21,6 +21,7 @@ import { Counter } from '@/components/base/badges/counter';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
 import { MobileDock } from '@/components/MobileDock';
 import { PullToRefresh } from '@/components/PullToRefresh';
+import { PushMenuRow } from '@/components/PushCard';
 import { useAppManifest } from '@/lib/useAppManifest';
 import { cx } from '@/utils/cx';
 
@@ -171,6 +172,7 @@ export function CustomerLayout() {
                   <RiNotification3Line className="h-4 w-4 text-text-secondary" />
                   <span>Notifications</span>
                 </button>
+                <PushMenuRow onDone={() => setMenuOpen(false)} />
                 <button
                   type="button"
                   role="menuitem"

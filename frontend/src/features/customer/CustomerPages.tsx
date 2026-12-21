@@ -352,8 +352,6 @@ export function CustomerHomePage() {
               <p className="mt-1 text-[12px] text-text-secondary">Completed</p>
             </Card>
           </div>
-
-          <PushOptInCard />
         </div>
 
         {/* Recent Orders */}
@@ -449,7 +447,6 @@ export function CustomerHomePage() {
         )}
 
         <OrderVolumeChart orders={data.recentOrders} />
-        <PushOptInCard />
       </div>
     </div>
   );

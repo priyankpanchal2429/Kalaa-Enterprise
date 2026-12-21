@@ -20,6 +20,7 @@ import { Avatar } from '@/components/base/avatar/avatar';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
 import { MobileDock } from '@/components/MobileDock';
 import { PullToRefresh } from '@/components/PullToRefresh';
+import { PushMenuRow } from '@/components/PushCard';
 import { useAppManifest } from '@/lib/useAppManifest';
 import { cx } from '@/utils/cx';
 
@@ -145,6 +146,7 @@ export function AdminLayout() {
                   <RiSettings3Line className="h-4 w-4 text-text-secondary" />
                   <span>Settings</span>
                 </button>
+                <PushMenuRow onDone={() => setMenuOpen(false)} />
                 <button
                   type="button"
                   role="menuitem"
