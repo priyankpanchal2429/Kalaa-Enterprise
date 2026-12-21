@@ -274,6 +274,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const triggerRefresh = useCallback(async () => {
     if (refreshing) return;
     setRefreshing(true);
+
+    // Check if a newer frontend bundle is deployed on Vercel; if so, reload to load new UI
+    try {
+      const currentScript = document
+        .querySelector('script[type="module"][src*="/assets/"]')
+        ?.getAttribute('src');
+      if (currentScript) {
+        const htmlPath = window.location.pathname.startsWith('/admin')
+          ? '/admin/index.html'
+          : '/index.html';
+        const resp = await fetch(`${htmlPath}?_=${Date.now()}`, { cache: 'no-store' });
+        if (resp.ok) {
+          const html = await resp.text();
+          if (!html.includes(currentScript)) {
+            window.location.reload();
+            return;
+          }
+        }
+      }
+    } catch {
+      // Offline or transient error — fall through to in-place data refresh
+    }
+
     setLiveTick((t) => t + 1);
     void refreshUser().catch(() => undefined);
     if ('serviceWorker' in navigator) {
