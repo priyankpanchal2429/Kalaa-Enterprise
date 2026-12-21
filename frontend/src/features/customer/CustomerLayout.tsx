@@ -102,33 +102,33 @@ export function CustomerLayout() {
 
       {/* Mobile PWA Header */}
       <header className="pt-safe z-30 shrink-0 bg-[var(--fintech-canvas)] lg:hidden">
-        <div className="app-gutter flex min-h-[54px] items-center justify-between gap-3 py-2">
+        <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 pb-2">
           <BrandLockup size="sm" />
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={toggleTheme}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
               aria-label="Toggle theme"
             >
               {theme === 'light' ? (
-                <RiMoonLine className="h-4 w-4" />
+                <RiMoonLine className="h-4.5 w-4.5" />
               ) : (
-                <RiSunLine className="h-4 w-4" />
+                <RiSunLine className="h-4.5 w-4.5" />
               )}
             </button>
             <button
               onClick={() => navigate('/customer/profile?tab=notifications')}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
               aria-label="Open notifications"
             >
-              <RiNotification3Line className="h-4 w-4" />
+              <RiNotification3Line className="h-4.5 w-4.5" />
             </button>
             <button
               onClick={() => navigate('/customer/products?cart=open')}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs cursor-pointer"
+              className="relative flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
               aria-label={`Open cart (${cartCount} items)`}
             >
-              <RiShoppingCart2Line className="h-4 w-4" />
+              <RiShoppingCart2Line className="h-4.5 w-4.5" />
               {cartCount > 0 && (
                 <span className="absolute -right-1 -top-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-status-rose-text px-1 text-[10px] font-semibold text-white tabular-nums">
                   {cartCount}

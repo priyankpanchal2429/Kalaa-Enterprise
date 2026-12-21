@@ -110,20 +110,20 @@ export function AdminLayout() {
 
       {/* Mobile PWA Header with Admin badge + 3-dot menu (Settings + Dark mode) */}
       <header className="pt-safe z-30 shrink-0 bg-[var(--fintech-canvas)] lg:hidden">
-        <div className="app-gutter flex min-h-[54px] items-center justify-between gap-3 py-2">
+        <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 pb-2">
           <BrandLockup size="sm" />
           <div className="relative flex shrink-0 items-center gap-2" ref={menuRef}>
-            <span className="rounded-full border border-border-default bg-[var(--fintech-surface)] px-2.5 py-0.5 text-caption-1-semibold text-text-secondary shadow-xs">
+            <span className="rounded-full border border-border-default bg-[var(--fintech-surface)] px-3 py-1 text-caption-1-semibold text-text-secondary shadow-xs">
               Admin
             </span>
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-colors cursor-pointer"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
               aria-label="Open menu"
               aria-expanded={menuOpen}
             >
-              <RiMore2Fill className="h-4.5 w-4.5" />
+              <RiMore2Fill className="h-5 w-5" />
             </button>
 
             {menuOpen && (

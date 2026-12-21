@@ -125,7 +125,7 @@ export function WelcomeAuthPage({
       </aside>
 
       {/* Auth Form Column */}
-      <div className="app-gutter flex min-h-dvh flex-col py-6 pt-safe pb-safe">
+      <div className="app-gutter pt-safe pb-safe flex min-h-dvh flex-col">
         <div className="mx-auto flex w-full max-w-md justify-end">
           <ThemeToggle collapsed className="rounded-full border border-border-default bg-[var(--fintech-surface)] shadow-xs" />
         </div>

@@ -525,7 +525,7 @@ export function AdminOrdersPage() {
     <div className="space-y-4">
       <h1 className="text-[24px] font-bold">Orders</h1>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {filters.map((f) => (
           <button
             key={f}

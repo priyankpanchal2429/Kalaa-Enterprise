@@ -83,6 +83,12 @@
   animation: fadeSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-page {
+    animation: none;
+  }
+}
+
 .fintech-dock {
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(18px) saturate(160%);
@@ -125,21 +131,21 @@
 }
 
 .pwa-main-scroll {
-  padding-top: 16px;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  padding-top: 12px;
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 1024px) {
   .pwa-main-scroll {
-    padding-top: 24px;
+    padding-top: 20px;
     padding-bottom: 40px;
   }
 }
 
 .pt-safe {
-  padding-top: max(10px, env(safe-area-inset-top));
+  padding-top: max(12px, env(safe-area-inset-top));
 }
 
 .pb-safe {
-  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
 }

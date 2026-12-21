@@ -48,7 +48,7 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="app-gutter flex min-h-dvh flex-col justify-between bg-[var(--fintech-canvas)] py-6 pt-safe pb-safe">
+    <div className="app-gutter pt-safe pb-safe flex min-h-dvh flex-col justify-between bg-[var(--fintech-canvas)]">
       {/* Top Bar: Admin badge next to Dark Mode icon */}
       <div className="mx-auto flex w-full max-w-sm items-center justify-end gap-2">
         <span className="rounded-full border border-border-default bg-[var(--fintech-surface)] px-3 py-1 text-caption-1-semibold text-text-secondary shadow-xs">
