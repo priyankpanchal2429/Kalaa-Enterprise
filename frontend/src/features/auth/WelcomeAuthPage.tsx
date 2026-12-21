@@ -112,7 +112,7 @@ export function WelcomeAuthPage({
       </aside>
 
       {/* Auth Form Column */}
-      <div className="flex min-h-dvh flex-col px-4 py-6 pt-safe pb-safe lg:px-12">
+      <div className="app-gutter flex min-h-dvh flex-col py-6 pt-safe pb-safe">
         <div className="mx-auto flex w-full max-w-md justify-end">
           <button
             onClick={toggleTheme}

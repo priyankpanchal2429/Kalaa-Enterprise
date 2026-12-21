@@ -46,7 +46,7 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-grouped)] px-4 py-6 pt-safe pb-safe">
+    <div className="app-gutter flex min-h-dvh flex-col bg-[var(--bg-grouped)] py-6 pt-safe pb-safe">
       <div className="mx-auto flex w-full max-w-sm justify-end">
         <button
           onClick={toggleTheme}

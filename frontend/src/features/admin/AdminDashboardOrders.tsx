@@ -84,7 +84,7 @@ export function AdminDashboardPage() {
   if (!stats) return null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-[20px] font-semibold tracking-[-0.01em] lg:text-[24px]">Dashboard</h1>
         {stats.pendingApprovals > 0 && (

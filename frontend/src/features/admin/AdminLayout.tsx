@@ -91,7 +91,7 @@ export function AdminLayout() {
           isIosStandalone ? 'pwa-ios-header' : 'pt-safe'
         }`}
       >
-        <div className="flex h-16 items-center justify-between gap-3 px-4">
+        <div className="app-gutter flex h-16 items-center justify-between gap-3">
           <BrandLockup size="sm" badge="Admin" />
           <button
             onClick={toggleTheme}
@@ -108,12 +108,12 @@ export function AdminLayout() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 overflow-y-auto overscroll-y-contain px-4 pt-4 pb-28 lg:overflow-visible lg:px-8 lg:py-8 lg:pb-10">
+      <main className="app-gutter pwa-main-scroll mx-auto w-full max-w-7xl flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible">
         <Outlet />
       </main>
 
-      {/* Floating Pill Mobile Bottom Navigation with soft bottom fade veil */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center bg-gradient-to-t from-[var(--bg-grouped)] via-[var(--bg-grouped)]/90 to-transparent px-3 pt-6 pb-safe lg:hidden">
+      {/* Floating Pill Mobile Bottom Navigation with clean bottom fade veil */}
+      <div className="pwa-dock-veil pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center pb-safe lg:hidden">
         <nav
           aria-label="Admin mobile navigation"
           className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--separator)] bg-[var(--bg-grouped)] p-1.5 shadow-[var(--shadow-dock)]"

@@ -4,7 +4,7 @@
  * falling back to cache/offline.html only when offline.
  */
 
-const SHELL_CACHE = 'ke-shell-v8';
+const SHELL_CACHE = 'ke-shell-v9';
 const STATIC_ASSETS = [
   '/offline.html',
   '/manifest.webmanifest',
