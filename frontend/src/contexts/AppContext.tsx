@@ -280,26 +280,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (refreshing) return;
       setRefreshing(true);
 
-      if ('caches' in window) {
-        await caches
-          .keys()
-          .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
-          .catch(() => undefined);
-      }
-
-      if ('serviceWorker' in navigator) {
-        await navigator.serviceWorker
-          .getRegistration()
-          .then((reg) => reg?.update())
-          .catch(() => undefined);
-      }
-
       if (opts?.reloadPage && navigator.onLine) {
+        if ('caches' in window) {
+          await caches
+            .keys()
+            .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+            .catch(() => undefined);
+        }
         window.location.reload();
         return;
       }
 
-      // Check if a newer frontend bundle is deployed on Vercel; if so, reload to load new UI
+      // Check if a newer frontend bundle is deployed on Vercel; if so, clear cache & reload
       try {
         const currentScript = document
           .querySelector('script[type="module"][src*="/assets/"]')
@@ -312,6 +304,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (resp.ok) {
             const html = await resp.text();
             if (!html.includes(currentScript)) {
+              if ('caches' in window) {
+                await caches
+                  .keys()
+                  .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+                  .catch(() => undefined);
+              }
               window.location.reload();
               return;
             }
@@ -319,6 +317,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       } catch {
         // Offline or transient error — fall through to in-place data refresh
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker
+          .getRegistration()
+          .then((reg) => reg?.update())
+          .catch(() => undefined);
       }
 
       setLiveTick((t) => t + 1);

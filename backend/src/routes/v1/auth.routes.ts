@@ -23,6 +23,11 @@ import { validateBody } from '../../middleware/validate.js';
 
 export const authRouter = Router();
 
+authRouter.use((_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  next();
+});
+
 authRouter.post(
   '/register',
   authRateLimiter,
@@ -89,7 +94,9 @@ authRouter.post(
         data: { accessToken: result.accessToken, user: result.user },
       });
     } catch (err) {
-      clearRefreshCookie(res);
+      if (err instanceof AppError && err.statusCode === 401 && err.code !== 'REFRESH_RETRY') {
+        clearRefreshCookie(res);
+      }
       throw err;
     }
   }),

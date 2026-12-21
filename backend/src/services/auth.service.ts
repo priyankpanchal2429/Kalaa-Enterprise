@@ -224,6 +224,64 @@ export class AuthService {
     };
   }
 
+  private static async rotateSessionForActor(opts: {
+    actorType: 'ADMIN' | 'CUSTOMER';
+    actorId: string;
+    role: Role;
+    tokens: IRefreshTokenEntry[];
+    jtiHash: string;
+    now: Date;
+    meta?: { userAgent?: string; ip?: string };
+    clearAllTokens: () => Promise<void>;
+    saveTokens: (remaining: IRefreshTokenEntry[]) => Promise<void>;
+  }) {
+    const { actorType, actorId, role, tokens, jtiHash, now, meta, clearAllTokens, saveTokens } = opts;
+
+    let matched = tokens.find((t) => t.jtiHash === jtiHash && t.expiresAt > now);
+    if (!matched) {
+      const reusedSession = tokens.find((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
+      if (reusedSession) {
+        const msSinceRotation = now.getTime() - new Date(reusedSession.lastActiveAt ?? 0).getTime();
+        if (msSinceRotation > 15_000) {
+          await clearAllTokens();
+          await AuditService.log({
+            actorType,
+            actorId,
+            action: 'SESSION_COMPROMISE_DETECTED',
+            ip: meta?.ip,
+            userAgent: meta?.userAgent,
+          });
+          throw AppError.unauthorized(
+            'Suspicious session activity detected. Please sign in again.',
+            'SESSION_REVOKED',
+          );
+        }
+        // Concurrent reload or aborted previous refresh within 15s grace window: rotate seamlessly
+        matched = reusedSession;
+      }
+    }
+
+    if (!matched) throw AppError.unauthorized('Refresh token revoked or expired');
+
+    const next = signRefreshToken(actorId, role);
+    const remaining = tokens.filter(
+      (t) => t.sessionId !== matched.sessionId && t.jtiHash !== matched.jtiHash && t.expiresAt > now,
+    );
+    remaining.push({
+      sessionId: matched.sessionId || crypto.randomUUID(),
+      jtiHash: sha256(next.jti),
+      prevJtiHash: jtiHash,
+      deviceLabel: parseDeviceLabel(meta?.userAgent ?? matched.userAgent),
+      userAgent: meta?.userAgent ?? matched.userAgent,
+      ip: meta?.ip ?? matched.ip,
+      lastActiveAt: now,
+      expiresAt: next.expiresAt,
+      createdAt: matched.createdAt ?? now,
+    });
+    await saveTokens(remaining);
+    return next;
+  }
+
   static async rotateRefreshToken(rawToken: string, meta?: { userAgent?: string; ip?: string }) {
     let payload;
     try {
@@ -239,41 +297,21 @@ export class AuthService {
       const admin = await AdminModel.findById(payload.sub).select('+refreshTokens');
       if (!admin || !admin.isActive) throw AppError.unauthorized('Invalid session');
 
-      // Reuse / compromise detection (15s grace window avoids false wipes from concurrent tab/PWA retries)
-      const reusedSession = admin.refreshTokens.find((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
-      if (reusedSession) {
-        const msSinceRotation = now.getTime() - new Date(reusedSession.lastActiveAt ?? 0).getTime();
-        if (msSinceRotation > 15_000) {
+      const next = await this.rotateSessionForActor({
+        actorType: 'ADMIN',
+        actorId: admin._id.toString(),
+        role: ROLES.SUPER_ADMIN,
+        tokens: admin.refreshTokens,
+        jtiHash,
+        now,
+        meta,
+        clearAllTokens: async () => {
           await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } });
-          await AuditService.log({
-            actorType: 'ADMIN',
-            actorId: admin._id.toString(),
-            action: 'SESSION_COMPROMISE_DETECTED',
-            ip: meta?.ip,
-            userAgent: meta?.userAgent,
-          });
-          throw AppError.unauthorized('Suspicious session activity detected. Please sign in again.', 'SESSION_REVOKED');
-        }
-        throw AppError.unauthorized('Concurrent session refresh, please retry', 'REFRESH_RETRY');
-      }
-
-      const current = admin.refreshTokens.find((t) => t.jtiHash === jtiHash && t.expiresAt > now);
-      if (!current) throw AppError.unauthorized('Refresh token revoked or expired');
-
-      const next = signRefreshToken(admin._id.toString(), ROLES.SUPER_ADMIN);
-      const remaining = admin.refreshTokens.filter((t) => t.jtiHash !== jtiHash && t.expiresAt > now);
-      remaining.push({
-        sessionId: current.sessionId || crypto.randomUUID(),
-        jtiHash: sha256(next.jti),
-        prevJtiHash: jtiHash,
-        deviceLabel: parseDeviceLabel(meta?.userAgent ?? current.userAgent),
-        userAgent: meta?.userAgent ?? current.userAgent,
-        ip: meta?.ip ?? current.ip,
-        lastActiveAt: now,
-        expiresAt: next.expiresAt,
-        createdAt: current.createdAt ?? now,
+        },
+        saveTokens: async (remaining) => {
+          await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: remaining } });
+        },
       });
-      await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: remaining } });
 
       return {
         accessToken: signAccessToken({ sub: admin._id.toString(), role: ROLES.SUPER_ADMIN, name: admin.name }),
@@ -294,41 +332,21 @@ export class AuthService {
       throw AppError.unauthorized('Account is no longer active');
     }
 
-    // Reuse / compromise detection (15s grace window avoids false wipes from concurrent tab/PWA retries)
-    const reusedSession = customer.refreshTokens.find((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
-    if (reusedSession) {
-      const msSinceRotation = now.getTime() - new Date(reusedSession.lastActiveAt ?? 0).getTime();
-      if (msSinceRotation > 15_000) {
+    const next = await this.rotateSessionForActor({
+      actorType: 'CUSTOMER',
+      actorId: customer._id.toString(),
+      role: ROLES.CUSTOMER,
+      tokens: customer.refreshTokens,
+      jtiHash,
+      now,
+      meta,
+      clearAllTokens: async () => {
         await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: [] } });
-        await AuditService.log({
-          actorType: 'CUSTOMER',
-          actorId: customer._id.toString(),
-          action: 'SESSION_COMPROMISE_DETECTED',
-          ip: meta?.ip,
-          userAgent: meta?.userAgent,
-        });
-        throw AppError.unauthorized('Suspicious session activity detected. Please sign in again.', 'SESSION_REVOKED');
-      }
-      throw AppError.unauthorized('Concurrent session refresh, please retry', 'REFRESH_RETRY');
-    }
-
-    const current = customer.refreshTokens.find((t) => t.jtiHash === jtiHash && t.expiresAt > now);
-    if (!current) throw AppError.unauthorized('Refresh token revoked or expired');
-
-    const next = signRefreshToken(customer._id.toString(), ROLES.CUSTOMER);
-    const remaining = customer.refreshTokens.filter((t) => t.jtiHash !== jtiHash && t.expiresAt > now);
-    remaining.push({
-      sessionId: current.sessionId || crypto.randomUUID(),
-      jtiHash: sha256(next.jti),
-      prevJtiHash: jtiHash,
-      deviceLabel: parseDeviceLabel(meta?.userAgent ?? current.userAgent),
-      userAgent: meta?.userAgent ?? current.userAgent,
-      ip: meta?.ip ?? current.ip,
-      lastActiveAt: now,
-      expiresAt: next.expiresAt,
-      createdAt: current.createdAt ?? now,
+      },
+      saveTokens: async (remaining) => {
+        await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: remaining } });
+      },
     });
-    await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: remaining } });
 
     return {
       accessToken: signAccessToken({ sub: customer._id.toString(), role: ROLES.CUSTOMER, name: customer.name }),

@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
-import type { Response } from 'express';
+import type { CookieOptions, Response } from 'express';
 import type { Role } from '@kalaa/shared';
 import { env } from '../config/env.js';
 
@@ -45,21 +45,28 @@ export function verifyRefreshToken(token: string): RefreshTokenPayload {
   return decoded as RefreshTokenPayload;
 }
 
+function getRefreshCookieOptions(res: Response): CookieOptions {
+  // Vercel rewrites proxy /api/* same-origin; prefer Lax on first-party requests so iOS Safari PWA retains cookies.
+  const isVercelProxy = Boolean(res.req?.headers?.['x-vercel-id']);
+  const sameSite: CookieOptions['sameSite'] = isVercelProxy ? 'lax' : env.COOKIE_SAME_SITE;
+  const secure =
+    env.COOKIE_SECURE || env.NODE_ENV === 'production' || sameSite === 'none';
+
+  return {
+    httpOnly: true,
+    secure,
+    sameSite,
+    path: '/api/v1/auth',
+  };
+}
+
 export function setRefreshCookie(res: Response, token: string, expiresAt: Date): void {
   res.cookie(REFRESH_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: env.COOKIE_SECURE,
-    sameSite: env.COOKIE_SAME_SITE,
-    path: '/api/v1/auth',
+    ...getRefreshCookieOptions(res),
     expires: expiresAt,
   });
 }
 
 export function clearRefreshCookie(res: Response): void {
-  res.clearCookie(REFRESH_COOKIE_NAME, {
-    httpOnly: true,
-    secure: env.COOKIE_SECURE,
-    sameSite: env.COOKIE_SAME_SITE,
-    path: '/api/v1/auth',
-  });
+  res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieOptions(res));
 }
