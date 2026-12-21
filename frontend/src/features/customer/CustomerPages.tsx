@@ -15,12 +15,15 @@ import {
   RiSunLine,
   RiArrowDownSLine,
   RiArrowRightSLine,
+  RiCheckDoubleLine,
   RiComputerLine,
   RiEqualizerLine,
   RiEyeLine,
   RiEyeOffLine,
   RiLockPasswordLine,
   RiNotification3Line,
+  RiShoppingBag3Line,
+  RiTruckLine,
   RiWallet3Line,
 } from '@remixicon/react';
 import {
@@ -49,7 +52,7 @@ import {
 } from '../../components/ui';
 import { PushPreferenceRow } from '../../components/PushCard';
 import { SessionsCard, type SessionRow } from '../../components/SessionsCard';
-import { OrderVolumeChart } from '../../components/OrderVolumeChart';
+import { DesktopAnalyticsChart } from '../../components/DesktopAnalyticsChart';
 
 /* ─── Types ───────────────────────────────────────────────────────────────── */
 
@@ -137,37 +140,36 @@ export function CustomerHomePage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      {/* Top Pill Search Bar */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          navigate(
-            quickSearch.trim()
-              ? `/customer/products?q=${encodeURIComponent(quickSearch.trim())}`
-              : '/customer/products',
-          );
-        }}
-        className="flex items-center gap-2 rounded-full bg-[var(--fintech-surface)] p-1.5 pl-4 shadow-[var(--fintech-card-shadow)]"
-      >
-        <RiSearchLine className="h-4 w-4 shrink-0 text-text-tertiary" />
-        <input
-          value={quickSearch}
-          onChange={(e) => setQuickSearch(e.target.value)}
-          placeholder="Search products or SKU"
-          className="h-9 flex-1 bg-transparent text-[14px] text-text-primary placeholder:text-text-placeholder outline-none"
-        />
-        <button
-          type="submit"
-          aria-label="Browse and filter products"
-          className="fintech-black-card flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-opacity hover:opacity-90 cursor-pointer"
+      {/* MOBILE CUSTOMER HOME (preserved intact) */}
+      <div className="space-y-4 lg:hidden">
+        {/* Top Pill Search Bar */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            navigate(
+              quickSearch.trim()
+                ? `/customer/products?q=${encodeURIComponent(quickSearch.trim())}`
+                : '/customer/products',
+            );
+          }}
+          className="flex items-center gap-2 rounded-full bg-[var(--fintech-surface)] p-1.5 pl-4 shadow-[var(--fintech-card-shadow)]"
         >
-          <RiEqualizerLine className="h-4 w-4" />
-        </button>
-      </form>
+          <RiSearchLine className="h-4 w-4 shrink-0 text-text-tertiary" />
+          <input
+            value={quickSearch}
+            onChange={(e) => setQuickSearch(e.target.value)}
+            placeholder="Search products or SKU"
+            className="h-9 flex-1 bg-transparent text-[14px] text-text-primary placeholder:text-text-placeholder outline-none"
+          />
+          <button
+            type="submit"
+            aria-label="Browse and filter products"
+            className="fintech-black-card flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-opacity hover:opacity-90 cursor-pointer"
+          >
+            <RiEqualizerLine className="h-4 w-4" />
+          </button>
+        </form>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
-        {/* Left 7 Columns: Glossy Account Card + Paid Progress + Recent Orders */}
-        <div className="space-y-4 lg:col-span-7 lg:space-y-5">
         {/* Glossy Black Balance Card */}
         <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:rounded-3xl sm:p-6">
           <div className="flex items-start justify-between gap-3">
@@ -223,12 +225,12 @@ export function CustomerHomePage() {
         </div>
 
         {/* Paid Ratio Progress Bar */}
-        <div className="space-y-2 px-0.5 lg:rounded-[20px] lg:bg-[var(--fintech-surface)] lg:p-5 lg:shadow-[var(--fintech-card-shadow)]">
+        <div className="space-y-2 px-0.5">
           <div className="flex items-center justify-between text-[13px] font-semibold text-text-primary">
             <span>Paid Balance</span>
             <span className="tabular-nums">{paidPct}%</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full border border-border-default bg-[var(--fintech-surface)] lg:border-0 lg:bg-[var(--fintech-surface-soft)]">
+          <div className="h-2 w-full overflow-hidden rounded-full border border-border-default bg-[var(--fintech-surface)]">
             <div
               className="h-full rounded-full bg-text-primary transition-[width] duration-500"
               style={{ width: `${paidPct}%` }}
@@ -237,7 +239,7 @@ export function CustomerHomePage() {
         </div>
 
         {/* Mobile Account Overview Bento Card */}
-        <div className="space-y-3 rounded-[22px] bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)] lg:hidden">
+        <div className="space-y-3 rounded-[22px] bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)]">
           <div className="flex items-center justify-between px-0.5">
             <span className="text-[13px] font-semibold text-text-primary">Account Overview</span>
             <span className="text-[11px] font-medium text-text-secondary">
@@ -299,7 +301,7 @@ export function CustomerHomePage() {
         </div>
 
         {/* Mobile Tracking + Counts */}
-        <div className="space-y-4 lg:hidden">
+        <div className="space-y-4">
           {activeOrder && (
             <div className="space-y-2.5">
               <h2 className="px-1 text-[16px] font-semibold">Current tracking</h2>
@@ -352,7 +354,7 @@ export function CustomerHomePage() {
           </div>
         </div>
 
-        {/* Recent Orders */}
+        {/* Mobile Recent Orders */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-[17px] font-semibold">Recent Orders</h2>
@@ -397,55 +399,237 @@ export function CustomerHomePage() {
         </div>
       </div>
 
-      {/* Right 5 Columns (Desktop): 2x2 Bento KPIs + Active Tracking + Volume Chart + Push */}
-      <div className="hidden space-y-5 lg:col-span-5 lg:block">
-        <div className="grid grid-cols-2 gap-3.5">
+      {/* DESKTOP EDITORIAL PORTAL */}
+      <div className="hidden space-y-5 lg:block">
+        {/* Row 1: 4-Column KPI Strip */}
+        <section className="grid grid-cols-4 gap-4">
+          <div className="fintech-black-card rounded-2xl p-5 shadow-md">
+            <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
+              <span>Outstanding Balance</span>
+              <button
+                type="button"
+                onClick={() => setHideBalance((v) => !v)}
+                aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
+                className="flex h-6 w-6 items-center justify-center rounded-full text-white/75 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                {hideBalance ? <RiEyeLine className="h-3.5 w-3.5" /> : <RiEyeOffLine className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+              {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} compact animate />}
+            </div>
+            <div className="mt-3 flex items-center justify-between text-[12px] text-white/65">
+              <span>Account statement</span>
+              <span className="doc-code">{paidPct}% paid</span>
+            </div>
+          </div>
+
           <div
             onClick={() => navigate('/customer/orders')}
             role="button"
             tabIndex={0}
-            className="fintech-black-card cursor-pointer rounded-2xl p-4 shadow-xs transition-opacity hover:opacity-95"
+            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
           >
-            <p className="text-[26px] font-semibold leading-none text-white tabular-nums">
-              {data.pendingOrders}
-            </p>
-            <p className="mt-2 text-[12.5px] text-white/75">Active orders</p>
+            <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+              <span>Total Purchases</span>
+              <RiShoppingBag3Line className="h-4 w-4 text-text-tertiary" />
+            </div>
+            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+              {hideBalance ? '₹ ••••••' : <Money paise={data.totalBilledPaise} compact animate />}
+            </div>
+            <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+              <span>{data.totalOrders} total orders</span>
+              <span className="font-semibold text-text-secondary">{data.completedOrders} completed</span>
+            </div>
           </div>
-          <Card className="p-4" onClick={() => navigate('/customer/orders')}>
-            <p className="text-[26px] font-semibold leading-none tabular-nums">{data.totalOrders}</p>
-            <p className="mt-2 text-[12.5px] text-text-secondary">Total orders</p>
-          </Card>
-          <Card className="p-4" onClick={() => navigate('/customer/orders')}>
-            <p className="text-[26px] font-semibold leading-none tabular-nums">{data.completedOrders}</p>
-            <p className="mt-2 text-[12.5px] text-text-secondary">Completed</p>
-          </Card>
-          <Card className="p-4" onClick={() => navigate('/customer/payments')}>
-            <p className="text-[22px] font-semibold leading-none tabular-nums">
-              <Money paise={data.totalPaidPaise} compact />
-            </p>
-            <p className="mt-2 text-[12.5px] text-text-secondary">Total paid</p>
-          </Card>
-        </div>
 
-        {activeOrder && (
-          <Card onClick={() => navigate('/customer/orders')} className="space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[12px] text-text-secondary">Current tracking</p>
-                <div className="mt-0.5">
-                  <CopyCode code={activeOrder.orderNumber} />
+          <div
+            onClick={() => navigate('/customer/payments')}
+            role="button"
+            tabIndex={0}
+            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
+          >
+            <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+              <span>Total Paid</span>
+              <RiCheckDoubleLine className="h-4 w-4 text-text-tertiary" />
+            </div>
+            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+              {hideBalance ? '₹ ••••••' : <Money paise={data.totalPaidPaise} compact animate />}
+            </div>
+            <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+              <span>Verified ledger receipts</span>
+              <span className="font-semibold text-status-lime-text">Up to date</span>
+            </div>
+          </div>
+
+          <div
+            onClick={() => navigate('/customer/orders')}
+            role="button"
+            tabIndex={0}
+            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
+          >
+            <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+              <span>Active Shipments</span>
+              <RiTruckLine className="h-4 w-4 text-text-tertiary" />
+            </div>
+            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+              {data.pendingOrders} Active
+            </div>
+            <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+              <span>{data.completedOrders} delivered</span>
+              <span className="font-semibold text-text-primary">Track live</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Row 2: 8-Col Purchase Trend + 4-Col Current Delivery Tracking */}
+        <section className="grid grid-cols-12 items-stretch gap-4">
+          <div className="col-span-8">
+            <DesktopAnalyticsChart
+              orders={data.recentOrders}
+              title="Order History & Spend"
+              subtitle="Recent wholesale order totals"
+            />
+          </div>
+
+          <div className="col-span-4 flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+            {activeOrder ? (
+              <>
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[12px] font-medium text-text-secondary">
+                        Current Delivery Tracking
+                      </p>
+                      <div className="mt-1">
+                        <CopyCode code={activeOrder.orderNumber} />
+                      </div>
+                    </div>
+                    <Badge tone={orderStatusTone(activeOrder.status)}>
+                      {ORDER_STATUS_LABELS[activeOrder.status]}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-[13px]">
+                    <span className="text-text-secondary">Order total</span>
+                    <span className="font-semibold text-text-primary">
+                      <Money paise={activeOrder.totalPaise} />
+                    </span>
+                  </div>
+                  <OrderStepper status={activeOrder.status} />
+                </div>
+                <Button
+                  className="mt-4 w-full"
+                  onClick={() => navigate(`/customer/orders/${activeOrder._id}`)}
+                >
+                  Track Full Details
+                </Button>
+              </>
+            ) : (
+              <div className="flex h-full flex-col justify-between">
+                <div>
+                  <h3 className="text-[15px] font-semibold text-text-primary">
+                    Quick Catalogue Search
+                  </h3>
+                  <p className="mt-1 text-[12.5px] text-text-secondary">
+                    No active shipments in transit. Browse wholesale items to place a new order.
+                  </p>
+                </div>
+                <div className="mt-4 space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[12px] font-semibold">
+                      <span>Paid Balance Ratio</span>
+                      <span className="tabular-nums">{paidPct}%</span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--fintech-surface-soft)]">
+                      <div
+                        className="h-full rounded-full bg-text-primary transition-[width] duration-500"
+                        style={{ width: `${paidPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <Button className="w-full" onClick={() => navigate('/customer/products')}>
+                    Browse Products
+                  </Button>
                 </div>
               </div>
-              <Badge tone={orderStatusTone(activeOrder.status)}>
-                {ORDER_STATUS_LABELS[activeOrder.status]}
-              </Badge>
-            </div>
-            <OrderStepper status={activeOrder.status} />
-          </Card>
-        )}
+            )}
+          </div>
+        </section>
 
-        <OrderVolumeChart orders={data.recentOrders} />
-      </div>
+        {/* Row 3: Full-Width Recent Orders Table */}
+        <section className="overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+            <div>
+              <h2 className="text-[15px] font-semibold text-text-primary">Recent Orders</h2>
+              <p className="text-[12px] text-text-secondary">
+                Click any order to view item breakdown, delivery timeline, and invoice PDF
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/customer/orders')}
+              className="inline-flex items-center gap-1 rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)] px-3 py-1.5 text-[12.5px] font-medium text-text-primary transition-opacity hover:opacity-85 cursor-pointer"
+            >
+              All orders <RiArrowRightSLine className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {data.recentOrders.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                icon={<RiBox3Line className="h-6 w-6" />}
+                title="No orders yet"
+                description="Browse the wholesale catalogue to place your first order."
+                action={<Button onClick={() => navigate('/customer/products')}>Browse Products</Button>}
+              />
+            </div>
+          ) : (
+            <table className="w-full text-left text-[13.5px]">
+              <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                <tr>
+                  <th className="px-5 py-3">Order ID</th>
+                  <th className="px-5 py-3">Date</th>
+                  <th className="px-5 py-3">Payment</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Total Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-separator-border">
+                {data.recentOrders.map((order) => (
+                  <tr
+                    key={order._id}
+                    onClick={() => navigate(`/customer/orders/${order._id}`)}
+                    className="cursor-pointer transition-colors hover:bg-[var(--fintech-surface-soft)]/70"
+                  >
+                    <td className="doc-code px-5 py-3.5 font-semibold text-text-primary">
+                      {order.orderNumber}
+                    </td>
+                    <td className="px-5 py-3.5 text-text-secondary tabular-nums">
+                      {new Date(order.createdAt).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={orderStatusTone(order.paymentStatus)}>
+                        {PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={orderStatusTone(order.status)}>
+                        {ORDER_STATUS_LABELS[order.status] ?? order.status}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-semibold tabular-nums">
+                      <Money paise={order.totalPaise} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
       </div>
     </div>
   );
@@ -627,12 +811,16 @@ export function CustomerProductsPage() {
           description="Try a different search term or category."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
           {products.map((p) => {
             const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
             return (
-              <Card key={p._id} onClick={() => openProduct(p)} className="flex gap-4 p-4">
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-background-secondary-default">
+              <Card
+                key={p._id}
+                onClick={() => openProduct(p)}
+                className="flex gap-4 border border-border-default/70 p-4 lg:flex-col lg:gap-3"
+              >
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[var(--fintech-surface-soft)] lg:h-36 lg:w-full">
                   {p.images[0]?.url ? (
                     <img
                       src={p.images[0].url}
@@ -643,9 +831,9 @@ export function CustomerProductsPage() {
                     <RiBox3Line className="h-7 w-7 text-text-secondary" />
                   )}
                 </div>
-                <div className="flex min-w-0 flex-1 flex-col justify-between">
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
                   <div>
-                    <p className="truncate text-[15px] font-semibold">{p.name}</p>
+                    <p className="truncate text-[15px] font-semibold text-text-primary">{p.name}</p>
                     <p className="text-[12px] text-text-secondary">
                       {p.brand ? `${p.brand} · ` : ''}
                       MOQ {p.minOrderQty} {p.unit}
@@ -657,7 +845,7 @@ export function CustomerProductsPage() {
                     )}
                   </div>
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-[15px] font-bold">
+                    <span className="text-[15px] font-bold tabular-nums">
                       <Money paise={displayPrice} />
                       <span className="text-[11px] font-normal text-text-secondary">
                         /{p.unit}
@@ -906,11 +1094,11 @@ export function CustomerOrdersPage() {
     }
   };
 
-  if (loading) return <PageLoader />;
+  if (loading && orders.length === 0) return <PageLoader />;
 
   return (
-    <div className="space-y-3">
-      <h1 className="px-1 text-[22px] font-bold">My Orders</h1>
+    <div className="space-y-4">
+      <h1 className="px-1 text-[22px] font-bold lg:hidden">My Orders</h1>
       {orders.length === 0 ? (
         <EmptyState
           icon={<RiFileList3Line className="h-6 w-6" />}
@@ -918,34 +1106,81 @@ export function CustomerOrdersPage() {
           description="Your order history will appear here once you place an order."
         />
       ) : (
-        orders.map((o) => (
-          <Card key={o._id} onClick={() => openOrder(o._id)}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[15px] font-semibold tabular-nums">{o.orderNumber}</p>
-                <p className="text-[12px] text-text-secondary">
-                  {new Date(o.createdAt).toLocaleString('en-IN')}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-[16px] font-bold">
-                  <Money paise={o.totalPaise} />
-                </p>
-              </div>
-            </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2">
-              <div className="flex gap-1.5">
-                <Badge tone={orderStatusTone(o.status)}>
-                  {ORDER_STATUS_LABELS[o.status] ?? o.status}
-                </Badge>
-                <Badge tone={orderStatusTone(o.paymentStatus)}>
-                  {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
-                </Badge>
-              </div>
-              <RiArrowRightSLine className="h-4 w-4 text-text-secondary" />
-            </div>
-          </Card>
-        ))
+        <>
+          <div className="space-y-3 lg:hidden">
+            {orders.map((o) => (
+              <Card key={o._id} onClick={() => openOrder(o._id)}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[15px] font-semibold tabular-nums">{o.orderNumber}</p>
+                    <p className="text-[12px] text-text-secondary">
+                      {new Date(o.createdAt).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[16px] font-bold">
+                      <Money paise={o.totalPaise} />
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <div className="flex gap-1.5">
+                    <Badge tone={orderStatusTone(o.status)}>
+                      {ORDER_STATUS_LABELS[o.status] ?? o.status}
+                    </Badge>
+                    <Badge tone={orderStatusTone(o.paymentStatus)}>
+                      {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
+                    </Badge>
+                  </div>
+                  <RiArrowRightSLine className="h-4 w-4 text-text-secondary" />
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+            <table className="w-full text-left text-[13.5px]">
+              <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                <tr>
+                  <th className="px-5 py-3">Order ID</th>
+                  <th className="px-5 py-3">Placed On</th>
+                  <th className="px-5 py-3">Order Status</th>
+                  <th className="px-5 py-3">Payment</th>
+                  <th className="px-5 py-3 text-right">Total Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-separator-border">
+                {orders.map((o) => (
+                  <tr
+                    key={o._id}
+                    onClick={() => openOrder(o._id)}
+                    className="cursor-pointer transition-colors hover:bg-[var(--fintech-surface-soft)]/70"
+                  >
+                    <td className="doc-code px-5 py-3.5 font-semibold text-text-primary">
+                      {o.orderNumber}
+                    </td>
+                    <td className="px-5 py-3.5 text-text-secondary tabular-nums">
+                      {new Date(o.createdAt).toLocaleString('en-IN')}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={orderStatusTone(o.status)}>
+                        {ORDER_STATUS_LABELS[o.status] ?? o.status}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={orderStatusTone(o.paymentStatus)}>
+                        {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-semibold tabular-nums">
+                      <Money paise={o.totalPaise} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <Sheet
@@ -1061,9 +1296,9 @@ export function CustomerPaymentsPage() {
   if (!data) return null;
 
   return (
-    <div className="space-y-4">
-      <h1 className="px-1 text-[22px] font-bold">My Account & Ledger</h1>
-      <Card className="p-5">
+    <div className="space-y-4 lg:space-y-5">
+      <h1 className="px-1 text-[22px] font-bold lg:hidden">My Account & Ledger</h1>
+      <Card className="p-5 lg:hidden">
         <div className="grid grid-cols-3 gap-3 text-center">
           <div>
             <p className="text-[11px] text-text-secondary">Total Billing</p>
@@ -1095,101 +1330,168 @@ export function CustomerPaymentsPage() {
         </p>
       </Card>
 
-      {/* Invoices */}
-      <div className="space-y-2.5">
-        <h2 className="px-1 text-[17px] font-semibold">Invoices</h2>
-        {data.invoices.length === 0 ? (
-          <Card>
-            <p className="text-center text-[14px] text-text-secondary">No invoices issued yet.</p>
-          </Card>
-        ) : (
-          data.invoices.map((inv) => (
-            <Card key={inv._id}>
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[15px] font-semibold tabular-nums">{inv.invoiceNumber}</p>
-                  <p className="text-[12px] text-text-secondary">
-                    {new Date(inv.issuedAt).toLocaleDateString('en-IN')}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <Badge tone={orderStatusTone(inv.status)}>{inv.status}</Badge>
-                </div>
-              </div>
-              <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-separator-border pt-2.5 text-[12px]">
-                <div>
-                  <span className="text-text-secondary">Amount</span>
-                  <p className="font-semibold">
-                    <Money paise={inv.grandTotalPaise} />
-                  </p>
-                </div>
-                <div>
-                  <span className="text-text-secondary">Paid</span>
-                  <p className="font-semibold text-status-lime-text">
-                    <Money paise={inv.amountPaidPaise} />
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="text-text-secondary">Balance</span>
-                  <p className="font-semibold text-status-rose-text">
-                    <Money paise={inv.outstandingPaise} />
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-3 w-full"
-                onClick={() =>
-                  downloadAuthorizedFile(
-                    `/api/v1/finance/invoices/${inv._id}/pdf`,
-                    `${inv.invoiceNumber}.pdf`,
-                  )
-                }
-              >
-                <RiDownloadLine className="h-3.5 w-3.5" /> Download PDF
-              </Button>
-            </Card>
-          ))
-        )}
+      {/* Desktop 3-Card Summary Strip */}
+      <div className="hidden grid-cols-3 gap-4 lg:grid">
+        <div className="fintech-black-card rounded-2xl p-5 shadow-md">
+          <p className="text-[12px] font-medium text-white/70">Outstanding Balance</p>
+          <p className="mt-2 text-[28px] font-semibold leading-none text-white tabular-nums">
+            <Money paise={Math.max(0, data.summary.outstandingPaise)} compact />
+          </p>
+          <p className="mt-2.5 text-[11.5px] text-white/65">Read-only ledger maintained by Kalaa Enterprise</p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <p className="text-[12px] font-medium text-text-secondary">Total Billed</p>
+          <p className="mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+            <Money paise={data.summary.totalBilledPaise} compact />
+          </p>
+          <p className="mt-2.5 text-[11.5px] text-text-tertiary">{data.invoices.length} issued invoices</p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <p className="text-[12px] font-medium text-text-secondary">Total Paid</p>
+          <p className="mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+            <Money paise={data.summary.totalPaidPaise} compact />
+          </p>
+          <p className="mt-2.5 text-[11.5px] text-status-lime-text font-medium">{data.ledger.length} ledger entries</p>
+        </div>
       </div>
 
-      {/* Transaction Ledger */}
-      <div className="space-y-2.5">
-        <h2 className="px-1 text-[17px] font-semibold">Transaction History</h2>
-        {data.ledger.length === 0 ? (
-          <Card>
-            <p className="text-center text-[14px] text-text-secondary">No transactions yet.</p>
-          </Card>
-        ) : (
-          <Card className="divide-y divide-separator-border p-0">
-            {data.ledger.map((e) => (
-              <div key={e._id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[14px] font-semibold">{e.description}</p>
-                  <p className="text-[12px] text-text-secondary">
-                    {e.refNumber} · {new Date(e.entryDate).toLocaleDateString('en-IN')}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  {e.debitPaise > 0 && (
-                    <p className="text-[14px] font-semibold text-status-rose-text">
-                      +<Money paise={e.debitPaise} />
+      {/* Invoices & Ledger: stacked on mobile, 5/7 split on desktop */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+        {/* Invoices */}
+        <div className="space-y-2.5 lg:col-span-5">
+          <h2 className="px-1 text-[17px] font-semibold lg:text-[15px]">Invoices</h2>
+          {data.invoices.length === 0 ? (
+            <Card>
+              <p className="text-center text-[14px] text-text-secondary">No invoices issued yet.</p>
+            </Card>
+          ) : (
+            data.invoices.map((inv) => (
+              <Card key={inv._id} className="lg:border lg:border-border-default/80">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="doc-code text-[15px] font-semibold tabular-nums">{inv.invoiceNumber}</p>
+                    <p className="text-[12px] text-text-secondary">
+                      {new Date(inv.issuedAt).toLocaleDateString('en-IN')}
                     </p>
-                  )}
-                  {e.creditPaise > 0 && (
-                    <p className="text-[14px] font-semibold text-status-lime-text">
-                      -<Money paise={e.creditPaise} />
-                    </p>
-                  )}
-                  <p className="text-[11px] text-text-secondary">
-                    Bal: <Money paise={e.runningBalancePaise} />
-                  </p>
+                  </div>
+                  <div className="text-right">
+                    <Badge tone={orderStatusTone(inv.status)}>{inv.status}</Badge>
+                  </div>
                 </div>
+                <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-separator-border pt-2.5 text-[12px]">
+                  <div>
+                    <span className="text-text-secondary">Amount</span>
+                    <p className="font-semibold">
+                      <Money paise={inv.grandTotalPaise} />
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-text-secondary">Paid</span>
+                    <p className="font-semibold text-status-lime-text">
+                      <Money paise={inv.amountPaidPaise} />
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-text-secondary">Balance</span>
+                    <p className="font-semibold text-status-rose-text">
+                      <Money paise={inv.outstandingPaise} />
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3 w-full"
+                  onClick={() =>
+                    downloadAuthorizedFile(
+                      `/api/v1/finance/invoices/${inv._id}/pdf`,
+                      `${inv.invoiceNumber}.pdf`,
+                    )
+                  }
+                >
+                  <RiDownloadLine className="h-3.5 w-3.5" /> Download PDF
+                </Button>
+              </Card>
+            ))
+          )}
+        </div>
+
+        {/* Transaction Ledger */}
+        <div className="space-y-2.5 lg:col-span-7">
+          <h2 className="px-1 text-[17px] font-semibold lg:text-[15px]">Transaction History</h2>
+          {data.ledger.length === 0 ? (
+            <Card>
+              <p className="text-center text-[14px] text-text-secondary">No transactions yet.</p>
+            </Card>
+          ) : (
+            <>
+              <Card className="divide-y divide-separator-border p-0 lg:hidden">
+                {data.ledger.map((e) => (
+                  <div key={e._id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-semibold">{e.description}</p>
+                      <p className="text-[12px] text-text-secondary">
+                        {e.refNumber} · {new Date(e.entryDate).toLocaleDateString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {e.debitPaise > 0 && (
+                        <p className="text-[14px] font-semibold text-status-rose-text">
+                          +<Money paise={e.debitPaise} />
+                        </p>
+                      )}
+                      {e.creditPaise > 0 && (
+                        <p className="text-[14px] font-semibold text-status-lime-text">
+                          -<Money paise={e.creditPaise} />
+                        </p>
+                      )}
+                      <p className="text-[11px] text-text-secondary">
+                        Bal: <Money paise={e.runningBalancePaise} />
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </Card>
+
+              <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+                <table className="w-full text-left text-[13px]">
+                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                    <tr>
+                      <th className="px-4 py-3">Reference</th>
+                      <th className="px-4 py-3">Description</th>
+                      <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3 text-right">Debit / Credit</th>
+                      <th className="px-4 py-3 text-right">Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-separator-border">
+                    {data.ledger.map((e) => (
+                      <tr key={e._id}>
+                        <td className="doc-code px-4 py-3 font-semibold text-text-primary">
+                          {e.refNumber}
+                        </td>
+                        <td className="px-4 py-3 text-text-primary">{e.description}</td>
+                        <td className="px-4 py-3 text-text-secondary tabular-nums">
+                          {new Date(e.entryDate).toLocaleDateString('en-IN')}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                          {e.debitPaise > 0 ? (
+                            <span className="text-status-rose-text">+<Money paise={e.debitPaise} /></span>
+                          ) : (
+                            <span className="text-status-lime-text">-<Money paise={e.creditPaise} /></span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                          <Money paise={e.runningBalancePaise} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </Card>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

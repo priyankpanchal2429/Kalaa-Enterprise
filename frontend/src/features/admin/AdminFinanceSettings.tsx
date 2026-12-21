@@ -160,49 +160,63 @@ export function AdminPaymentsPage() {
     }
   };
 
-  if (loading) return <PageLoader />;
+  if (loading && !financeData) return <PageLoader />;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Payments & outstanding</h1>
-        <Button
-          size="sm"
-          onClick={() => {
-            setPayForm((p) => ({ ...p, customerId: p.customerId || allCustomers[0]?._id || '' }));
-            setPayOpen(true);
-          }}
-        >
-          <RiWallet3Line className="h-4 w-4" /> Record Payment
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-2 rounded-full bg-[var(--fintech-surface)] p-1 shadow-xs">
-        <button
-          onClick={() => setTab('outstanding')}
-          className={`h-10 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
-            tab === 'outstanding'
-              ? 'fintech-black-card text-white'
-              : 'text-text-secondary'
-          }`}
-        >
-          Outstanding ({outstanding.length})
-        </button>
-        <button
-          onClick={() => setTab('payments')}
-          className={`h-10 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
-            tab === 'payments'
-              ? 'fintech-black-card text-white'
-              : 'text-text-secondary'
-          }`}
-        >
-          Payment history
-        </button>
+        <h1 className="text-[24px] font-semibold tracking-[-0.01em] lg:hidden">Payments & outstanding</h1>
+        <div className="grid w-full grid-cols-2 rounded-full bg-[var(--fintech-surface)] p-1 shadow-xs lg:w-80">
+          <button
+            onClick={() => setTab('outstanding')}
+            className={`h-9 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
+              tab === 'outstanding'
+                ? 'fintech-black-card text-white'
+                : 'text-text-secondary'
+            }`}
+          >
+            Outstanding ({outstanding.length})
+          </button>
+          <button
+            onClick={() => setTab('payments')}
+            className={`h-9 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
+              tab === 'payments'
+                ? 'fintech-black-card text-white'
+                : 'text-text-secondary'
+            }`}
+          >
+            Payment history
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          {tab === 'outstanding' && (
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              aria-label="Sort outstanding customers"
+              className="hidden h-9 rounded-full border border-border-default bg-[var(--fintech-surface)] px-3.5 text-[12.5px] font-medium text-text-primary outline-none lg:block"
+            >
+              <option value="highest">Highest Outstanding</option>
+              <option value="lowest">Lowest Outstanding</option>
+              <option value="oldest">Oldest Pending</option>
+              <option value="name">Customer Name</option>
+            </select>
+          )}
+          <Button
+            size="sm"
+            onClick={() => {
+              setPayForm((p) => ({ ...p, customerId: p.customerId || allCustomers[0]?._id || '' }));
+              setPayOpen(true);
+            }}
+          >
+            <RiWallet3Line className="h-4 w-4" /> Record Payment
+          </Button>
+        </div>
       </div>
 
       {tab === 'outstanding' && (
         <div className="space-y-3">
-          <div className="flex justify-end">
+          <div className="flex justify-end lg:hidden">
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
@@ -222,39 +236,100 @@ export function AdminPaymentsPage() {
               description="No customers have an outstanding balance right now."
             />
           ) : (
-            outstanding.map((c) => (
-              <Card key={c._id} className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[15px] font-bold">{c.companyName}</p>
-                    <p className="text-[13px] text-text-secondary">
-                      {c.name} · {c.mobile}
-                    </p>
-                  </div>
-                  <p className="text-[18px] font-bold text-status-rose-text">
-                    <Money paise={c.cachedOutstandingPaise} />
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setPayForm((p) => ({
-                        ...p,
-                        customerId: c._id,
-                        amountRupees: String(c.cachedOutstandingPaise / 100),
-                      }));
-                      setPayOpen(true);
-                    }}
-                  >
-                    Record Payment
-                  </Button>
-                  <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
-                    <RiSendPlaneLine className="h-3.5 w-3.5" /> Send Reminder
-                  </Button>
-                </div>
-              </Card>
-            ))
+            <>
+              <div className="space-y-3 lg:hidden">
+                {outstanding.map((c) => (
+                  <Card key={c._id} className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[15px] font-bold">{c.companyName}</p>
+                        <p className="text-[13px] text-text-secondary">
+                          {c.name} · {c.mobile}
+                        </p>
+                      </div>
+                      <p className="text-[18px] font-bold text-status-rose-text">
+                        <Money paise={c.cachedOutstandingPaise} />
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setPayForm((p) => ({
+                            ...p,
+                            customerId: c._id,
+                            amountRupees: String(c.cachedOutstandingPaise / 100),
+                          }));
+                          setPayOpen(true);
+                        }}
+                      >
+                        Record Payment
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
+                        <RiSendPlaneLine className="h-3.5 w-3.5" /> Send Reminder
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+                <table className="w-full text-left text-[13.5px]">
+                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                    <tr>
+                      <th className="px-5 py-3">Customer</th>
+                      <th className="px-5 py-3">Code</th>
+                      <th className="px-5 py-3 text-right">Billed</th>
+                      <th className="px-5 py-3 text-right">Paid</th>
+                      <th className="px-5 py-3 text-right">Outstanding</th>
+                      <th className="px-5 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-separator-border">
+                    {outstanding.map((c) => (
+                      <tr key={c._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
+                        <td className="px-5 py-3.5">
+                          <p className="font-semibold text-text-primary">{c.companyName}</p>
+                          <p className="text-[12px] text-text-secondary">
+                            {c.name} · {c.mobile}
+                          </p>
+                        </td>
+                        <td className="doc-code px-5 py-3.5 text-text-secondary">{c.customerCode}</td>
+                        <td className="px-5 py-3.5 text-right font-medium tabular-nums">
+                          <Money paise={c.cachedTotalBilledPaise} />
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-medium tabular-nums">
+                          <Money paise={c.cachedTotalPaidPaise} />
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-semibold text-status-rose-text tabular-nums">
+                          <Money paise={c.cachedOutstandingPaise} />
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setPayForm((p) => ({
+                                  ...p,
+                                  customerId: c._id,
+                                  amountRupees: String(c.cachedOutstandingPaise / 100),
+                                }));
+                                setPayOpen(true);
+                              }}
+                            >
+                              Record Payment
+                            </Button>
+                            <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
+                              <RiSendPlaneLine className="h-3.5 w-3.5" /> Remind
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -264,44 +339,100 @@ export function AdminPaymentsPage() {
           {payments.length === 0 ? (
             <EmptyState icon={<RiWallet3Line className="h-6 w-6" />} title="No payments recorded yet" />
           ) : (
-            payments.map((p) => (
-              <Card key={p._id} className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[14px] font-bold tabular-nums">{p.paymentNumber}</span>
-                    <Badge tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}>
-                      {p.isReversed ? 'REVERSED' : p.type}
-                    </Badge>
-                  </div>
-                  <p className="truncate text-[13px] text-text-secondary">
-                    {p.customerId?.companyName ?? 'Customer'} · {PAYMENT_METHOD_LABELS[p.method]}
-                    {p.reference ? ` · ${p.reference}` : ''}
-                  </p>
-                  <p className="text-[11px] text-text-secondary">
-                    {new Date(p.paymentDate).toLocaleDateString('en-IN')}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <p
-                    className={`text-[15px] font-bold ${
-                      p.type === 'REVERSAL' ? 'text-status-rose-text' : 'text-status-lime-text'
-                    }`}
-                  >
-                    <Money paise={p.amountPaise} />
-                  </p>
-                  {p.type === 'PAYMENT' && !p.isReversed && (
-                    <button
-                      onClick={() => reversePayment(p._id)}
-                      aria-label={`Reverse payment ${p.paymentNumber}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-rose-background text-status-rose-text transition-opacity hover:opacity-85 cursor-pointer"
-                      title="Reverse payment"
-                    >
-                      <RiArrowGoBackLine className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </Card>
-            ))
+            <>
+              <div className="space-y-2.5 lg:hidden">
+                {payments.map((p) => (
+                  <Card key={p._id} className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[14px] font-bold tabular-nums">{p.paymentNumber}</span>
+                        <Badge tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}>
+                          {p.isReversed ? 'REVERSED' : p.type}
+                        </Badge>
+                      </div>
+                      <p className="truncate text-[13px] text-text-secondary">
+                        {p.customerId?.companyName ?? 'Customer'} · {PAYMENT_METHOD_LABELS[p.method]}
+                        {p.reference ? ` · ${p.reference}` : ''}
+                      </p>
+                      <p className="text-[11px] text-text-secondary">
+                        {new Date(p.paymentDate).toLocaleDateString('en-IN')}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <p
+                        className={`text-[15px] font-bold ${
+                          p.type === 'REVERSAL' ? 'text-status-rose-text' : 'text-status-lime-text'
+                        }`}
+                      >
+                        <Money paise={p.amountPaise} />
+                      </p>
+                      {p.type === 'PAYMENT' && !p.isReversed && (
+                        <button
+                          onClick={() => reversePayment(p._id)}
+                          aria-label={`Reverse payment ${p.paymentNumber}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-rose-background text-status-rose-text transition-opacity hover:opacity-85 cursor-pointer"
+                          title="Reverse payment"
+                        >
+                          <RiArrowGoBackLine className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+                <table className="w-full text-left text-[13.5px]">
+                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                    <tr>
+                      <th className="px-5 py-3">Receipt #</th>
+                      <th className="px-5 py-3">Customer</th>
+                      <th className="px-5 py-3">Method &amp; Ref</th>
+                      <th className="px-5 py-3">Date</th>
+                      <th className="px-5 py-3">Type</th>
+                      <th className="px-5 py-3 text-right">Amount</th>
+                      <th className="px-5 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-separator-border">
+                    {payments.map((p) => (
+                      <tr key={p._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
+                        <td className="doc-code px-5 py-3.5 font-semibold">{p.paymentNumber}</td>
+                        <td className="px-5 py-3.5 font-medium text-text-primary">
+                          {p.customerId?.companyName ?? 'Customer'}
+                        </td>
+                        <td className="px-5 py-3.5 text-text-secondary">
+                          {PAYMENT_METHOD_LABELS[p.method]}
+                          {p.reference ? ` · ${p.reference}` : ''}
+                        </td>
+                        <td className="px-5 py-3.5 text-text-secondary tabular-nums">
+                          {new Date(p.paymentDate).toLocaleDateString('en-IN')}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <Badge tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}>
+                            {p.isReversed ? 'REVERSED' : p.type}
+                          </Badge>
+                        </td>
+                        <td
+                          className={`px-5 py-3.5 text-right font-semibold tabular-nums ${
+                            p.type === 'REVERSAL' ? 'text-status-rose-text' : 'text-status-lime-text'
+                          }`}
+                        >
+                          <Money paise={p.amountPaise} />
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          {p.type === 'PAYMENT' && !p.isReversed && (
+                            <Button size="sm" variant="danger" onClick={() => reversePayment(p._id)}>
+                              <RiArrowGoBackLine className="h-3.5 w-3.5" /> Reverse
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -507,74 +638,80 @@ export function AdminSettingsPage() {
     }
   };
 
-  if (loading) return <PageLoader />;
+  if (loading && !settingsData) return <PageLoader />;
 
   return (
     <div className="space-y-4">
-      <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Settings</h1>
+      <h1 className="text-[24px] font-semibold tracking-[-0.01em] lg:hidden">Settings</h1>
 
-      <PushOptInCard />
-
-      <SessionsCard />
-
-      <Card>
-        <form onSubmit={save} className="space-y-3.5">
-          <h2 className="text-[17px] font-semibold">Business & Invoice Details</h2>
-          <Input label="Company Name" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
-          <Textarea label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Mobile Number" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
-            <Input label="WhatsApp Number" value={form.whatsappNumber} onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })} />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="GST Number" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} />
-            <Input label="Default GST (%)" type="number" step="0.01" min={0} max={50} value={form.defaultGstRatePercent} onChange={(e) => setForm({ ...form, defaultGstRatePercent: e.target.value })} />
-          </div>
-          <label className="flex items-center gap-2 text-[14px]">
-            <input
-              type="checkbox"
-              checked={form.allowSelfRegistration}
-              onChange={(e) => setForm({ ...form, allowSelfRegistration: e.target.checked })}
-            />
-            Allow new customer self-registration (requires approval)
-          </label>
-          <Button type="submit" loading={saving} className="w-full sm:w-auto">
-            Save Business Settings
-          </Button>
-        </form>
-      </Card>
-
-      <Card className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <RiShieldCheckLine className="h-5 w-5 text-text-primary" />
-            <div>
-              <p className="text-[15px] font-semibold">Two-Factor Authentication (TOTP)</p>
-              <p className="text-[12px] text-text-secondary">
-                {user?.twoFactorEnabled ? 'Enabled on your admin account' : 'Optional extra protection'}
-              </p>
-            </div>
-          </div>
-          {!user?.twoFactorEnabled && !twoFaQr && (
-            <Button size="sm" variant="secondary" onClick={start2FA}>
-              Set Up 2FA
-            </Button>
-          )}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+        <div className="space-y-4 lg:col-span-7">
+          <Card>
+            <form onSubmit={save} className="space-y-3.5">
+              <h2 className="text-[17px] font-semibold">Business & Invoice Details</h2>
+              <Input label="Company Name" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+              <Textarea label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input label="Mobile Number" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
+                <Input label="WhatsApp Number" value={form.whatsappNumber} onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input label="GST Number" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} />
+                <Input label="Default GST (%)" type="number" step="0.01" min={0} max={50} value={form.defaultGstRatePercent} onChange={(e) => setForm({ ...form, defaultGstRatePercent: e.target.value })} />
+              </div>
+              <label className="flex items-center gap-2 text-[14px]">
+                <input
+                  type="checkbox"
+                  checked={form.allowSelfRegistration}
+                  onChange={(e) => setForm({ ...form, allowSelfRegistration: e.target.checked })}
+                />
+                Allow new customer self-registration (requires approval)
+              </label>
+              <Button type="submit" loading={saving} className="w-full sm:w-auto">
+                Save Business Settings
+              </Button>
+            </form>
+          </Card>
         </div>
-        {twoFaQr && (
-          <div className="space-y-3 border-t border-separator-border pt-3">
-            <img src={twoFaQr} alt="Scan with authenticator app" className="mx-auto h-40 w-40 rounded-[12px] bg-white p-2" />
-            <Input
-              label="Enter 6-digit code from app"
-              inputMode="numeric"
-              maxLength={6}
-              value={twoFaCode}
-              onChange={(e) => setTwoFaCode(e.target.value)}
-            />
-            <Button size="sm" onClick={enable2FA}>Verify & Enable</Button>
-          </div>
-        )}
-      </Card>
+
+        <div className="space-y-4 lg:col-span-5">
+          <PushOptInCard />
+
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RiShieldCheckLine className="h-5 w-5 text-text-primary" />
+                <div>
+                  <p className="text-[15px] font-semibold">Two-Factor Authentication (TOTP)</p>
+                  <p className="text-[12px] text-text-secondary">
+                    {user?.twoFactorEnabled ? 'Enabled on your admin account' : 'Optional extra protection'}
+                  </p>
+                </div>
+              </div>
+              {!user?.twoFactorEnabled && !twoFaQr && (
+                <Button size="sm" variant="secondary" onClick={start2FA}>
+                  Set Up 2FA
+                </Button>
+              )}
+            </div>
+            {twoFaQr && (
+              <div className="space-y-3 border-t border-separator-border pt-3">
+                <img src={twoFaQr} alt="Scan with authenticator app" className="mx-auto h-40 w-40 rounded-[12px] bg-white p-2" />
+                <Input
+                  label="Enter 6-digit code from app"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={twoFaCode}
+                  onChange={(e) => setTwoFaCode(e.target.value)}
+                />
+                <Button size="sm" onClick={enable2FA}>Verify & Enable</Button>
+              </div>
+            )}
+          </Card>
+
+          <SessionsCard />
+        </div>
+      </div>
 
       <Button variant="danger" className="w-full lg:hidden" onClick={logout}>
         <RiLogoutBoxRLine className="h-4 w-4" /> Sign Out

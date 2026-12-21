@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   RiAddLine,
   RiBox3Line,
+  RiContrast2Line,
   RiDashboardLine,
   RiFileList3Line,
   RiGroupLine,
@@ -17,7 +18,6 @@ import {
 import { useApp } from '@/contexts/AppContext';
 import { BrandLockup } from '@/components/BrandLogo';
 import { Avatar } from '@/components/base/avatar/avatar';
-import { ThemeToggle } from '@/components/application/theme/theme-toggle';
 import { MobileDock } from '@/components/MobileDock';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { prefetchRoute, warmRoleRoutes } from '@/lib/cache';
@@ -25,7 +25,7 @@ import { useAppManifest } from '@/lib/useAppManifest';
 import { cx } from '@/utils/cx';
 
 const navItems = [
-  { to: '/admin', label: 'Home', desktopLabel: 'Dashboard', icon: RiDashboardLine, end: true },
+  { to: '/admin', label: 'Home', desktopLabel: 'Overview', icon: RiDashboardLine, end: true },
   { to: '/admin/orders', label: 'Orders', desktopLabel: 'Orders', icon: RiFileList3Line },
   { to: '/admin/products', label: 'Products', desktopLabel: 'Products', icon: RiBox3Line },
   { to: '/admin/customers', label: 'Clients', desktopLabel: 'Customers', icon: RiGroupLine },
@@ -33,7 +33,18 @@ const navItems = [
   { to: '/admin/settings', label: 'Settings', desktopLabel: 'Settings', icon: RiSettings3Line },
 ];
 
+const desktopWorkspaceNav = navItems.filter((item) => item.to !== '/admin/settings');
+const desktopSystemNav = navItems.filter((item) => item.to === '/admin/settings');
 const mobileDockItems = navItems.filter((item) => item.to !== '/admin/settings');
+
+const ADMIN_PAGE_TITLES: Record<string, string> = {
+  '/admin': 'Overview',
+  '/admin/orders': 'Orders',
+  '/admin/products': 'Products',
+  '/admin/customers': 'Customers',
+  '/admin/payments': 'Payments & Ledger',
+  '/admin/settings': 'Settings',
+};
 
 export function AdminLayout() {
   useAppManifest('admin');
@@ -66,55 +77,83 @@ export function AdminLayout() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--fintech-canvas)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
-      {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border-default bg-[var(--fintech-surface)] px-3.5 py-5 lg:flex">
-        <div className="mb-6 px-1.5">
+      {/* Desktop 248px Precision Sidebar */}
+      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-border-default bg-[var(--fintech-surface)] px-3.5 py-5 lg:flex">
+        <div className="border-b border-border-default px-1.5 pb-4">
           <BrandLockup size="md" badge="Admin" />
         </div>
 
-        <nav className="flex-1 space-y-1" aria-label="Admin navigation">
-          {navItems.map(({ to, desktopLabel, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onPointerDown={() => prefetchRoute(to)}
-              onMouseEnter={() => prefetchRoute(to)}
-              className={({ isActive }) =>
-                cx(
-                  'flex h-10 touch-manipulation items-center gap-2.5 rounded-xl px-3 text-body-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
-                  isActive
-                    ? 'fintech-black-card text-white font-semibold shadow-xs'
-                    : 'text-text-secondary hover:bg-background-secondary-default hover:text-text-primary',
-                )
-              }
-            >
-              <Icon className="h-[18px] w-[18px] shrink-0" />
-              <span>{desktopLabel}</span>
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="space-y-2 border-t border-separator-border pt-4">
-          <ThemeToggle className="rounded-xl px-3 py-2" />
-
-          <div className="flex items-center gap-2.5 rounded-xl bg-[var(--fintech-surface-soft)] px-3 py-2.5">
-            <Avatar size="md" initials={(user?.name || 'AD').slice(0, 2).toUpperCase()} />
-            <div className="min-w-0">
-              <p className="truncate text-footnote-semibold text-text-primary">{user?.name}</p>
-              <p className="doc-code truncate text-caption-1-regular text-text-tertiary">
-                @{user?.username}
-              </p>
-            </div>
+        <nav className="flex-1 overflow-y-auto pt-4" aria-label="Admin navigation">
+          <p className="px-2.5 pb-1.5 text-[11px] font-semibold text-text-tertiary">Workspace</p>
+          <div className="space-y-0.5">
+            {desktopWorkspaceNav.map(({ to, desktopLabel, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onPointerDown={() => prefetchRoute(to)}
+                onMouseEnter={() => prefetchRoute(to)}
+                className={({ isActive }) =>
+                  cx(
+                    'flex h-9 touch-manipulation items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                    isActive
+                      ? 'fintech-black-card text-white font-semibold shadow-xs'
+                      : 'text-text-secondary hover:bg-[var(--fintech-surface-soft)] hover:text-text-primary',
+                  )
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{desktopLabel}</span>
+              </NavLink>
+            ))}
           </div>
 
-          <button
-            onClick={logout}
-            className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-footnote-medium text-text-secondary transition-colors hover:bg-[var(--fintech-surface-soft)] hover:text-text-primary cursor-pointer"
-          >
-            <RiLogoutBoxRLine className="h-4 w-4" />
-            <span>Sign out</span>
-          </button>
+          <p className="px-2.5 pt-5 pb-1.5 text-[11px] font-semibold text-text-tertiary">System</p>
+          <div className="space-y-0.5">
+            {desktopSystemNav.map(({ to, desktopLabel, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onPointerDown={() => prefetchRoute(to)}
+                onMouseEnter={() => prefetchRoute(to)}
+                className={({ isActive }) =>
+                  cx(
+                    'flex h-9 touch-manipulation items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                    isActive
+                      ? 'fintech-black-card text-white font-semibold shadow-xs'
+                      : 'text-text-secondary hover:bg-[var(--fintech-surface-soft)] hover:text-text-primary',
+                  )
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{desktopLabel}</span>
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+
+        <div className="border-t border-border-default pt-3">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--fintech-surface-soft)] px-2.5 py-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Avatar size="sm" initials={(user?.name || 'AD').slice(0, 2).toUpperCase()} />
+              <div className="min-w-0">
+                <p className="truncate text-[12.5px] font-semibold text-text-primary">{user?.name}</p>
+                <p className="doc-code truncate text-[11px] text-text-tertiary">
+                  @{user?.username}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              title="Sign out"
+              aria-label="Sign out"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-[var(--fintech-surface)] hover:text-text-primary cursor-pointer"
+            >
+              <RiLogoutBoxRLine className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -183,39 +222,62 @@ export function AdminLayout() {
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:overflow-visible">
-        {/* Desktop Topbar */}
-        <header className="hidden items-center justify-between gap-4 px-7 pt-5 pb-1 lg:flex">
-          <div>
-            <h1 className="text-[22px] font-bold tracking-[-0.02em] text-text-primary">
-              Hello, {user?.name || 'Admin'}
+        {/* Desktop Editorial Topbar */}
+        <header className="sticky top-0 z-20 hidden h-[60px] items-center justify-between gap-4 border-b border-border-default bg-[var(--fintech-canvas)]/90 px-7 backdrop-blur-md lg:flex">
+          <div className="flex items-center gap-3">
+            <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-text-primary">
+              {ADMIN_PAGE_TITLES[location.pathname] ?? 'Overview'}
             </h1>
-            <p className="text-[12.5px] text-text-secondary">
-              Wholesale orders, receivables, and live dispatch overview
-            </p>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-[var(--fintech-surface)] px-2.5 py-0.5 text-[11.5px] font-medium text-text-secondary">
+              <span className="h-1.5 w-1.5 rounded-full bg-status-lime-text" />
+              Live sync
+            </span>
           </div>
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => navigate('/admin/orders')}
-              className="flex h-9 items-center gap-2 rounded-full border border-border-default bg-[var(--fintech-surface)] px-3.5 text-[12.5px] text-text-tertiary shadow-xs transition-colors hover:text-text-primary cursor-pointer"
+              className="flex h-9 w-64 items-center justify-between rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] text-text-tertiary transition-colors hover:border-border-strong hover:text-text-primary cursor-pointer"
             >
-              <RiSearchLine className="h-3.5 w-3.5" />
-              <span>Search orders or clients...</span>
+              <span className="flex items-center gap-2">
+                <RiSearchLine className="h-3.5 w-3.5" />
+                <span>Search orders or clients</span>
+              </span>
+              <span className="rounded border border-border-default bg-[var(--fintech-surface-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-text-tertiary">
+                /
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              title="Toggle theme"
+              className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
+            >
+              <RiContrast2Line className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/admin/orders')}
+              className="flex h-9 items-center gap-1.5 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] font-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+            >
+              <RiFileList3Line className="h-3.5 w-3.5 text-text-secondary" />
+              <span>Orders</span>
             </button>
             <button
               type="button"
               onClick={() => navigate('/admin/payments')}
-              className="fintech-black-card flex h-9 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
+              className="fintech-black-card flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
             >
               <RiAddLine className="h-4 w-4" />
-              <span>Add Payment</span>
+              <span>Record Payment</span>
             </button>
           </div>
         </header>
 
         <main
           ref={mainRef}
-          className="app-gutter pwa-main-scroll smooth-scroll w-full flex-1 overflow-y-auto overscroll-y-none lg:overflow-visible"
+          className="app-gutter pwa-main-scroll smooth-scroll mx-auto w-full max-w-[1440px] flex-1 overflow-y-auto overscroll-y-none lg:overflow-visible"
         >
           <PullToRefresh scrollRef={mainRef}>
             <div key={location.pathname} className="animate-page w-full">
