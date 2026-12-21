@@ -180,22 +180,26 @@ export function AdminPaymentsPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 rounded-[12px] bg-[var(--fill-2)] p-1">
+      <div className="grid grid-cols-2 rounded-full bg-[var(--bg-cell)] p-1">
         <button
           onClick={() => setTab('outstanding')}
-          className={`min-h-[38px] rounded-[9px] text-[14px] font-semibold cursor-pointer ${
-            tab === 'outstanding' ? 'bg-[var(--bg-cell)] shadow-sm' : 'text-[var(--label-2)]'
+          className={`h-10 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
+            tab === 'outstanding'
+              ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
+              : 'text-[var(--label-2)]'
           }`}
         >
           Outstanding ({outstanding.length})
         </button>
         <button
           onClick={() => setTab('payments')}
-          className={`min-h-[38px] rounded-[9px] text-[14px] font-semibold cursor-pointer ${
-            tab === 'payments' ? 'bg-[var(--bg-cell)] shadow-sm' : 'text-[var(--label-2)]'
+          className={`h-10 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
+            tab === 'payments'
+              ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
+              : 'text-[var(--label-2)]'
           }`}
         >
-          Payment History
+          Payment history
         </button>
       </div>
 
@@ -205,7 +209,8 @@ export function AdminPaymentsPage() {
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="min-h-[38px] rounded-[10px] bg-[var(--bg-cell)] px-3 text-[13px] font-medium shadow-[var(--shadow-card)]"
+              aria-label="Sort outstanding customers"
+              className="h-10 rounded-full bg-[var(--bg-cell)] px-4 text-[13px] font-medium text-[var(--label)] shadow-[var(--shadow-card)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
             >
               <option value="highest">Highest Outstanding</option>
               <option value="lowest">Lowest Outstanding</option>

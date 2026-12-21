@@ -16,6 +16,7 @@ import {
   Eye,
   EyeOff,
   SlidersHorizontal,
+  Wallet,
 } from 'lucide-react';
 import {
   ORDER_STATUS_LABELS,
@@ -147,7 +148,7 @@ export function CustomerHomePage() {
                 type="button"
                 onClick={() => setHideBalance((v) => !v)}
                 aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
               >
                 {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </button>
@@ -438,18 +439,19 @@ export function CustomerProductsPage() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--label-2)]" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--label-2)]" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search products, SKU, brand..."
-            className="min-h-[44px] w-full rounded-[12px] bg-[var(--bg-cell)] pl-9 pr-3 text-[15px] text-[var(--label)] shadow-[var(--shadow-card)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+            placeholder="Search products or SKU"
+            className="h-11 w-full rounded-full bg-[var(--bg-cell)] pl-10 pr-4 text-[14px] text-[var(--label)] placeholder:text-[var(--placeholder)] shadow-[var(--shadow-card)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
           />
         </div>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
-          className="min-h-[44px] rounded-[12px] bg-[var(--bg-cell)] px-3 text-[13px] font-medium shadow-[var(--shadow-card)]"
+          aria-label="Sort products"
+          className="h-11 rounded-full bg-[var(--bg-cell)] px-4 text-[13px] font-medium text-[var(--label)] shadow-[var(--shadow-card)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
         >
           <option value="name_asc">A–Z</option>
           <option value="price_asc">Price ↑</option>
@@ -461,9 +463,9 @@ export function CustomerProductsPage() {
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button
           onClick={() => setCategoryId('')}
-          className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold cursor-pointer ${
+          className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
             categoryId === ''
-              ? 'bg-[var(--accent-fill)] text-white'
+              ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
               : 'bg-[var(--bg-cell)] text-[var(--label-2)]'
           }`}
         >
@@ -473,9 +475,9 @@ export function CustomerProductsPage() {
           <button
             key={c._id}
             onClick={() => setCategoryId(c._id)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold cursor-pointer ${
+            className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
               categoryId === c._id
-                ? 'bg-[var(--accent-fill)] text-white'
+                ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
                 : 'bg-[var(--bg-cell)] text-[var(--label-2)]'
             }`}
           >
@@ -497,7 +499,7 @@ export function CustomerProductsPage() {
           {products.map((p) => {
             const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
             return (
-              <Card key={p._id} onClick={() => openProduct(p)} className="flex gap-3 p-3.5">
+              <Card key={p._id} onClick={() => openProduct(p)} className="flex gap-4 p-4">
                 <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[var(--fill-2)]">
                   {p.images[0]?.url ? (
                     <img
@@ -1070,6 +1072,7 @@ export function CustomerPaymentsPage() {
 
 export function CustomerProfilePage() {
   const { user, logout, theme, toggleTheme, toast } = useApp();
+  const navigate = useNavigate();
   const [notifs, setNotifs] = useState<
     Array<{ _id: string; title: string; body: string; createdAt: string; isRead: boolean }>
   >([]);
@@ -1103,7 +1106,7 @@ export function CustomerProfilePage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="px-1 text-[22px] font-bold">Profile</h1>
+      <h1 className="px-1 text-[20px] font-semibold tracking-[-0.01em] lg:text-[24px]">Account</h1>
 
       <Card className="space-y-2">
         <p className="text-[12px] font-medium text-[var(--label-2)]">
@@ -1117,6 +1120,21 @@ export function CustomerProfilePage() {
         <p className="pt-1 text-[12px] text-[var(--label-2)]">
           To change registered details, please contact Kalaa Enterprise.
         </p>
+      </Card>
+
+      <Card onClick={() => navigate('/customer/payments')} className="p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-grouped)] text-[var(--label)]">
+              <Wallet className="h-4 w-4" strokeWidth={1.75} />
+            </div>
+            <div>
+              <p className="text-[14px] font-semibold leading-tight">Payment ledger</p>
+              <p className="text-[12px] text-[var(--label-2)]">Invoices, payments, and balance history</p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--label-2)]" />
+        </div>
       </Card>
 
       <PushOptInCard />

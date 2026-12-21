@@ -505,9 +505,9 @@ export function AdminCustomersPage() {
           <button
             key={s}
             onClick={() => setStatusFilter(s)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer ${
+            className={`shrink-0 rounded-full px-4 py-2 text-[12px] font-medium transition-colors cursor-pointer ${
               statusFilter === s
-                ? 'bg-[var(--accent-fill)] text-white'
+                ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
                 : 'bg-[var(--bg-cell)] text-[var(--label-2)]'
             }`}
           >
@@ -533,7 +533,7 @@ export function AdminCustomersPage() {
                 </div>
                 <Badge tone={orderStatusTone(c.status)}>{c.status}</Badge>
               </div>
-              <div className="grid grid-cols-3 gap-2 rounded-[10px] bg-[var(--fill-2)] p-2.5 text-[12px]">
+              <div className="grid grid-cols-3 gap-2 rounded-[12px] bg-[var(--bg-grouped)] p-3 text-[12px]">
                 <div>
                   <span className="text-[var(--label-2)]">Billed</span>
                   <p className="font-semibold"><Money paise={c.cachedTotalBilledPaise} compact /></p>
@@ -610,7 +610,7 @@ export function AdminCustomersPage() {
               No active device sessions.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--separator)] rounded-[var(--radius-md)] bg-[var(--bg-cell)] px-3.5">
+            <div className="divide-y divide-[var(--separator)] rounded-[var(--radius-md)] bg-[var(--bg-cell)] px-4">
               {customerSessions.map((s) => (
                 <div key={s.sessionId} className="flex items-center justify-between gap-3 py-3">
                   <div>

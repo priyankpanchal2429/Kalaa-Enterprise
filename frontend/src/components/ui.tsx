@@ -375,7 +375,7 @@ export function InfoSection({
   rows: Array<{ label: string; value: React.ReactNode }>;
 }) {
   return (
-    <section className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-3.5 shadow-[var(--shadow-card)]">
+    <section className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-4 shadow-[var(--shadow-card)]">
       <div className="mb-2.5 flex items-center gap-2 px-1 text-[13px] font-medium text-[var(--label-2)]">
         {icon}
         <span>{title}</span>

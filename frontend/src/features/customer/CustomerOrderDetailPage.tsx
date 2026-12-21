@@ -209,7 +209,7 @@ export function CustomerOrderDetailPage() {
       />
 
       {/* Product breakdown */}
-      <section className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-3.5 shadow-[var(--shadow-card)]">
+      <section className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-4 shadow-[var(--shadow-card)]">
         <p className="mb-2.5 px-1 text-[13px] font-medium text-[var(--label-2)]">Items</p>
         <div className="divide-y divide-[var(--separator)] rounded-[var(--radius-md)] bg-[var(--bg-grouped)] px-4">
           {items.map((item) => (
