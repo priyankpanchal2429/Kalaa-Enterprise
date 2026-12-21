@@ -2,6 +2,11 @@ const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/
 
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
+let onSessionExpiredCb: (() => void) | null = null;
+
+export function setOnSessionExpired(cb: (() => void) | null): void {
+  onSessionExpiredCb = cb;
+}
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
@@ -78,6 +83,9 @@ export async function apiRequest<T>(
     if (newToken) {
       headers.set('Authorization', `Bearer ${newToken}`);
       res = await doFetch();
+    } else {
+      inMemoryAccessToken = null;
+      onSessionExpiredCb?.();
     }
   }
 

@@ -79,7 +79,10 @@ authRouter.post(
       throw AppError.unauthorized('No refresh session found');
     }
     try {
-      const result = await AuthService.rotateRefreshToken(rawToken, req.headers['user-agent']);
+      const result = await AuthService.rotateRefreshToken(rawToken, {
+        userAgent: req.headers['user-agent'],
+        ip: req.ip,
+      });
       setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt);
       res.json({
         success: true,
@@ -152,6 +155,7 @@ authRouter.post(
         throw AppError.unauthorized('Current password is incorrect');
       }
       admin.passwordHash = await hashPassword(newPassword);
+      admin.refreshTokens = [];
       await admin.save();
     } else {
       const customer = await CustomerModel.findById(req.user!.sub).select('+passwordHash');
@@ -159,9 +163,40 @@ authRouter.post(
         throw AppError.unauthorized('Current password is incorrect');
       }
       customer.passwordHash = await hashPassword(newPassword);
+      customer.refreshTokens = [];
       await customer.save();
     }
-    res.json({ success: true, message: 'Password updated successfully' });
+    clearRefreshCookie(res);
+    res.json({ success: true, message: 'Password updated. Please sign in again on your devices.' });
+  }),
+);
+
+authRouter.get(
+  '/sessions',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+    const sessions = await AuthService.listSessions(req.user!.sub, req.user!.role, rawToken);
+    res.json({ success: true, data: sessions });
+  }),
+);
+
+authRouter.delete(
+  '/sessions/:sessionId',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await AuthService.revokeSession(req.user!.sub, req.user!.role, String(req.params.sessionId));
+    res.json({ success: true, message: 'Session terminated' });
+  }),
+);
+
+authRouter.post(
+  '/logout-all',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await AuthService.logoutAll(req.user!.sub, req.user!.role);
+    clearRefreshCookie(res);
+    res.json({ success: true, message: 'Signed out from all devices' });
   }),
 );
 

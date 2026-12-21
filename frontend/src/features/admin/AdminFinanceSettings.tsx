@@ -22,6 +22,7 @@ import {
   Textarea,
 } from '../../components/ui';
 import { PushOptInCard } from '../../components/PushCard';
+import { SessionsCard } from '../../components/SessionsCard';
 
 interface OutstandingCustomer {
   _id: string;
@@ -505,6 +506,8 @@ export function AdminSettingsPage() {
       <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Settings</h1>
 
       <PushOptInCard />
+
+      <SessionsCard />
 
       <Card>
         <form onSubmit={save} className="space-y-3.5">

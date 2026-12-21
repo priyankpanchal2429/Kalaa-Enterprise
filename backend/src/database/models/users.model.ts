@@ -2,18 +2,26 @@ import mongoose, { Schema, type Types } from 'mongoose';
 import { CUSTOMER_STATUS, ROLES, type CustomerStatus, type Role } from '@kalaa/shared';
 
 export interface IRefreshTokenEntry {
+  sessionId: string;
   jtiHash: string;
+  prevJtiHash?: string;
   deviceLabel?: string;
   userAgent?: string;
+  ip?: string;
+  lastActiveAt: Date;
   expiresAt: Date;
   createdAt: Date;
 }
 
 const refreshTokenSchema = new Schema<IRefreshTokenEntry>(
   {
+    sessionId: { type: String, required: true },
     jtiHash: { type: String, required: true },
+    prevJtiHash: { type: String },
     deviceLabel: { type: String },
     userAgent: { type: String },
+    ip: { type: String },
+    lastActiveAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, required: true },
     createdAt: { type: Date, default: Date.now },
   },

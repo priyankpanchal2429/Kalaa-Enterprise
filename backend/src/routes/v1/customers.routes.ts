@@ -21,6 +21,7 @@ import { AppError } from '../../utils/AppError.js';
 import { hashPassword } from '../../utils/crypto.js';
 import { nextFormattedCode } from '../../database/sequence.js';
 import { AuditService } from '../../services/audit.service.js';
+import { AuthService } from '../../services/auth.service.js';
 import { NotificationService } from '../../services/notification.service.js';
 
 export const customersRouter = Router();
@@ -170,5 +171,44 @@ customersRouter.post(
     });
 
     res.json({ success: true, message: 'Customer password reset successfully' });
+  }),
+);
+
+customersRouter.get(
+  '/:id/sessions',
+  asyncHandler(async (req, res) => {
+    const sessions = await AuthService.listSessions(String(req.params.id), ROLES.CUSTOMER);
+    res.json({ success: true, data: sessions });
+  }),
+);
+
+customersRouter.delete(
+  '/:id/sessions/:sessionId',
+  asyncHandler(async (req, res) => {
+    await AuthService.revokeSession(String(req.params.id), ROLES.CUSTOMER, String(req.params.sessionId));
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: req.user!.sub,
+      action: 'CUSTOMER_SESSION_REVOKED',
+      targetModel: 'Customer',
+      targetId: String(req.params.id),
+      metadata: { sessionId: String(req.params.sessionId) },
+    });
+    res.json({ success: true, message: 'Customer session terminated' });
+  }),
+);
+
+customersRouter.post(
+  '/:id/logout-all',
+  asyncHandler(async (req, res) => {
+    await AuthService.logoutAll(String(req.params.id), ROLES.CUSTOMER);
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: req.user!.sub,
+      action: 'CUSTOMER_LOGGED_OUT_ALL',
+      targetModel: 'Customer',
+      targetId: String(req.params.id),
+    });
+    res.json({ success: true, message: 'Customer signed out from all devices' });
   }),
 );

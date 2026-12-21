@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { Role } from '@kalaa/shared';
-import { apiRequest, getAccessToken, getApiUrl, setAccessToken } from '../lib/api';
+import { apiRequest, getAccessToken, getApiUrl, setAccessToken, setOnSessionExpired } from '../lib/api';
 
 export interface AuthUser {
   id: string;
@@ -42,6 +42,7 @@ interface AppContextValue {
   serverWarming: boolean;
   setSession: (token: string, user: AuthUser) => void;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
   refreshUser: () => Promise<void>;
   cart: CartItem[];
   addToCart: (item: CartItem) => void;
@@ -104,6 +105,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setCart([]);
   }, []);
+
+  const logoutAll = useCallback(async () => {
+    await apiRequest('/api/v1/auth/logout-all', { method: 'POST' }).catch(() => undefined);
+    setAccessToken(null);
+    setUser(null);
+    setCart([]);
+    toast('Signed out from all devices', 'info');
+  }, [toast]);
+
+  // Auto-redirect when refresh token expires or is revoked
+  useEffect(() => {
+    setOnSessionExpired(() => {
+      setUser(null);
+      setCart([]);
+      toast('Session expired. Please sign in again.', 'info');
+    });
+    return () => setOnSessionExpired(null);
+  }, [toast]);
+
+  // Proactive silent refresh before 15m access token expiry + on PWA resume
+  useEffect(() => {
+    if (!user) return;
+    const doSilentRefresh = async () => {
+      try {
+        const res = await fetch(getApiUrl('/api/v1/auth/refresh'), {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.data?.accessToken) {
+            setAccessToken(json.data.accessToken);
+            if (json.data.user) setUser(json.data.user);
+          }
+        } else if (res.status === 401) {
+          setAccessToken(null);
+          setUser(null);
+          setCart([]);
+        }
+      } catch {
+        // Offline — retry on next interval/visibility change
+      }
+    };
+
+    const interval = setInterval(doSilentRefresh, 14 * 60 * 1000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void doSilentRefresh();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [user]);
 
   const refreshUser = useCallback(async () => {
     const me = await apiRequest<AuthUser>('/api/v1/auth/me');
@@ -230,6 +287,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         serverWarming,
         setSession,
         logout,
+        logoutAll,
         refreshUser,
         cart,
         addToCart,

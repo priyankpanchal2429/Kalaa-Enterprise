@@ -41,6 +41,7 @@ import {
   orderStatusTone,
 } from '../../components/ui';
 import { PushOptInCard } from '../../components/PushCard';
+import { SessionsCard } from '../../components/SessionsCard';
 
 /* ─── Types ───────────────────────────────────────────────────────────────── */
 
@@ -1119,6 +1120,8 @@ export function CustomerProfilePage() {
       </Card>
 
       <PushOptInCard />
+
+      <SessionsCard />
 
       <Card>
         <div className="flex items-center justify-between">

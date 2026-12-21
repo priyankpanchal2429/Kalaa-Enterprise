@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Package, Users, Upload, KeyRound, Archive, Check, X } from 'lucide-react';
+import { Plus, Package, Users, Upload, KeyRound, Archive, Check, X, MonitorSmartphone } from 'lucide-react';
 import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
@@ -379,6 +379,10 @@ export function AdminCustomersPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<CustomerRow | null>(null);
+  const [sessionsTarget, setSessionsTarget] = useState<CustomerRow | null>(null);
+  const [customerSessions, setCustomerSessions] = useState<
+    Array<{ sessionId: string; deviceLabel: string; lastActiveAt: string }>
+  >([]);
   const [newPwd, setNewPwd] = useState('');
   const [saving, setSaving] = useState(false);
   const [newCust, setNewCust] = useState({ name: '', companyName: '', mobile: '', password: '', address: '', gstNumber: '' });
@@ -428,6 +432,43 @@ export function AdminCustomersPage() {
       toast((err as Error).message, 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openSessions = async (c: CustomerRow) => {
+    setSessionsTarget(c);
+    try {
+      const list = await apiRequest<Array<{ sessionId: string; deviceLabel: string; lastActiveAt: string }>>(
+        `/api/v1/customers/${c._id}/sessions`,
+      );
+      setCustomerSessions(list);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  const revokeCustomerSession = async (sessionId: string) => {
+    if (!sessionsTarget) return;
+    try {
+      await apiRequest(
+        `/api/v1/customers/${sessionsTarget._id}/sessions/${encodeURIComponent(sessionId)}`,
+        { method: 'DELETE' },
+      );
+      toast('Customer session terminated', 'info');
+      await openSessions(sessionsTarget);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  const logoutCustomerAll = async () => {
+    if (!sessionsTarget) return;
+    try {
+      await apiRequest(`/api/v1/customers/${sessionsTarget._id}/logout-all`, { method: 'POST' });
+      toast('Customer signed out from all devices', 'info');
+      setCustomerSessions([]);
+    } catch (err) {
+      toast((err as Error).message, 'error');
     }
   };
 
@@ -530,6 +571,9 @@ export function AdminCustomersPage() {
                 <Button size="sm" variant="secondary" onClick={() => setResetTarget(c)}>
                   <KeyRound className="h-3.5 w-3.5" /> Reset Password
                 </Button>
+                <Button size="sm" variant="secondary" onClick={() => openSessions(c)}>
+                  <MonitorSmartphone className="h-3.5 w-3.5" /> Sessions
+                </Button>
               </div>
             </Card>
           ))}
@@ -553,6 +597,41 @@ export function AdminCustomersPage() {
           <Input label="New Password (min 8 chars)" type="password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required />
           <Button type="submit" loading={saving} className="w-full">Reset Password</Button>
         </form>
+      </Sheet>
+
+      <Sheet
+        open={Boolean(sessionsTarget)}
+        onClose={() => setSessionsTarget(null)}
+        title={`Active Sessions — ${sessionsTarget?.companyName}`}
+      >
+        <div className="space-y-3">
+          {customerSessions.length === 0 ? (
+            <p className="py-4 text-center text-[14px] text-[var(--label-2)]">
+              No active device sessions.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--separator)] rounded-[var(--radius-md)] bg-[var(--bg-cell)] px-3.5">
+              {customerSessions.map((s) => (
+                <div key={s.sessionId} className="flex items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="text-[14px] font-medium">{s.deviceLabel}</p>
+                    <p className="text-[12px] text-[var(--label-2)] tabular-nums">
+                      Last active {new Date(s.lastActiveAt).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="danger" onClick={() => revokeCustomerSession(s.sessionId)}>
+                    Terminate
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          {customerSessions.length > 0 && (
+            <Button variant="danger" className="w-full" onClick={logoutCustomerAll}>
+              Sign out customer from all devices
+            </Button>
+          )}
+        </div>
       </Sheet>
     </div>
   );

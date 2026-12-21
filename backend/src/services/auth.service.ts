@@ -1,9 +1,11 @@
+import crypto from 'node:crypto';
 import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
-import { CUSTOMER_STATUS, ROLES } from '@kalaa/shared';
-import { AdminModel, CustomerModel } from '../database/index.js';
+import { CUSTOMER_STATUS, ROLES, type Role } from '@kalaa/shared';
+import { AdminModel, CustomerModel, type IRefreshTokenEntry } from '../database/index.js';
 import { AppError } from '../utils/AppError.js';
 import { decryptSecret, encryptSecret, hashPassword, sha256, verifyPassword } from '../utils/crypto.js';
+import { parseDeviceLabel } from '../utils/device.js';
 import { nextFormattedCode } from '../database/sequence.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../utils/tokens.js';
 import { AuditService } from './audit.service.js';
@@ -111,19 +113,24 @@ export class AuthService {
     });
     const refresh = signRefreshToken(customer._id.toString(), ROLES.CUSTOMER);
 
-    const activeTokens = (customer.refreshTokens ?? [])
-      .filter((t) => t.expiresAt > new Date())
+    const now = new Date();
+    const activeTokens: IRefreshTokenEntry[] = (customer.refreshTokens ?? [])
+      .filter((t) => t.expiresAt > now)
       .slice(-(MAX_REFRESH_TOKENS_PER_USER - 1));
     activeTokens.push({
+      sessionId: crypto.randomUUID(),
       jtiHash: sha256(refresh.jti),
+      deviceLabel: parseDeviceLabel(meta?.userAgent),
       userAgent: meta?.userAgent,
+      ip: meta?.ip,
+      lastActiveAt: now,
       expiresAt: refresh.expiresAt,
-      createdAt: new Date(),
+      createdAt: now,
     });
 
     await CustomerModel.updateOne(
       { _id: customer._id },
-      { $set: { refreshTokens: activeTokens, lastLoginAt: new Date() } },
+      { $set: { refreshTokens: activeTokens, lastLoginAt: now } },
     );
 
     return {
@@ -175,19 +182,24 @@ export class AuthService {
     });
     const refresh = signRefreshToken(admin._id.toString(), ROLES.SUPER_ADMIN);
 
-    const activeTokens = (admin.refreshTokens ?? [])
-      .filter((t) => t.expiresAt > new Date())
+    const now = new Date();
+    const activeTokens: IRefreshTokenEntry[] = (admin.refreshTokens ?? [])
+      .filter((t) => t.expiresAt > now)
       .slice(-(MAX_REFRESH_TOKENS_PER_USER - 1));
     activeTokens.push({
+      sessionId: crypto.randomUUID(),
       jtiHash: sha256(refresh.jti),
+      deviceLabel: parseDeviceLabel(meta?.userAgent),
       userAgent: meta?.userAgent,
+      ip: meta?.ip,
+      lastActiveAt: now,
       expiresAt: refresh.expiresAt,
-      createdAt: new Date(),
+      createdAt: now,
     });
 
     await AdminModel.updateOne(
       { _id: admin._id },
-      { $set: { refreshTokens: activeTokens, lastLoginAt: new Date() } },
+      { $set: { refreshTokens: activeTokens, lastLoginAt: now } },
     );
 
     await AuditService.log({
@@ -212,7 +224,7 @@ export class AuthService {
     };
   }
 
-  static async rotateRefreshToken(rawToken: string, userAgent?: string) {
+  static async rotateRefreshToken(rawToken: string, meta?: { userAgent?: string; ip?: string }) {
     let payload;
     try {
       payload = verifyRefreshToken(rawToken);
@@ -221,20 +233,41 @@ export class AuthService {
     }
 
     const jtiHash = sha256(payload.jti);
+    const now = new Date();
 
     if (payload.role === ROLES.SUPER_ADMIN) {
       const admin = await AdminModel.findById(payload.sub).select('+refreshTokens');
       if (!admin || !admin.isActive) throw AppError.unauthorized('Invalid session');
-      const idx = admin.refreshTokens.findIndex((t) => t.jtiHash === jtiHash && t.expiresAt > new Date());
-      if (idx === -1) throw AppError.unauthorized('Refresh token revoked or expired');
+
+      // Reuse / compromise detection: rotated token replayed → kill all sessions
+      const reused = admin.refreshTokens.some((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
+      if (reused) {
+        await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } });
+        await AuditService.log({
+          actorType: 'ADMIN',
+          actorId: admin._id.toString(),
+          action: 'SESSION_COMPROMISE_DETECTED',
+          ip: meta?.ip,
+          userAgent: meta?.userAgent,
+        });
+        throw AppError.unauthorized('Suspicious session activity detected. Please sign in again.', 'SESSION_REVOKED');
+      }
+
+      const current = admin.refreshTokens.find((t) => t.jtiHash === jtiHash && t.expiresAt > now);
+      if (!current) throw AppError.unauthorized('Refresh token revoked or expired');
 
       const next = signRefreshToken(admin._id.toString(), ROLES.SUPER_ADMIN);
-      const remaining = admin.refreshTokens.filter((_, i) => i !== idx && _.expiresAt > new Date());
+      const remaining = admin.refreshTokens.filter((t) => t.jtiHash !== jtiHash && t.expiresAt > now);
       remaining.push({
+        sessionId: current.sessionId || crypto.randomUUID(),
         jtiHash: sha256(next.jti),
-        userAgent,
+        prevJtiHash: jtiHash,
+        deviceLabel: parseDeviceLabel(meta?.userAgent ?? current.userAgent),
+        userAgent: meta?.userAgent ?? current.userAgent,
+        ip: meta?.ip ?? current.ip,
+        lastActiveAt: now,
         expiresAt: next.expiresAt,
-        createdAt: new Date(),
+        createdAt: current.createdAt ?? now,
       });
       await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: remaining } });
 
@@ -256,16 +289,36 @@ export class AuthService {
     if (!customer || !customer.isActive || customer.status !== CUSTOMER_STATUS.APPROVED) {
       throw AppError.unauthorized('Account is no longer active');
     }
-    const idx = customer.refreshTokens.findIndex((t) => t.jtiHash === jtiHash && t.expiresAt > new Date());
-    if (idx === -1) throw AppError.unauthorized('Refresh token revoked or expired');
+
+    // Reuse / compromise detection: rotated token replayed → kill all sessions
+    const reused = customer.refreshTokens.some((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
+    if (reused) {
+      await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: [] } });
+      await AuditService.log({
+        actorType: 'CUSTOMER',
+        actorId: customer._id.toString(),
+        action: 'SESSION_COMPROMISE_DETECTED',
+        ip: meta?.ip,
+        userAgent: meta?.userAgent,
+      });
+      throw AppError.unauthorized('Suspicious session activity detected. Please sign in again.', 'SESSION_REVOKED');
+    }
+
+    const current = customer.refreshTokens.find((t) => t.jtiHash === jtiHash && t.expiresAt > now);
+    if (!current) throw AppError.unauthorized('Refresh token revoked or expired');
 
     const next = signRefreshToken(customer._id.toString(), ROLES.CUSTOMER);
-    const remaining = customer.refreshTokens.filter((_, i) => i !== idx && _.expiresAt > new Date());
+    const remaining = customer.refreshTokens.filter((t) => t.jtiHash !== jtiHash && t.expiresAt > now);
     remaining.push({
+      sessionId: current.sessionId || crypto.randomUUID(),
       jtiHash: sha256(next.jti),
-      userAgent,
+      prevJtiHash: jtiHash,
+      deviceLabel: parseDeviceLabel(meta?.userAgent ?? current.userAgent),
+      userAgent: meta?.userAgent ?? current.userAgent,
+      ip: meta?.ip ?? current.ip,
+      lastActiveAt: now,
       expiresAt: next.expiresAt,
-      createdAt: new Date(),
+      createdAt: current.createdAt ?? now,
     });
     await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: remaining } });
 
@@ -282,6 +335,62 @@ export class AuthService {
         mobile: customer.mobile,
       },
     };
+  }
+
+  static async listSessions(userId: string, role: Role, currentRawRefreshToken?: string) {
+    let currentHash = '';
+    if (currentRawRefreshToken) {
+      try {
+        currentHash = sha256(verifyRefreshToken(currentRawRefreshToken).jti);
+      } catch {
+        currentHash = '';
+      }
+    }
+    const now = new Date();
+    const doc =
+      role === ROLES.SUPER_ADMIN
+        ? await AdminModel.findById(userId).select('+refreshTokens').lean()
+        : await CustomerModel.findById(userId).select('+refreshTokens').lean();
+
+    if (!doc) throw AppError.notFound('Account not found');
+
+    return (doc.refreshTokens ?? [])
+      .filter((t) => t.expiresAt > now)
+      .sort((a, b) => new Date(b.lastActiveAt ?? b.createdAt).getTime() - new Date(a.lastActiveAt ?? a.createdAt).getTime())
+      .map((t) => ({
+        sessionId: t.sessionId || t.jtiHash.slice(0, 16),
+        deviceLabel: t.deviceLabel || parseDeviceLabel(t.userAgent),
+        lastActiveAt: t.lastActiveAt ?? t.createdAt,
+        createdAt: t.createdAt,
+        expiresAt: t.expiresAt,
+        isCurrent: Boolean(currentHash && t.jtiHash === currentHash),
+      }));
+  }
+
+  static async revokeSession(userId: string, role: Role, sessionId: string) {
+    if (role === ROLES.SUPER_ADMIN) {
+      const admin = await AdminModel.findById(userId).select('+refreshTokens');
+      if (!admin) throw AppError.notFound('Account not found');
+      admin.refreshTokens = (admin.refreshTokens ?? []).filter(
+        (t) => (t.sessionId || t.jtiHash.slice(0, 16)) !== sessionId,
+      );
+      await admin.save();
+      return;
+    }
+    const customer = await CustomerModel.findById(userId).select('+refreshTokens');
+    if (!customer) throw AppError.notFound('Account not found');
+    customer.refreshTokens = (customer.refreshTokens ?? []).filter(
+      (t) => (t.sessionId || t.jtiHash.slice(0, 16)) !== sessionId,
+    );
+    await customer.save();
+  }
+
+  static async logoutAll(userId: string, role: Role) {
+    if (role === ROLES.SUPER_ADMIN) {
+      await AdminModel.updateOne({ _id: userId }, { $set: { refreshTokens: [] } });
+    } else {
+      await CustomerModel.updateOne({ _id: userId }, { $set: { refreshTokens: [] } });
+    }
   }
 
   static async logout(rawToken?: string): Promise<void> {
