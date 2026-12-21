@@ -49,7 +49,7 @@ export function AdminLoginPage() {
   return (
     <div className="app-gutter flex min-h-dvh flex-col bg-background-full py-6 pt-safe pb-safe">
       <div className="mx-auto flex w-full max-w-sm justify-end">
-        <ThemeToggle />
+        <ThemeToggle collapsed className="rounded-full border border-border-default bg-[var(--fintech-surface)] shadow-xs" />
       </div>
 
       <div className="mx-auto my-auto w-full max-w-sm py-8">

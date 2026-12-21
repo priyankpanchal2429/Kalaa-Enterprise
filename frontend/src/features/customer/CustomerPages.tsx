@@ -685,7 +685,7 @@ export function CustomerProductsPage() {
         <div className="fixed bottom-24 left-1/2 z-20 w-[92%] max-w-md -translate-x-1/2 lg:bottom-6">
           <button
             onClick={() => setCartOpen(true)}
-            className="flex min-h-[52px] w-full items-center justify-between rounded-[16px] bg-text-primary px-5 text-white shadow-lg cursor-pointer"
+            className="fintech-black-card flex min-h-[52px] w-full items-center justify-between rounded-[16px] px-5 text-white shadow-lg cursor-pointer"
           >
             <span className="flex items-center gap-2 text-[15px] font-semibold">
               <RiShoppingCart2Line className="h-4 w-4" />

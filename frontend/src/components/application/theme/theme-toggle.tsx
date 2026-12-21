@@ -400,7 +400,7 @@ export function ThemeToggle({
         <>
           <span className="flex min-w-0 items-center gap-2">
             <RiMoonLine className="size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />
-            <span className="text-body-medium text-text-secondary">Dark mode</span>
+            <span className="whitespace-nowrap text-body-medium text-text-secondary">Dark mode</span>
           </span>
           <SwitchTrack state={state} size="sm" shape="pill" />
         </>

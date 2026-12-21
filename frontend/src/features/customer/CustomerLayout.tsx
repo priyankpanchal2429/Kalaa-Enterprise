@@ -79,10 +79,7 @@ export function CustomerLayout() {
             <Counter color="neutral">{cartCount}</Counter>
           </button>
 
-          <div className="flex items-center justify-between px-3 py-1">
-            <span className="text-footnote-medium text-text-secondary">Appearance</span>
-            <ThemeToggle />
-          </div>
+          <ThemeToggle className="rounded-xl px-3 py-2" />
 
           <div className="rounded-xl bg-[var(--fintech-surface-soft)] px-3 py-2.5">
             <p className="truncate text-footnote-semibold text-text-primary">

@@ -88,7 +88,7 @@ export function Button({
       variant={mappedVariant}
       size={mappedSize}
       disabled={disabled || loading}
-      className={cx(size === 'lg' && 'min-h-[44px] px-5', className)}
+      className={cx('whitespace-nowrap', size === 'lg' && 'min-h-[44px] px-5', className)}
       {...props}
     >
       {loading && <Spinner size="xs" aria-hidden />}

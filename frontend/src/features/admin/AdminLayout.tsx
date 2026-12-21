@@ -65,10 +65,7 @@ export function AdminLayout() {
         </nav>
 
         <div className="space-y-2 border-t border-separator-border pt-4">
-          <div className="flex items-center justify-between px-3 py-1">
-            <span className="text-footnote-medium text-text-secondary">Appearance</span>
-            <ThemeToggle />
-          </div>
+          <ThemeToggle className="rounded-xl px-3 py-2" />
 
           <div className="flex items-center gap-2.5 rounded-xl bg-[var(--fintech-surface-soft)] px-3 py-2.5">
             <Avatar size="md" initials={(user?.name || 'AD').slice(0, 2).toUpperCase()} />
