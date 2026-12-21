@@ -53,6 +53,20 @@ function RootRedirect() {
   return <WelcomeAuthPage />;
 }
 
+function AdminLoginRoute() {
+  const { user, authLoading, serverWarming } = useApp();
+  if (authLoading) {
+    return (
+      <PageLoader
+        label={serverWarming ? 'Waking up server… this may take a few seconds.' : undefined}
+      />
+    );
+  }
+  if (user?.role === 'SUPER_ADMIN') return <Navigate to="/admin" replace />;
+  if (user?.role === 'CUSTOMER') return <Navigate to="/customer" replace />;
+  return <AdminLoginPage />;
+}
+
 export function App() {
   return (
     <AppProvider>
@@ -60,7 +74,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/register" element={<WelcomeAuthPage defaultMode="register" />} />
-          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route path="/admin/login" element={<AdminLoginRoute />} />
 
           {/* Customer Panel */}
           <Route
