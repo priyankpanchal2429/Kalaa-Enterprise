@@ -13,6 +13,9 @@ import {
   Moon,
   Sun,
   ChevronRight,
+  Eye,
+  EyeOff,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   ORDER_STATUS_LABELS,
@@ -26,9 +29,11 @@ import {
   Badge,
   Button,
   Card,
+  CopyCode,
   EmptyState,
   Input,
   Money,
+  OrderStepper,
   PageLoader,
   Select,
   Sheet,
@@ -92,6 +97,8 @@ export function CustomerHomePage() {
   const { liveTick, toast } = useApp();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [hideBalance, setHideBalance] = useState(false);
+  const [quickSearch, setQuickSearch] = useState('');
   const [data, setData] = useState<{
     outstandingPaise: number;
     totalPaidPaise: number;
@@ -120,57 +127,130 @@ export function CustomerHomePage() {
   if (loading) return <PageLoader />;
   if (!data) return null;
 
-  const hasOutstanding = data.outstandingPaise > 0;
+  const activeOrder = data.recentOrders.find(
+    (o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED',
+  );
 
   return (
-    <div className="space-y-4">
-      {/* Primary Financial Banner */}
-      <Card
-        className={`p-5 ${
-          hasOutstanding
-            ? 'border border-[var(--status-red)]/20'
-            : 'border border-[var(--status-green)]/20'
-        }`}
+    <div className="space-y-5">
+      {/* Jet-Black Hero Balance Card */}
+      <div className="rounded-[var(--radius-xl)] bg-[var(--hero-bg)] p-5 text-[var(--hero-fg)] shadow-[var(--shadow-card)] sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[13px] text-[var(--hero-fg-muted)]">Outstanding balance</p>
+            <div className="mt-1.5 flex items-center gap-2.5">
+              <span className="text-[32px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
+                {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} />}
+              </span>
+              <button
+                type="button"
+                onClick={() => setHideBalance((v) => !v)}
+                aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
+              >
+                {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              </button>
+            </div>
+            <p className="mt-2 text-[12px] text-[var(--hero-fg-muted)] tabular-nums">
+              Paid: {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact />} · Billed:{' '}
+              {hideBalance ? '••••' : <Money paise={data.totalBilledPaise} compact />}
+            </p>
+          </div>
+          <Button
+            variant="hero"
+            size="sm"
+            onClick={() => navigate('/customer/payments')}
+          >
+            Ledger
+          </Button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <Button
+            variant="hero"
+            className="w-full"
+            onClick={() => navigate('/customer/products')}
+          >
+            <Package className="h-4 w-4" strokeWidth={1.8} />
+            New order
+          </Button>
+          <Button
+            variant="hero"
+            className="w-full"
+            onClick={() => navigate('/customer/orders')}
+          >
+            <ClipboardList className="h-4 w-4" strokeWidth={1.8} />
+            Track orders
+          </Button>
+        </div>
+      </div>
+
+      {/* Pill Search Bar */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          navigate(
+            quickSearch.trim()
+              ? `/customer/products?q=${encodeURIComponent(quickSearch.trim())}`
+              : '/customer/products',
+          );
+        }}
+        className="flex items-center gap-2 rounded-full bg-[var(--bg-cell)] p-1.5 pl-4 shadow-[var(--shadow-card)]"
       >
-        <p className="text-[13px] font-medium text-[var(--label-2)]">
-          Total Outstanding Balance
-        </p>
-        <div
-          className={`mt-1 text-[32px] font-semibold tracking-[-0.02em] ${
-            hasOutstanding ? 'text-[var(--status-red)]' : 'text-[var(--status-green)]'
-          }`}
+        <Search className="h-4 w-4 shrink-0 text-[var(--label-muted)]" />
+        <input
+          value={quickSearch}
+          onChange={(e) => setQuickSearch(e.target.value)}
+          placeholder="Search products or SKU"
+          className="h-9 flex-1 bg-transparent text-[14px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none"
+        />
+        <button
+          type="submit"
+          aria-label="Browse and filter products"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-fill)] text-[var(--accent-fg)] transition-opacity hover:opacity-90 cursor-pointer"
         >
-          <Money paise={Math.max(0, data.outstandingPaise)} />
+          <SlidersHorizontal className="h-4 w-4" />
+        </button>
+      </form>
+
+      {/* Active Order Tracking Card */}
+      {activeOrder && (
+        <div className="space-y-2.5">
+          <h2 className="px-1 text-[16px] font-semibold">Current tracking</h2>
+          <Card onClick={() => navigate('/customer/orders')} className="space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[12px] text-[var(--label-2)]">Order ID</p>
+                <div className="mt-0.5">
+                  <CopyCode code={activeOrder.orderNumber} />
+                </div>
+              </div>
+              <Badge tone={orderStatusTone(activeOrder.status)}>
+                {ORDER_STATUS_LABELS[activeOrder.status]}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="text-[var(--label-2)]">
+                {new Date(activeOrder.createdAt).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </span>
+              <span className="font-semibold text-[var(--label)]">
+                <Money paise={activeOrder.totalPaise} />
+              </span>
+            </div>
+            <OrderStepper status={activeOrder.status} />
+          </Card>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--separator)] pt-3.5">
-          <div>
-            <p className="text-[12px] text-[var(--label-2)]">Total Paid</p>
-            <p className="mt-0.5 text-[17px] font-semibold text-[var(--status-green)]">
-              <Money paise={data.totalPaidPaise} />
-            </p>
-          </div>
-          <div>
-            <p className="text-[12px] text-[var(--label-2)]">Total Billed</p>
-            <p className="mt-0.5 text-[17px] font-semibold text-[var(--label)]">
-              <Money paise={data.totalBilledPaise} />
-            </p>
-          </div>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="mt-4 w-full"
-          onClick={() => navigate('/customer/payments')}
-        >
-          View Payment Ledger
-        </Button>
-      </Card>
+      )}
 
       {/* Order Counts */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-3">
         <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
-          <p className="text-[24px] font-semibold tabular-nums">{data.totalOrders}</p>
-          <p className="mt-1 text-[12px] text-[var(--label-2)]">Total orders</p>
+          <p className="text-[22px] font-semibold tabular-nums">{data.totalOrders}</p>
+          <p className="mt-0.5 text-[12px] text-[var(--label-2)]">Total orders</p>
         </Card>
         <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
           <p className="text-[24px] font-semibold tabular-nums text-[var(--status-blue)]">

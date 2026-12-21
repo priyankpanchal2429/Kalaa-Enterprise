@@ -18,7 +18,7 @@ const navItems = [
   { to: '/customer', label: 'Home', icon: Home, end: true },
   { to: '/customer/products', label: 'Products', icon: Package },
   { to: '/customer/orders', label: 'Orders', icon: ClipboardList },
-  { to: '/customer/payments', label: 'Payments', icon: Wallet },
+  { to: '/customer/payments', label: 'Ledger', icon: Wallet },
   { to: '/customer/profile', label: 'Profile', icon: User },
 ];
 
@@ -30,7 +30,7 @@ export function CustomerLayout() {
   return (
     <div className="min-h-dvh bg-[var(--bg-grouped)] lg:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col sticky top-0 h-dvh border-r border-[var(--separator)] bg-[var(--bg-cell)] px-4 py-6">
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col sticky top-0 h-dvh border-r border-[var(--separator)] bg-[var(--bg-grouped)] px-4 py-6">
         <div className="mb-8 flex items-center gap-3 px-2">
           <BrandLogo className="h-9 w-9 rounded-[var(--radius-sm)]" />
           <div className="min-w-0">
@@ -48,14 +48,14 @@ export function CustomerLayout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex h-10 items-center gap-3 rounded-[var(--radius-sm)] px-3 text-[14px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                `flex h-11 items-center gap-3 rounded-full px-4 text-[14px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                   isActive
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                    : 'text-[var(--label-2)] hover:bg-[var(--fill-2)] hover:text-[var(--label)]'
+                    ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
+                    : 'text-[var(--label-2)] hover:bg-[var(--bg-cell)] hover:text-[var(--label)]'
                 }`
               }
             >
-              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} />
+              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.7} />
               <span>{label}</span>
             </NavLink>
           ))}
@@ -64,10 +64,10 @@ export function CustomerLayout() {
         <div className="space-y-2 border-t border-[var(--separator)] pt-4">
           <button
             onClick={() => navigate('/customer/products?cart=open')}
-            className="flex h-10 w-full items-center justify-between rounded-[var(--radius-sm)] bg-[var(--fill-2)] px-3 text-[13px] font-medium text-[var(--label)] transition-colors hover:bg-[var(--fill-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            className="flex h-11 w-full items-center justify-between rounded-full bg-[var(--bg-cell)] px-4 text-[13px] font-medium text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             <span className="flex items-center gap-2.5">
-              <ShoppingCart className="h-4 w-4 text-[var(--label-2)]" strokeWidth={1.6} />
+              <ShoppingCart className="h-4 w-4 text-[var(--label-2)]" strokeWidth={1.7} />
               Cart
             </span>
             <span className="doc-code text-[12px] text-[var(--label-2)]">{cartCount}</span>
@@ -75,18 +75,18 @@ export function CustomerLayout() {
 
           <button
             onClick={toggleTheme}
-            className="flex h-9 w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 text-[13px] font-medium text-[var(--label-2)] transition-colors hover:bg-[var(--fill-2)] hover:text-[var(--label)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            className="flex h-10 w-full items-center gap-3 rounded-full px-4 text-[13px] font-medium text-[var(--label-2)] transition-colors hover:bg-[var(--bg-cell)] hover:text-[var(--label)] cursor-pointer"
           >
             {theme === 'light' ? (
-              <Moon className="h-4 w-4" strokeWidth={1.6} />
+              <Moon className="h-4 w-4" strokeWidth={1.7} />
             ) : (
-              <Sun className="h-4 w-4" strokeWidth={1.6} />
+              <Sun className="h-4 w-4" strokeWidth={1.7} />
             )}
             <span>{theme === 'light' ? 'Dark theme' : 'Light theme'}</span>
           </button>
 
-          <div className="px-3 pt-2">
-            <p className="truncate text-[13px] font-medium text-[var(--label)]">
+          <div className="px-4 pt-2">
+            <p className="truncate text-[13px] font-semibold text-[var(--label)]">
               {user?.companyName || user?.name}
             </p>
             <p className="doc-code truncate text-[12px] text-[var(--label-muted)]">
@@ -96,39 +96,44 @@ export function CustomerLayout() {
 
           <button
             onClick={logout}
-            className="flex h-9 w-full items-center gap-3 rounded-[var(--radius-sm)] px-3 text-[13px] font-medium text-[var(--status-red)] transition-colors hover:bg-[var(--status-red-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-red)] cursor-pointer"
+            className="flex h-10 w-full items-center gap-3 rounded-full px-4 text-[13px] font-medium text-[var(--status-red)] transition-colors hover:bg-[var(--status-red-bg)] cursor-pointer"
           >
-            <LogOut className="h-4 w-4" strokeWidth={1.6} />
+            <LogOut className="h-4 w-4" strokeWidth={1.7} />
             <span>Sign out</span>
           </button>
         </div>
       </aside>
 
       {/* Mobile PWA Header */}
-      <header className="glass-bar sticky top-0 z-30 border-b border-[var(--separator)] pt-safe lg:hidden">
-        <div className="flex h-14 items-center justify-between px-4">
-          <div className="min-w-0">
-            <p className="text-[12px] font-medium text-[var(--label-2)]">Kalaa Enterprise</p>
-            <p className="truncate text-[15px] font-semibold leading-tight text-[var(--label)]">
-              {user?.companyName || user?.name}
-            </p>
+      <header className="sticky top-0 z-30 bg-[var(--bg-grouped)]/95 backdrop-blur-md pt-safe lg:hidden">
+        <div className="flex h-16 items-center justify-between px-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <BrandLogo className="h-10 w-10 rounded-full" />
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold leading-tight text-[var(--label)]">
+                {user?.name || 'Customer'}
+              </p>
+              <p className="truncate text-[12px] text-[var(--label-2)]">
+                {user?.companyName || 'Kalaa Enterprise'}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/customer/profile?tab=notifications')}
-              className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--fill-2)] text-[var(--label)] transition-colors hover:bg-[var(--fill-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] cursor-pointer"
               aria-label="Open notifications"
             >
-              <Bell className="h-[18px] w-[18px]" strokeWidth={1.6} />
+              <Bell className="h-[18px] w-[18px]" strokeWidth={1.7} />
             </button>
             <button
               onClick={() => navigate('/customer/products?cart=open')}
-              className="relative flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-text)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] cursor-pointer"
               aria-label={`Open cart (${cartCount} items)`}
             >
-              <ShoppingCart className="h-[18px] w-[18px]" strokeWidth={1.6} />
+              <ShoppingCart className="h-[18px] w-[18px]" strokeWidth={1.7} />
               {cartCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--status-red)] px-1 text-[11px] font-semibold text-white tabular-nums">
+                <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-[var(--status-red)] px-1 text-[10px] font-semibold text-white tabular-nums">
                   {cartCount}
                 </span>
               )}
@@ -138,33 +143,39 @@ export function CustomerLayout() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-24 lg:px-8 lg:py-8 lg:pb-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-3 pb-28 lg:px-8 lg:py-8 lg:pb-10">
         <Outlet />
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav
-        className="glass-bar fixed inset-x-0 bottom-0 z-30 border-t border-[var(--separator)] pb-safe lg:hidden"
-        aria-label="Mobile navigation"
-      >
-        <div className="grid grid-cols-5">
+      {/* Floating Pill Mobile Bottom Navigation */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-safe lg:hidden">
+        <nav
+          aria-label="Mobile navigation"
+          className="pointer-events-auto flex items-center gap-1 rounded-full bg-[var(--bg-glass)] p-1.5 backdrop-blur-xl shadow-[var(--shadow-dock)]"
+        >
           {navItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-                  isActive ? 'text-[var(--accent-text)]' : 'text-[var(--label-2)]'
+                `flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-medium transition-colors duration-150 ${
+                  isActive
+                    ? 'bg-[var(--accent-fill)] px-4 text-[var(--accent-fg)]'
+                    : 'w-11 text-[var(--label-2)] hover:text-[var(--label)]'
                 }`
               }
             >
-              <Icon className="h-5 w-5" strokeWidth={1.6} />
-              <span>{label}</span>
+              {({ isActive }) => (
+                <>
+                  <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                  {isActive && <span>{label}</span>}
+                </>
+              )}
             </NavLink>
           ))}
-        </div>
-      </nav>
+        </nav>
+      </div>
     </div>
   );
 }

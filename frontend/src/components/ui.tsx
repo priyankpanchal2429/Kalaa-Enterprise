@@ -1,5 +1,5 @@
-import React from 'react';
-import { Loader2, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, Copy, Loader2, X } from 'lucide-react';
 import { formatINR } from '@kalaa/shared';
 
 export function Card({
@@ -46,27 +46,28 @@ export function Button({
   disabled,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'hero';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
 }) {
   const styles = {
-    primary: 'bg-[var(--accent-fill)] text-white hover:opacity-92',
+    primary: 'bg-[var(--accent-fill)] text-[var(--accent-fg)] hover:opacity-90',
     secondary: 'bg-[var(--fill-2)] text-[var(--label)] hover:bg-[var(--fill-hover)]',
     danger: 'bg-[var(--status-red-bg)] text-[var(--status-red)] hover:opacity-90',
-    ghost: 'bg-transparent text-[var(--accent-text)] hover:bg-[var(--accent-soft)]',
+    ghost: 'bg-transparent text-[var(--label)] hover:bg-[var(--bg-cell)]',
+    hero: 'bg-[var(--hero-pill-bg)] text-[var(--hero-pill-fg)] hover:opacity-92',
   }[variant];
 
   const sizes = {
-    sm: 'min-h-[36px] px-3 text-[13px] rounded-[var(--radius-sm)]',
-    md: 'min-h-[44px] px-4 text-[14px] rounded-[var(--radius-md)]',
-    lg: 'min-h-[48px] px-5 text-[15px] rounded-[var(--radius-md)]',
+    sm: 'min-h-[36px] px-3.5 text-[13px] rounded-full',
+    md: 'min-h-[44px] px-5 text-[14px] rounded-full',
+    lg: 'min-h-[50px] px-6 text-[15px] rounded-full',
   }[size];
 
   return (
     <button
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 font-medium transition-[background-color,opacity,transform] duration-150 ease-[var(--ease-standard)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-cell)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${styles} ${sizes} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-medium transition-[background-color,opacity,transform] duration-150 ease-[var(--ease-standard)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-grouped)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${styles} ${sizes} ${className}`}
       {...props}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -89,7 +90,7 @@ export function Input({
         </span>
       )}
       <input
-        className={`w-full min-h-[44px] rounded-[var(--radius-md)] bg-[var(--fill-2)] px-3.5 text-[15px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none border border-transparent focus:border-[var(--accent)] focus:bg-[var(--bg-cell)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25 transition-colors duration-150 ${className}`}
+        className={`w-full min-h-[46px] rounded-[var(--radius-md)] bg-[var(--bg-cell)] px-4 text-[15px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none border border-[var(--separator)] focus:border-[var(--accent)] transition-colors duration-150 ${className}`}
         {...props}
       />
       {error && <span className="mt-1 block text-[12px] text-[var(--status-red)]">{error}</span>}
@@ -111,7 +112,7 @@ export function Select({
         </span>
       )}
       <select
-        className={`w-full min-h-[44px] rounded-[var(--radius-md)] bg-[var(--fill-2)] px-3.5 text-[15px] text-[var(--label)] outline-none border border-transparent focus:border-[var(--accent)] focus:bg-[var(--bg-cell)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25 transition-colors duration-150 ${className}`}
+        className={`w-full min-h-[46px] rounded-[var(--radius-md)] bg-[var(--bg-cell)] px-4 text-[15px] text-[var(--label)] outline-none border border-[var(--separator)] focus:border-[var(--accent)] transition-colors duration-150 ${className}`}
         {...props}
       >
         {children}
@@ -133,7 +134,7 @@ export function Textarea({
         </span>
       )}
       <textarea
-        className={`w-full min-h-[88px] rounded-[var(--radius-md)] bg-[var(--fill-2)] p-3.5 text-[15px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none border border-transparent focus:border-[var(--accent)] focus:bg-[var(--bg-cell)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25 transition-colors duration-150 ${className}`}
+        className={`w-full min-h-[88px] rounded-[var(--radius-md)] bg-[var(--bg-cell)] p-4 text-[15px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none border border-[var(--separator)] focus:border-[var(--accent)] transition-colors duration-150 ${className}`}
         {...props}
       />
     </label>
@@ -156,7 +157,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center rounded-[var(--radius-sm)] px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ${map[tone]}`}
+      className={`inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium whitespace-nowrap ${map[tone]}`}
     >
       {children}
     </span>
@@ -173,6 +174,93 @@ export function Money({
   className?: string;
 }) {
   return <span className={`tabular-nums ${className}`}>{formatINR(paise, { compact })}</span>;
+}
+
+export function CopyCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard?.writeText(code).catch(() => undefined);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      aria-label={`Copy ${code}`}
+      className="inline-flex items-center gap-1.5 text-left doc-code text-[15px] font-semibold text-[var(--label)] hover:opacity-75 cursor-pointer"
+    >
+      <span>{code}</span>
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-[var(--status-green)]" />
+      ) : (
+        <Copy className="h-3.5 w-3.5 text-[var(--label-muted)]" />
+      )}
+    </button>
+  );
+}
+
+/** 3-step visual order tracker matching the reference card aesthetic. */
+export function OrderStepper({ status }: { status: string }) {
+  const stepIndex =
+    status === 'DELIVERED'
+      ? 2
+      : ['DISPATCHED', 'PARTIALLY_DELIVERED', 'READY_FOR_DISPATCH'].includes(status)
+        ? 1
+        : status === 'CANCELLED'
+          ? -1
+          : 0;
+
+  if (stepIndex === -1) {
+    return (
+      <div className="rounded-[var(--radius-sm)] bg-[var(--status-red-bg)] px-3 py-2 text-[12px] font-medium text-[var(--status-red)]">
+        Order cancelled
+      </div>
+    );
+  }
+
+  const steps = ['Placed', 'Dispatched', 'Delivered'];
+
+  return (
+    <div className="w-full pt-1">
+      <div className="relative flex items-center justify-between">
+        <div className="absolute left-3 right-3 top-1/2 h-[2px] -translate-y-1/2 bg-[var(--fill-2)]" />
+        <div
+          className="absolute left-3 top-1/2 h-[2px] -translate-y-1/2 bg-[var(--label)] transition-[width] duration-300"
+          style={{
+            width: stepIndex === 0 ? '0%' : stepIndex === 1 ? 'calc(50% - 12px)' : 'calc(100% - 24px)',
+          }}
+        />
+        {steps.map((label, idx) => {
+          const done = idx <= stepIndex;
+          return (
+            <div key={label} className="relative z-10 flex flex-col items-center">
+              <div
+                className={`flex h-6 w-6 items-center justify-center rounded-full transition-colors ${
+                  done
+                    ? 'bg-[var(--label)] text-[var(--bg-grouped)]'
+                    : 'bg-[var(--fill-2)] text-transparent'
+                }`}
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex justify-between text-[12px] font-medium">
+        {steps.map((label, idx) => (
+          <span
+            key={label}
+            className={idx <= stepIndex ? 'text-[var(--label)]' : 'text-[var(--label-muted)]'}
+          >
+            {label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function orderStatusTone(status: string): 'red' | 'green' | 'orange' | 'blue' | 'neutral' {
@@ -214,7 +302,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] bg-[var(--bg-cell)] px-6 py-12 text-center shadow-[var(--shadow-card)]">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius-md)] bg-[var(--fill-2)] text-[var(--label-2)]">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--fill-2)] text-[var(--label-2)]">
         {icon}
       </div>
       <h3 className="text-[16px] font-semibold text-[var(--label)]">{title}</h3>
@@ -246,7 +334,7 @@ export function Sheet({
         aria-hidden="true"
       />
       <div
-        className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)] bg-[var(--bg-cell)] shadow-[var(--shadow-sheet)] pb-safe"
+        className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)] bg-[var(--bg-grouped)] shadow-[var(--shadow-sheet)] pb-safe"
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -255,7 +343,7 @@ export function Sheet({
           <h2 className="text-[16px] font-semibold text-[var(--label)]">{title}</h2>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--fill-2)] text-[var(--label-2)] transition-colors hover:bg-[var(--fill-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label-2)] transition-colors hover:bg-[var(--fill-2)] cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="h-4 w-4" strokeWidth={1.75} />
@@ -270,7 +358,7 @@ export function Sheet({
 export function PageLoader({ label }: { label?: string }) {
   return (
     <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 px-4 text-center">
-      <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-text)]" />
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--label)]" />
       {label && <p className="text-[14px] text-[var(--label-2)]">{label}</p>}
     </div>
   );

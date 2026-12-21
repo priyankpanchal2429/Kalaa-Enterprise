@@ -6,6 +6,10 @@ import {
   Download,
   ChevronRight,
   AlertCircle,
+  Eye,
+  EyeOff,
+  Wallet,
+  ClipboardList,
 } from 'lucide-react';
 import {
   ORDER_STATUS_LABELS,
@@ -20,9 +24,11 @@ import {
   Badge,
   Button,
   Card,
+  CopyCode,
   EmptyState,
   Input,
   Money,
+  OrderStepper,
   PageLoader,
   Sheet,
   Textarea,
@@ -44,6 +50,7 @@ export function AdminDashboardPage() {
   const { liveTick, toast } = useApp();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [hideBalance, setHideBalance] = useState(false);
   const [stats, setStats] = useState<{
     totalCustomers: number;
     pendingApprovals: number;
@@ -88,26 +95,44 @@ export function AdminDashboardPage() {
         )}
       </div>
 
-      {/* Primary Financial Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="p-5">
-          <p className="text-[13px] text-[var(--label-2)]">Total sales</p>
-          <p className="mt-1 text-[28px] font-semibold tracking-[-0.02em]">
-            <Money paise={stats.totalSalesPaise} compact />
-          </p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-[13px] text-[var(--label-2)]">Payments received</p>
-          <p className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-[var(--status-green)]">
-            <Money paise={stats.totalPaymentsReceivedPaise} compact />
-          </p>
-        </Card>
-        <Card className="p-5" onClick={() => navigate('/admin/payments')}>
-          <p className="text-[13px] text-[var(--label-2)]">Total outstanding</p>
-          <p className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-[var(--status-red)]">
-            <Money paise={stats.totalOutstandingPaise} compact />
-          </p>
-        </Card>
+      {/* Jet-Black Hero Outstanding Card */}
+      <div className="rounded-[var(--radius-xl)] bg-[var(--hero-bg)] p-5 text-[var(--hero-fg)] shadow-[var(--shadow-card)] sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[13px] text-[var(--hero-fg-muted)]">Total outstanding</p>
+            <div className="mt-1.5 flex items-center gap-2.5">
+              <span className="text-[32px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
+                {hideBalance ? '₹ ••••••' : <Money paise={stats.totalOutstandingPaise} compact />}
+              </span>
+              <button
+                type="button"
+                onClick={() => setHideBalance((v) => !v)}
+                aria-label={hideBalance ? 'Show amounts' : 'Hide amounts'}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
+              >
+                {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              </button>
+            </div>
+            <p className="mt-2 text-[12px] text-[var(--hero-fg-muted)] tabular-nums">
+              Sales: {hideBalance ? '••••' : <Money paise={stats.totalSalesPaise} compact />} · Received:{' '}
+              {hideBalance ? '••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact />}
+            </p>
+          </div>
+          <Button variant="hero" size="sm" onClick={() => navigate('/admin/payments')}>
+            Ledger
+          </Button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <Button variant="hero" className="w-full" onClick={() => navigate('/admin/payments')}>
+            <Wallet className="h-4 w-4" strokeWidth={1.8} />
+            Record payment
+          </Button>
+          <Button variant="hero" className="w-full" onClick={() => navigate('/admin/orders')}>
+            <ClipboardList className="h-4 w-4" strokeWidth={1.8} />
+            View orders
+          </Button>
+        </div>
       </div>
 
       {/* Operational Counters */}
@@ -385,13 +410,37 @@ export function AdminOrdersPage() {
       >
         {detail && (
           <div className="space-y-4">
-            <div className="rounded-[12px] bg-[var(--fill-2)] p-3 text-[13px]">
-              <p className="font-semibold">{detail.order.customerSnapshot.companyName}</p>
-              <p className="text-[var(--label-2)]">
-                {detail.order.customerSnapshot.name} · {detail.order.customerSnapshot.mobile}
-              </p>
+            <div className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[12px] text-[var(--label-2)]">Order ID</p>
+                  <CopyCode code={detail.order.orderNumber} />
+                </div>
+                <Badge tone={orderStatusTone(detail.order.status)}>
+                  {ORDER_STATUS_LABELS[detail.order.status]}
+                </Badge>
+              </div>
+              <OrderStepper status={detail.order.status} />
+            </div>
+
+            <div className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-4 text-[13px] space-y-1.5">
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--label-2)]">Company</span>
+                <span className="font-medium text-right">{detail.order.customerSnapshot.companyName}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--label-2)]">Customer</span>
+                <span className="font-medium text-right">{detail.order.customerSnapshot.name}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[var(--label-2)]">Mobile</span>
+                <span className="doc-code font-medium text-right">{detail.order.customerSnapshot.mobile}</span>
+              </div>
               {detail.order.customerNotes && (
-                <p className="mt-1 text-[var(--label)]">Note: {detail.order.customerNotes}</p>
+                <div className="flex justify-between gap-2 pt-1 border-t border-[var(--separator)]">
+                  <span className="text-[var(--label-2)]">Note</span>
+                  <span className="font-medium text-right">{detail.order.customerNotes}</span>
+                </div>
               )}
             </div>
 
