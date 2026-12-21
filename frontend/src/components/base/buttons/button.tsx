@@ -137,14 +137,16 @@ const styles = sortCx({
 
   variant: {
     primary: [
-      "bg-button-primary text-text-white shadow-xs",
-      "disabled:text-button-primary-disabled-foreground disabled:shadow-none",
-      "aria-disabled:text-button-primary-disabled-foreground aria-disabled:shadow-none",
+      "fintech-black-card text-white shadow-xs",
+      "hover:opacity-92 active:opacity-85",
+      "disabled:opacity-45 disabled:shadow-none",
+      "aria-disabled:opacity-45 aria-disabled:shadow-none",
     ].join(" "),
     danger: [
-      "bg-button-danger text-text-white shadow-xs",
-      "disabled:text-foreground-disabled-danger disabled:shadow-none",
-      "aria-disabled:text-foreground-disabled-danger aria-disabled:shadow-none",
+      "bg-[var(--fintech-surface-soft)] text-[#dc2626] border border-border-default shadow-xs",
+      "hover:opacity-90 active:opacity-80",
+      "disabled:opacity-45 disabled:shadow-none",
+      "aria-disabled:opacity-45 aria-disabled:shadow-none",
     ].join(" "),
     secondary: [
       "bg-background-primary-default text-text-primary",

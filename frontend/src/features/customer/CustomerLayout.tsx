@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   RiAddLine,
@@ -7,6 +7,7 @@ import {
   RiHome4Line,
   RiLogoutBoxRLine,
   RiMoonLine,
+  RiMore2Fill,
   RiNotification3Line,
   RiSearchLine,
   RiShoppingCart2Line,
@@ -37,7 +38,24 @@ export function CustomerLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const cartCount = cart.length;
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuOpen]);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--fintech-canvas)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
@@ -95,7 +113,7 @@ export function CustomerLayout() {
 
           <button
             onClick={logout}
-            className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-footnote-medium text-status-rose-text transition-colors hover:bg-status-rose-background cursor-pointer"
+            className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-footnote-medium text-text-secondary transition-colors hover:bg-[var(--fintech-surface-soft)] hover:text-text-primary cursor-pointer"
           >
             <RiLogoutBoxRLine className="h-4 w-4" />
             <span>Sign out</span>
@@ -103,41 +121,91 @@ export function CustomerLayout() {
         </div>
       </aside>
 
-      {/* Mobile PWA Header */}
+      {/* Mobile PWA Header: all top actions consolidated into 3-dot menu on right */}
       <header className="pt-safe z-30 shrink-0 bg-[var(--fintech-canvas)] lg:hidden">
         <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 pb-2">
           <BrandLockup size="sm" />
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="relative flex shrink-0 items-center" ref={menuRef}>
             <button
-              onClick={toggleTheme}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
-              aria-label="Toggle theme"
-            >
-              {theme === 'light' ? (
-                <RiMoonLine className="h-4.5 w-4.5" />
-              ) : (
-                <RiSunLine className="h-4.5 w-4.5" />
-              )}
-            </button>
-            <button
-              onClick={() => navigate('/customer/profile?tab=notifications')}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
-              aria-label="Open notifications"
-            >
-              <RiNotification3Line className="h-4.5 w-4.5" />
-            </button>
-            <button
-              onClick={() => navigate('/customer/products?cart=open')}
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
               className="relative flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
-              aria-label={`Open cart (${cartCount} items)`}
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
             >
-              <RiShoppingCart2Line className="h-4.5 w-4.5" />
+              <RiMore2Fill className="h-5 w-5" />
               {cartCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-status-rose-text px-1 text-[10px] font-semibold text-white tabular-nums">
-                  {cartCount}
-                </span>
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-text-primary" />
               )}
             </button>
+
+            {menuOpen && (
+              <div
+                role="menu"
+                className="animate-page absolute right-0 top-12 z-50 w-56 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-1.5 shadow-xl"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/customer/products?cart=open');
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <RiShoppingCart2Line className="h-4 w-4 text-text-secondary" />
+                    <span>Cart</span>
+                  </span>
+                  <Counter color="neutral">{cartCount}</Counter>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/customer/profile?tab=notifications');
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <RiNotification3Line className="h-4 w-4 text-text-secondary" />
+                  <span>Notifications</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/customer/profile');
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <RiUser3Line className="h-4 w-4 text-text-secondary" />
+                  <span>Account &amp; Profile</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    toggleTheme();
+                    setMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {theme === 'light' ? (
+                      <RiMoonLine className="h-4 w-4 text-text-secondary" />
+                    ) : (
+                      <RiSunLine className="h-4 w-4 text-text-secondary" />
+                    )}
+                    <span>Dark mode</span>
+                  </span>
+                  <span className="text-caption-1-semibold text-text-secondary">
+                    {theme === 'dark' ? 'On' : 'Off'}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -174,7 +242,7 @@ export function CustomerLayout() {
             <button
               type="button"
               onClick={() => navigate('/customer/products')}
-              className="flex h-9 items-center gap-1.5 rounded-full bg-text-primary px-4 text-[12.5px] font-semibold text-background-primary-default transition-opacity hover:opacity-90 cursor-pointer"
+              className="fintech-black-card flex h-9 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
             >
               <RiAddLine className="h-4 w-4" />
               <span>New Order</span>

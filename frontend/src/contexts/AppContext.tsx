@@ -319,16 +319,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {children}
-      <div className="fixed bottom-20 sm:bottom-6 left-1/2 z-[90] flex -translate-x-1/2 flex-col gap-2 w-[90%] max-w-sm pointer-events-none">
+      <div className="pointer-events-none fixed left-1/2 top-1/2 z-[95] flex w-[88%] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto rounded-xl px-4 py-3 text-body-medium shadow-lg text-center border ${
+            className={`animate-page pointer-events-auto w-full rounded-2xl px-4 py-3 text-center text-body-medium shadow-xl ${
               t.type === 'error'
-                ? 'bg-status-rose-background text-status-rose-text border-status-rose-text/20'
-                : t.type === 'success'
-                  ? 'bg-status-lime-background text-status-lime-text border-status-lime-text/20'
-                  : 'bg-background-primary-default text-text-primary border-border-default'
+                ? 'border border-[#fca5a5]/40 bg-[var(--fintech-surface)] text-[#dc2626]'
+                : 'fintech-black-card text-white'
             }`}
           >
             {t.message}

@@ -102,7 +102,7 @@ export function AdminLayout() {
 
           <button
             onClick={logout}
-            className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-footnote-medium text-status-rose-text transition-colors hover:bg-status-rose-background cursor-pointer"
+            className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-footnote-medium text-text-secondary transition-colors hover:bg-[var(--fintech-surface-soft)] hover:text-text-primary cursor-pointer"
           >
             <RiLogoutBoxRLine className="h-4 w-4" />
             <span>Sign out</span>
@@ -196,7 +196,7 @@ export function AdminLayout() {
             <button
               type="button"
               onClick={() => navigate('/admin/payments')}
-              className="flex h-9 items-center gap-1.5 rounded-full bg-text-primary px-4 text-[12.5px] font-semibold text-background-primary-default transition-opacity hover:opacity-90 cursor-pointer"
+              className="fintech-black-card flex h-9 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
             >
               <RiAddLine className="h-4 w-4" />
               <span>Add Payment</span>
