@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine } from '@remixicon/react';
 import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
+import { useCachedQuery } from '@/hooks/use-cached-query';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -43,9 +44,6 @@ interface Product {
 
 export function AdminProductsPage() {
   const { liveTick, toast } = useApp();
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
   const [catOpen, setCatOpen] = useState(false);
   const [catName, setCatName] = useState('');
   const [prodOpen, setProdOpen] = useState(false);
@@ -68,24 +66,24 @@ export function AdminProductsPage() {
     isActive: true,
   });
 
-  const load = useCallback(async () => {
-    try {
-      const [cats, prods] = await Promise.all([
+  const {
+    data: catalogData,
+    loading,
+    refetch: load,
+  } = useCachedQuery<[Category[], Product[]]>(
+    'admin:products',
+    () =>
+      Promise.all([
         apiRequest<Category[]>('/api/v1/catalog/categories?includeInactive=true'),
         apiRequest<Product[]>('/api/v1/catalog/products?includeInactive=true'),
-      ]);
-      setCategories(cats);
-      setProducts(prods);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
+      ]),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
+  const categories = catalogData?.[0] ?? [];
+  const products = catalogData?.[1] ?? [];
 
   const openNewProduct = () => {
     setEditingId(null);
@@ -374,8 +372,6 @@ interface CustomerRow {
 
 export function AdminCustomersPage() {
   const { liveTick, toast } = useApp();
-  const [customers, setCustomers] = useState<CustomerRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<CustomerRow | null>(null);
@@ -387,21 +383,19 @@ export function AdminCustomersPage() {
   const [saving, setSaving] = useState(false);
   const [newCust, setNewCust] = useState({ name: '', companyName: '', mobile: '', password: '', address: '', gstNumber: '' });
 
-  const load = useCallback(async () => {
-    try {
-      const q = statusFilter ? `?status=${statusFilter}` : '';
-      const list = await apiRequest<CustomerRow[]>(`/api/v1/customers${q}`);
-      setCustomers(list);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter, toast]);
-
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
+  const q = statusFilter ? `?status=${statusFilter}` : '';
+  const {
+    data: customers = [],
+    loading,
+    refetch: load,
+  } = useCachedQuery<CustomerRow[]>(
+    `admin:customers:${statusFilter}`,
+    () => apiRequest<CustomerRow[]>(`/api/v1/customers${q}`),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
 
   const updateStatus = async (id: string, status: string) => {
     try {

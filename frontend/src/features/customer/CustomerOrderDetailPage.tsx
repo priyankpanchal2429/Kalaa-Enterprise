@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useCachedQuery } from '@/hooks/use-cached-query';
 import {
   RiArrowLeftLine,
   RiBox3Line,
@@ -71,24 +71,15 @@ export function CustomerOrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { liveTick, toast } = useApp();
-  const [data, setData] = useState<OrderDetailPayload | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    if (!id) return;
-    try {
-      const resp = await apiRequest<OrderDetailPayload>(`/api/v1/orders/${id}`);
-      setData(resp);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [id, toast]);
-
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
+  const { data, loading, refetch: load } = useCachedQuery<OrderDetailPayload>(
+    id ? `customer:order:${id}` : null,
+    () => apiRequest<OrderDetailPayload>(`/api/v1/orders/${id}`),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
 
   const handleCancel = async () => {
     if (!data) return;

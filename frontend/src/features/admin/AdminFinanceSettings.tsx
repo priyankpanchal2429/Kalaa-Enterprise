@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, RiLogoutBoxRLine, RiMessage3Line } from '@remixicon/react';
 import {
   PAYMENT_METHOD_LABELS,
@@ -7,6 +7,7 @@ import {
   type PaymentMethod,
   type ReminderTemplateKey,
 } from '@kalaa/shared';
+import { useCachedQuery } from '@/hooks/use-cached-query';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -51,11 +52,7 @@ interface PaymentRow {
 export function AdminPaymentsPage() {
   const { liveTick, toast } = useApp();
   const [tab, setTab] = useState<'outstanding' | 'payments'>('outstanding');
-  const [outstanding, setOutstanding] = useState<OutstandingCustomer[]>([]);
-  const [allCustomers, setAllCustomers] = useState<OutstandingCustomer[]>([]);
-  const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [sort, setSort] = useState('highest');
-  const [loading, setLoading] = useState(true);
 
   const [payOpen, setPayOpen] = useState(false);
   const [payForm, setPayForm] = useState({
@@ -71,26 +68,26 @@ export function AdminPaymentsPage() {
   const [customMsg, setCustomMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const [out, custs, pays] = await Promise.all([
+  const {
+    data: financeData,
+    loading,
+    refetch: load,
+  } = useCachedQuery<[OutstandingCustomer[], OutstandingCustomer[], PaymentRow[]]>(
+    `admin:payments:${sort}`,
+    () =>
+      Promise.all([
         apiRequest<OutstandingCustomer[]>(`/api/v1/finance/outstanding?sort=${sort}`),
         apiRequest<OutstandingCustomer[]>('/api/v1/customers?status=APPROVED'),
         apiRequest<PaymentRow[]>('/api/v1/finance/payments'),
-      ]);
-      setOutstanding(out);
-      setAllCustomers(custs);
-      setPayments(pays);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [sort, toast]);
-
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
+      ]),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
+  const outstanding = financeData?.[0] ?? [];
+  const allCustomers = financeData?.[1] ?? [];
+  const payments = financeData?.[2] ?? [];
 
   const recordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -418,45 +415,51 @@ export function AdminPaymentsPage() {
 
 /* ─── Admin Settings ──────────────────────────────────────────────────────── */
 
+interface BusinessSettingsDto {
+  companyName: string;
+  address: string;
+  mobile: string;
+  whatsappNumber: string;
+  gstNumber: string;
+  defaultGstRateBps: number;
+  allowSelfRegistration: boolean;
+}
+
 export function AdminSettingsPage() {
   const { user, logout, refreshUser, liveTick, toast } = useApp();
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({
-    companyName: '',
-    address: '',
-    mobile: '',
-    whatsappNumber: '',
-    gstNumber: '',
-    defaultGstRatePercent: '0',
-    allowSelfRegistration: true,
-  });
+  const { data: settingsData, loading } = useCachedQuery<BusinessSettingsDto>(
+    'admin:settings',
+    () => apiRequest<BusinessSettingsDto>('/api/v1/settings'),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
+  const [form, setForm] = useState(() => ({
+    companyName: settingsData?.companyName ?? '',
+    address: settingsData?.address ?? '',
+    mobile: settingsData?.mobile ?? '',
+    whatsappNumber: settingsData?.whatsappNumber ?? '',
+    gstNumber: settingsData?.gstNumber ?? '',
+    defaultGstRatePercent: String((settingsData?.defaultGstRateBps ?? 0) / 100),
+    allowSelfRegistration: settingsData?.allowSelfRegistration ?? true,
+  }));
   const [twoFaQr, setTwoFaQr] = useState<string | null>(null);
   const [twoFaCode, setTwoFaCode] = useState('');
 
   useEffect(() => {
-    apiRequest<{
-      companyName: string;
-      address: string;
-      mobile: string;
-      whatsappNumber: string;
-      gstNumber: string;
-      defaultGstRateBps: number;
-      allowSelfRegistration: boolean;
-    }>('/api/v1/settings')
-      .then((s) =>
-        setForm({
-          companyName: s.companyName,
-          address: s.address,
-          mobile: s.mobile,
-          whatsappNumber: s.whatsappNumber,
-          gstNumber: s.gstNumber,
-          defaultGstRatePercent: String((s.defaultGstRateBps ?? 0) / 100),
-          allowSelfRegistration: s.allowSelfRegistration,
-        }),
-      )
-      .finally(() => setLoading(false));
-  }, [liveTick]);
+    if (!settingsData) return;
+    setForm({
+      companyName: settingsData.companyName,
+      address: settingsData.address,
+      mobile: settingsData.mobile,
+      whatsappNumber: settingsData.whatsappNumber,
+      gstNumber: settingsData.gstNumber,
+      defaultGstRatePercent: String((settingsData.defaultGstRateBps ?? 0) / 100),
+      allowSelfRegistration: settingsData.allowSelfRegistration,
+    });
+  }, [settingsData]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -544,7 +547,7 @@ export function AdminSettingsPage() {
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <RiShieldCheckLine className="h-5 w-5 text-status-blue-text" />
+            <RiShieldCheckLine className="h-5 w-5 text-text-primary" />
             <div>
               <p className="text-[15px] font-semibold">Two-Factor Authentication (TOTP)</p>
               <p className="text-[12px] text-text-secondary">

@@ -9,7 +9,6 @@ import {
   RiLogoutBoxRLine,
   RiMoonLine,
   RiMore2Fill,
-  RiRefreshLine,
   RiSearchLine,
   RiSettings3Line,
   RiSunLine,
@@ -21,7 +20,7 @@ import { Avatar } from '@/components/base/avatar/avatar';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
 import { MobileDock } from '@/components/MobileDock';
 import { PullToRefresh } from '@/components/PullToRefresh';
-import { PushMenuRow } from '@/components/PushCard';
+import { prefetchRoute, warmRoleRoutes } from '@/lib/cache';
 import { useAppManifest } from '@/lib/useAppManifest';
 import { cx } from '@/utils/cx';
 
@@ -38,7 +37,7 @@ const mobileDockItems = navItems.filter((item) => item.to !== '/admin/settings')
 
 export function AdminLayout() {
   useAppManifest('admin');
-  const { user, logout, theme, toggleTheme, triggerRefresh } = useApp();
+  const { user, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -46,7 +45,12 @@ export function AdminLayout() {
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    warmRoleRoutes('SUPER_ADMIN');
+  }, []);
+
+  useEffect(() => {
     setMenuOpen(false);
+    mainRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname]);
 
   useEffect(() => {
@@ -74,9 +78,11 @@ export function AdminLayout() {
               key={to}
               to={to}
               end={end}
+              onPointerDown={() => prefetchRoute(to)}
+              onMouseEnter={() => prefetchRoute(to)}
               className={({ isActive }) =>
                 cx(
-                  'flex h-10 items-center gap-2.5 rounded-xl px-3 text-body-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                  'flex h-10 touch-manipulation items-center gap-2.5 rounded-xl px-3 text-body-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
                   isActive
                     ? 'fintech-black-card text-white font-semibold shadow-xs'
                     : 'text-text-secondary hover:bg-background-secondary-default hover:text-text-primary',
@@ -138,18 +144,7 @@ export function AdminLayout() {
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    void triggerRefresh({ reloadPage: true });
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
-                >
-                  <RiRefreshLine className="h-4 w-4 text-text-secondary" />
-                  <span>Refresh</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
+                  onPointerDown={() => prefetchRoute('/admin/settings')}
                   onClick={() => {
                     setMenuOpen(false);
                     navigate('/admin/settings');
@@ -159,7 +154,6 @@ export function AdminLayout() {
                   <RiSettings3Line className="h-4 w-4 text-text-secondary" />
                   <span>Settings</span>
                 </button>
-                <PushMenuRow onDone={() => setMenuOpen(false)} />
                 <button
                   type="button"
                   role="menuitem"

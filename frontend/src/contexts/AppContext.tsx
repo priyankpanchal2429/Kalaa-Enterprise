@@ -8,6 +8,7 @@ import {
   setAccessToken,
   setOnSessionExpired,
 } from '../lib/api';
+import { clearCache } from '../lib/cache';
 
 export interface AuthUser {
   id: string;
@@ -117,6 +118,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setSession = useCallback((token: string, nextUser: AuthUser) => {
+    clearCache();
     lastRefreshAtRef.current = Date.now();
     setAccessToken(token);
     setUser(nextUser);
@@ -125,6 +127,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await apiRequest('/api/v1/auth/logout', { method: 'POST' }).catch(() => undefined);
     setAccessToken(null);
+    clearCache();
     setUser(null);
     setCart([]);
   }, []);
@@ -132,6 +135,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logoutAll = useCallback(async () => {
     await apiRequest('/api/v1/auth/logout-all', { method: 'POST' }).catch(() => undefined);
     setAccessToken(null);
+    clearCache();
     setUser(null);
     setCart([]);
     toast('Signed out from all devices', 'info');
@@ -140,6 +144,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Auto-redirect when refresh token expires or is revoked
   useEffect(() => {
     setOnSessionExpired(() => {
+      clearCache();
       setUser(null);
       setCart([]);
       toast('Session expired. Please sign in again.', 'info');

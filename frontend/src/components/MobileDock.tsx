@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { NavLink } from 'react-router-dom';
+import { prefetchRoute } from '@/lib/cache';
 import { cx } from '@/utils/cx';
 
 export interface MobileDockItem {
@@ -27,9 +28,11 @@ export function MobileDock({
             key={to}
             to={to}
             end={end}
+            onPointerDown={() => prefetchRoute(to)}
+            onMouseEnter={() => prefetchRoute(to)}
             className={({ isActive }) =>
               cx(
-                'flex h-11 items-center justify-center gap-1.5 rounded-full text-[11.5px] font-semibold transition-all duration-200 ease-out',
+                'flex h-11 touch-manipulation items-center justify-center gap-1.5 rounded-full text-[11.5px] font-semibold transition-colors duration-100',
                 isActive
                   ? 'fintech-black-card flex-[1.7] px-3.5 text-white shadow-sm'
                   : 'flex-1 text-text-secondary hover:text-text-primary',

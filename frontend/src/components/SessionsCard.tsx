@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { RiComputerLine, RiLogoutBoxRLine } from '@remixicon/react';
 import { apiRequest } from '@/lib/api';
+import { useCachedQuery } from '@/hooks/use-cached-query';
 import { useApp } from '@/contexts/AppContext';
-import { Badge, Button, Card } from './ui';
+import { Card } from './ui';
 
-interface SessionRow {
+export interface SessionRow {
   sessionId: string;
   deviceLabel: string;
   lastActiveAt: string;
@@ -13,26 +14,18 @@ interface SessionRow {
   isCurrent: boolean;
 }
 
-export function SessionsCard() {
+export function SessionsCard({ embedded = false }: { embedded?: boolean }) {
   const { logoutAll, toast } = useApp();
-  const [sessions, setSessions] = useState<SessionRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const list = await apiRequest<SessionRow[]>('/api/v1/auth/sessions');
-      setSessions(list);
-    } catch {
-      // Ignore silently on unauthenticated transition
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const {
+    data: sessions = [],
+    loading,
+    refetch: load,
+  } = useCachedQuery<SessionRow[]>(
+    'auth:sessions',
+    () => apiRequest<SessionRow[]>('/api/v1/auth/sessions'),
+  );
 
   const revoke = async (sessionId: string) => {
     setBusyId(sessionId);
@@ -49,54 +42,69 @@ export function SessionsCard() {
     }
   };
 
-  return (
-    <Card className="space-y-3 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-body-semibold text-text-primary">
-          <RiComputerLine className="h-4 w-4 text-foreground-icon-secondary" />
-          <span>Active sessions</span>
+  const inner = (
+    <div className="space-y-2.5">
+      {!embedded && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-text-primary">
+            <RiComputerLine className="h-4 w-4 text-text-secondary" />
+            <span>Active sessions</span>
+          </div>
+          <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-text-secondary tabular-nums">
+            {sessions.length} device{sessions.length === 1 ? '' : 's'}
+          </span>
         </div>
-        <span className="text-caption-1-medium text-text-secondary tabular-nums">
-          {sessions.length} device{sessions.length === 1 ? '' : 's'}
-        </span>
-      </div>
+      )}
 
-      {loading ? (
-        <p className="text-footnote-regular text-text-secondary">Loading sessions...</p>
+      {loading && sessions.length === 0 ? (
+        <p className="text-[12.5px] text-text-secondary">Loading sessions...</p>
       ) : sessions.length === 0 ? (
-        <p className="text-footnote-regular text-text-secondary">No active sessions found.</p>
+        <p className="text-[12.5px] text-text-secondary">No active sessions found.</p>
       ) : (
-        <div className="divide-y divide-separator-border rounded-xl border border-border-default bg-background-secondary-default px-3.5">
+        <div className="divide-y divide-separator-border rounded-2xl bg-[var(--fintech-surface-soft)] px-3.5">
           {sessions.map((s) => (
-            <div key={s.sessionId} className="flex items-center justify-between gap-3 py-3">
+            <div key={s.sessionId} className="flex items-center justify-between gap-2.5 py-2.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-body-medium text-text-primary">{s.deviceLabel}</p>
-                  {s.isCurrent && <Badge tone="green">This device</Badge>}
+                  <p className="truncate text-[13px] font-semibold text-text-primary">
+                    {s.deviceLabel}
+                  </p>
+                  {s.isCurrent && (
+                    <span className="shrink-0 rounded-full bg-[var(--fintech-surface)] px-2 py-0.5 text-[10px] font-semibold text-text-primary shadow-2xs">
+                      This device
+                    </span>
+                  )}
                 </div>
-                <p className="text-caption-1-regular text-text-secondary tabular-nums">
-                  Last active {new Date(s.lastActiveAt).toLocaleString('en-IN')}
+                <p className="text-[11px] text-text-secondary tabular-nums">
+                  Active {new Date(s.lastActiveAt).toLocaleString('en-IN')}
                 </p>
               </div>
               {!s.isCurrent && (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  loading={busyId === s.sessionId}
-                  onClick={() => revoke(s.sessionId)}
+                <button
+                  type="button"
+                  disabled={busyId === s.sessionId}
+                  onClick={() => void revoke(s.sessionId)}
+                  className="shrink-0 rounded-full bg-[var(--fintech-surface)] px-2.5 py-1 text-[11px] font-semibold text-[#dc2626] shadow-2xs transition-opacity hover:opacity-80 disabled:opacity-50 dark:text-[#f87171] cursor-pointer"
                 >
-                  Revoke
-                </Button>
+                  {busyId === s.sessionId ? '...' : 'Revoke'}
+                </button>
               )}
             </div>
           ))}
         </div>
       )}
 
-      <Button variant="secondary" size="sm" className="w-full" onClick={logoutAll}>
-        <RiLogoutBoxRLine className="h-4 w-4" />
-        Sign out of all devices
-      </Button>
-    </Card>
+      <button
+        type="button"
+        onClick={() => void logoutAll()}
+        className="flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--fintech-surface-soft)] text-[12px] font-semibold text-text-primary transition-opacity hover:opacity-85 cursor-pointer"
+      >
+        <RiLogoutBoxRLine className="h-3.5 w-3.5" />
+        <span>Sign out of all devices</span>
+      </button>
+    </div>
   );
+
+  if (embedded) return inner;
+  return <Card className="p-4">{inner}</Card>;
 }

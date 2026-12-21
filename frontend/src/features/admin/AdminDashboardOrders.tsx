@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useCachedQuery } from '@/hooks/use-cached-query';
 import {
   RiFileTextLine,
   RiTruckLine,
@@ -47,41 +48,35 @@ interface OrderSummary {
   createdAt: string;
 }
 
+interface AdminDashboardStats {
+  totalCustomers: number;
+  pendingApprovals: number;
+  totalProducts: number;
+  totalOrders: number;
+  newOrders: number;
+  processingOrders: number;
+  deliveredOrders: number;
+  totalSalesPaise: number;
+  totalPaymentsReceivedPaise: number;
+  totalOutstandingPaise: number;
+  recentOrders: OrderSummary[];
+}
+
 export function AdminDashboardPage() {
   const { liveTick, toast } = useApp();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
   const [hideBalance, setHideBalance] = useState(false);
-  const [stats, setStats] = useState<{
-    totalCustomers: number;
-    pendingApprovals: number;
-    totalProducts: number;
-    totalOrders: number;
-    newOrders: number;
-    processingOrders: number;
-    deliveredOrders: number;
-    totalSalesPaise: number;
-    totalPaymentsReceivedPaise: number;
-    totalOutstandingPaise: number;
-    recentOrders: OrderSummary[];
-  } | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const data = await apiRequest<typeof stats>('/api/v1/settings/dashboard');
-      setStats(data);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
+  const { data: stats, loading } = useCachedQuery<AdminDashboardStats>(
+    'admin:dashboard',
+    () => apiRequest<AdminDashboardStats>('/api/v1/settings/dashboard'),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
 
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
-
-  if (loading) return <PageLoader />;
+  if (loading && !stats) return <PageLoader />;
   if (!stats) return null;
 
   const collectionPct = calculateRatioPercent(
@@ -395,8 +390,6 @@ export function AdminDashboardPage() {
 
 export function AdminOrdersPage() {
   const { liveTick, toast } = useApp();
-  const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [detail, setDetail] = useState<{
     order: OrderSummary & { customerNotes?: string; internalNotes?: string };
@@ -418,21 +411,19 @@ export function AdminOrdersPage() {
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const params = statusFilter !== 'ALL' ? `?status=${statusFilter}` : '';
-      const list = await apiRequest<OrderSummary[]>(`/api/v1/orders${params}`);
-      setOrders(list);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter, toast]);
-
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
+  const params = statusFilter !== 'ALL' ? `?status=${statusFilter}` : '';
+  const {
+    data: orders = [],
+    loading,
+    refetch: load,
+  } = useCachedQuery<OrderSummary[]>(
+    `admin:orders:${statusFilter}`,
+    () => apiRequest<OrderSummary[]>(`/api/v1/orders${params}`),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
 
   const openOrder = async (id: string) => {
     const resp = await apiRequest<typeof detail>(`/api/v1/orders/${id}`);

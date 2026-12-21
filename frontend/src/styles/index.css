@@ -43,6 +43,14 @@
 
   * {
     box-sizing: border-box;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 }
 
@@ -68,19 +76,17 @@
   pointer-events: none;
 }
 
-@keyframes fadeSlideUp {
+@keyframes fadePageIn {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: 0.72;
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .animate-page {
-  animation: fadeSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fadePageIn 0.11s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCachedQuery } from '@/hooks/use-cached-query';
 import {
   RiBox3Line,
   RiSearchLine,
@@ -12,10 +13,14 @@ import {
   RiLogoutBoxRLine,
   RiMoonLine,
   RiSunLine,
+  RiArrowDownSLine,
   RiArrowRightSLine,
+  RiComputerLine,
+  RiEqualizerLine,
   RiEyeLine,
   RiEyeOffLine,
-  RiEqualizerLine,
+  RiLockPasswordLine,
+  RiNotification3Line,
   RiWallet3Line,
 } from '@remixicon/react';
 import {
@@ -42,8 +47,8 @@ import {
   Textarea,
   orderStatusTone,
 } from '../../components/ui';
-import { PushOptInCard } from '../../components/PushCard';
-import { SessionsCard } from '../../components/SessionsCard';
+import { PushPreferenceRow } from '../../components/PushCard';
+import { SessionsCard, type SessionRow } from '../../components/SessionsCard';
 import { OrderVolumeChart } from '../../components/OrderVolumeChart';
 
 /* ─── Types ───────────────────────────────────────────────────────────────── */
@@ -97,38 +102,32 @@ interface OrderRow {
 
 /* ─── 1. Customer Home ────────────────────────────────────────────────────── */
 
+interface CustomerHomeData {
+  outstandingPaise: number;
+  totalPaidPaise: number;
+  totalBilledPaise: number;
+  totalOrders: number;
+  pendingOrders: number;
+  completedOrders: number;
+  recentOrders: OrderRow[];
+}
+
 export function CustomerHomePage() {
   const { liveTick, toast } = useApp();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
   const [hideBalance, setHideBalance] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
-  const [data, setData] = useState<{
-    outstandingPaise: number;
-    totalPaidPaise: number;
-    totalBilledPaise: number;
-    totalOrders: number;
-    pendingOrders: number;
-    completedOrders: number;
-    recentOrders: OrderRow[];
-  } | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const resp = await apiRequest<typeof data>('/api/v1/finance/customer/summary');
-      setData(resp);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
+  const { data, loading } = useCachedQuery<CustomerHomeData>(
+    'customer:home',
+    () => apiRequest<CustomerHomeData>('/api/v1/finance/customer/summary'),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
 
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
-
-  if (loading) return <PageLoader />;
+  if (loading && !data) return <PageLoader />;
   if (!data) return null;
 
   const activeOrder = data.recentOrders.find(
@@ -460,10 +459,7 @@ export function CustomerProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(() => searchParams.get('q') ?? '');
   const [categoryId, setCategoryId] = useState('');
   const [sort, setSort] = useState('name_asc');
 
@@ -482,30 +478,31 @@ export function CustomerProductsPage() {
     }
   }, [searchParams, setSearchParams]);
 
-  const loadCatalog = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (categoryId) params.set('categoryId', categoryId);
-      if (q.trim()) params.set('q', q.trim());
-      if (sort) params.set('sort', sort);
-      const [cats, prods] = await Promise.all([
-        apiRequest<Category[]>('/api/v1/catalog/categories'),
-        apiRequest<Product[]>(`/api/v1/catalog/products?${params.toString()}`),
-      ]);
-      setCategories(cats);
-      setProducts(prods);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [categoryId, q, sort, toast]);
+  const queryParams = new URLSearchParams();
+  if (categoryId) queryParams.set('categoryId', categoryId);
+  if (q.trim()) queryParams.set('q', q.trim());
+  if (sort) queryParams.set('sort', sort);
+  const queryKey = `customer:products:${categoryId}:${q.trim()}:${sort}`;
 
-  useEffect(() => {
-    const t = setTimeout(loadCatalog, 180);
-    return () => clearTimeout(t);
-  }, [loadCatalog, liveTick]);
+  const {
+    data: catalogData,
+    loading,
+    refetch: loadCatalog,
+  } = useCachedQuery<[Category[], Product[]]>(
+    queryKey,
+    () =>
+      Promise.all([
+        apiRequest<Category[]>('/api/v1/catalog/categories'),
+        apiRequest<Product[]>(`/api/v1/catalog/products?${queryParams.toString()}`),
+      ]),
+    {
+      refreshToken: liveTick,
+      debounceMs: q.trim() ? 160 : 0,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
+  const categories = catalogData?.[0] ?? [];
+  const products = catalogData?.[1] ?? [];
 
   const openProduct = (p: Product) => {
     setSelectedProduct(p);
@@ -621,7 +618,7 @@ export function CustomerProductsPage() {
         ))}
       </div>
 
-      {loading ? (
+      {loading && products.length === 0 ? (
         <PageLoader />
       ) : products.length === 0 ? (
         <EmptyState
@@ -863,8 +860,6 @@ export function CustomerProductsPage() {
 export function CustomerOrdersPage() {
   const { liveTick, toast } = useApp();
   const navigate = useNavigate();
-  const [orders, setOrders] = useState<OrderRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<{
     order: OrderRow;
     items: Array<{
@@ -880,20 +875,18 @@ export function CustomerOrdersPage() {
     invoice?: { _id: string; invoiceNumber: string };
   } | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const list = await apiRequest<OrderRow[]>('/api/v1/orders');
-      setOrders(list);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
+  const {
+    data: orders = [],
+    loading,
+    refetch: load,
+  } = useCachedQuery<OrderRow[]>(
+    'customer:orders',
+    () => apiRequest<OrderRow[]>('/api/v1/orders'),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
 
   const openOrder = (id: string) => {
     navigate(`/customer/orders/${id}`);
@@ -1027,51 +1020,44 @@ export function CustomerOrdersPage() {
 
 /* ─── 4. Customer Payment Ledger (READ-ONLY) ──────────────────────────────── */
 
+interface CustomerLedgerData {
+  summary: {
+    totalBilledPaise: number;
+    totalPaidPaise: number;
+    outstandingPaise: number;
+  };
+  invoices: Array<{
+    _id: string;
+    invoiceNumber: string;
+    issuedAt: string;
+    grandTotalPaise: number;
+    amountPaidPaise: number;
+    outstandingPaise: number;
+    status: string;
+  }>;
+  ledger: Array<{
+    _id: string;
+    refNumber: string;
+    description: string;
+    debitPaise: number;
+    creditPaise: number;
+    runningBalancePaise: number;
+    entryDate: string;
+  }>;
+}
+
 export function CustomerPaymentsPage() {
   const { liveTick, toast } = useApp();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<{
-    summary: {
-      totalBilledPaise: number;
-      totalPaidPaise: number;
-      outstandingPaise: number;
-    };
-    invoices: Array<{
-      _id: string;
-      invoiceNumber: string;
-      issuedAt: string;
-      grandTotalPaise: number;
-      amountPaidPaise: number;
-      outstandingPaise: number;
-      status: string;
-    }>;
-    ledger: Array<{
-      _id: string;
-      refNumber: string;
-      description: string;
-      debitPaise: number;
-      creditPaise: number;
-      runningBalancePaise: number;
-      entryDate: string;
-    }>;
-  } | null>(null);
+  const { data, loading } = useCachedQuery<CustomerLedgerData>(
+    'customer:ledger',
+    () => apiRequest<CustomerLedgerData>('/api/v1/finance/customer/ledger'),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
 
-  const load = useCallback(async () => {
-    try {
-      const resp = await apiRequest<typeof data>('/api/v1/finance/customer/ledger');
-      setData(resp);
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    load();
-  }, [load, liveTick]);
-
-  if (loading) return <PageLoader />;
+  if (loading && !data) return <PageLoader />;
   if (!data) return null;
 
   return (
@@ -1211,21 +1197,50 @@ export function CustomerPaymentsPage() {
 
 /* ─── 5. Customer Profile & Notifications ─────────────────────────────────── */
 
+interface CustomerNotification {
+  _id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  isRead: boolean;
+}
+
 export function CustomerProfilePage() {
   const { user, logout, theme, toggleTheme, liveTick, toast } = useApp();
   const navigate = useNavigate();
-  const [notifs, setNotifs] = useState<
-    Array<{ _id: string; title: string; body: string; createdAt: string; isRead: boolean }>
-  >([]);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [currPwd, setCurrPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [savingPwd, setSavingPwd] = useState(false);
+  const [openSection, setOpenSection] = useState<'password' | 'devices' | 'notifications' | null>(
+    () => (searchParams.get('tab') === 'notifications' ? 'notifications' : null),
+  );
+  const [showAllNotifs, setShowAllNotifs] = useState(false);
 
   useEffect(() => {
-    apiRequest<{ notifications: typeof notifs }>('/api/v1/notifications')
-      .then((r) => setNotifs(r.notifications))
-      .catch(() => undefined);
-  }, [liveTick]);
+    if (searchParams.get('tab') === 'notifications') {
+      setOpenSection('notifications');
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const { data: notifData } = useCachedQuery<{ notifications: CustomerNotification[] }>(
+    'customer:notifications',
+    () => apiRequest<{ notifications: CustomerNotification[] }>('/api/v1/notifications'),
+    { refreshToken: liveTick },
+  );
+  const { data: sessionsList } = useCachedQuery<SessionRow[]>(
+    'auth:sessions',
+    () => apiRequest<SessionRow[]>('/api/v1/auth/sessions'),
+  );
+
+  const notifs = notifData?.notifications ?? [];
+  const visibleNotifs = showAllNotifs ? notifs.slice(0, 15) : notifs.slice(0, 3);
+  const initials = (user?.companyName || user?.name || 'KE').slice(0, 2).toUpperCase();
+
+  const toggleSection = (section: 'password' | 'devices' | 'notifications') => {
+    setOpenSection((prev) => (prev === section ? null : section));
+  };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1237,6 +1252,7 @@ export function CustomerProfilePage() {
       });
       setCurrPwd('');
       setNewPwd('');
+      setOpenSection(null);
       toast('Password updated', 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -1246,104 +1262,269 @@ export function CustomerProfilePage() {
   };
 
   return (
-    <div className="space-y-4">
-      <h1 className="px-1 text-[20px] font-semibold tracking-[-0.01em] lg:text-[24px]">Account</h1>
-
-      <Card className="space-y-2">
-        <p className="text-[12px] font-medium text-text-secondary">
-          Business account (read-only)
-        </p>
-        <p className="text-[18px] font-semibold">{user?.companyName}</p>
-        <p className="text-[15px]">{user?.name}</p>
-        <p className="text-[14px] text-text-secondary">
-          ID: {user?.customerCode} · Mobile: {user?.mobile}
-        </p>
-        <p className="pt-1 text-[12px] text-text-secondary">
-          To change registered details, please contact Kalaa Enterprise.
-        </p>
-      </Card>
-
-      <Card onClick={() => navigate('/customer/payments')} className="p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-background-secondary-default text-text-primary">
-              <RiWallet3Line className="h-4 w-4" strokeWidth={1.75} />
-            </div>
-            <div>
-              <p className="text-[14px] font-semibold leading-tight">Payment ledger</p>
-              <p className="text-[12px] text-text-secondary">Invoices, payments, and balance history</p>
-            </div>
-          </div>
-          <RiArrowRightSLine className="h-4 w-4 shrink-0 text-text-secondary" />
-        </div>
-      </Card>
-
-      <PushOptInCard />
-
-      <SessionsCard />
-
-      <Card>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[15px] font-semibold">Appearance</p>
-            <p className="text-[13px] text-text-secondary">
-              {theme === 'light' ? 'Light theme' : 'Dark theme'}
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" onClick={toggleTheme}>
-            {theme === 'light' ? <RiMoonLine className="h-4 w-4" /> : <RiSunLine className="h-4 w-4" />}
-            {theme === 'light' ? 'Dark' : 'Light'}
-          </Button>
-        </div>
-      </Card>
-
-      <Card>
-        <form onSubmit={handlePasswordChange} className="space-y-3">
-          <p className="text-[15px] font-semibold">Change Password</p>
-          <Input
-            type="password"
-            placeholder="Current password"
-            value={currPwd}
-            onChange={(e) => setCurrPwd(e.target.value)}
-            required
-          />
-          <Input
-            type="password"
-            placeholder="New password (min 8 chars)"
-            value={newPwd}
-            onChange={(e) => setNewPwd(e.target.value)}
-            required
-          />
-          <Button type="submit" variant="secondary" loading={savingPwd} className="w-full">
-            Update Password
-          </Button>
-        </form>
-      </Card>
-
-      <div className="space-y-2">
-        <h2 className="px-1 text-[17px] font-semibold">Recent Notifications</h2>
-        {notifs.length === 0 ? (
-          <Card>
-            <p className="text-center text-[14px] text-text-secondary">No notifications yet.</p>
-          </Card>
-        ) : (
-          <Card className="divide-y divide-separator-border p-0">
-            {notifs.slice(0, 15).map((n) => (
-              <div key={n._id} className="px-4 py-3">
-                <p className="text-[14px] font-semibold">{n.title}</p>
-                <p className="mt-0.5 text-[13px] text-text-secondary">{n.body}</p>
-                <p className="mt-1 text-[11px] text-text-secondary">
-                  {new Date(n.createdAt).toLocaleString('en-IN')}
-                </p>
+    <div className="space-y-3 lg:space-y-5">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start lg:gap-6">
+        {/* Left Column (5 cols desktop, full compact stack mobile) */}
+        <div className="space-y-3 lg:col-span-5">
+          {/* Compact Monochrome Identity Card */}
+          <div className="fintech-black-card rounded-[20px] p-4 shadow-lg">
+            <div className="relative z-10 flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-[13px] font-bold text-white">
+                  {initials}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-bold leading-tight text-white">
+                    {user?.companyName || user?.name}
+                  </p>
+                  <p className="mt-0.5 truncate text-[12px] text-white/70 tabular-nums">
+                    {user?.name} · {user?.customerCode || user?.mobile}
+                  </p>
+                </div>
               </div>
-            ))}
-          </Card>
-        )}
-      </div>
+              <span className="shrink-0 rounded-full bg-white/12 px-2.5 py-0.5 text-[10px] font-semibold text-white/80">
+                Read-only
+              </span>
+            </div>
+          </div>
 
-      <Button variant="danger" className="w-full" onClick={logout}>
-        <RiLogoutBoxRLine className="h-4 w-4" /> Sign Out
-      </Button>
+          {/* Unified Compact Preferences & Actions Card */}
+          <Card className="divide-y divide-separator-border overflow-hidden p-0">
+            {/* Payment Ledger */}
+            <button
+              type="button"
+              onClick={() => navigate('/customer/payments')}
+              className="flex h-11 w-full items-center justify-between px-4 text-left transition-colors hover:bg-[var(--fintech-surface-soft)]/70 cursor-pointer"
+            >
+              <span className="flex items-center gap-3 text-[14px] font-medium text-text-primary">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
+                  <RiWallet3Line className="h-3.5 w-3.5" />
+                </span>
+                <span>Payment ledger</span>
+              </span>
+              <RiArrowRightSLine className="h-4 w-4 text-text-secondary" />
+            </button>
+
+            {/* Dark Mode Toggle */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex h-11 w-full items-center justify-between px-4 text-left transition-colors hover:bg-[var(--fintech-surface-soft)]/70 cursor-pointer"
+            >
+              <span className="flex items-center gap-3 text-[14px] font-medium text-text-primary">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
+                  {theme === 'light' ? (
+                    <RiMoonLine className="h-3.5 w-3.5" />
+                  ) : (
+                    <RiSunLine className="h-3.5 w-3.5" />
+                  )}
+                </span>
+                <span>Dark mode</span>
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  theme === 'dark'
+                    ? 'fintech-black-card text-white'
+                    : 'bg-[var(--fintech-surface-soft)] text-text-secondary'
+                }`}
+              >
+                {theme === 'dark' ? 'On' : 'Off'}
+              </span>
+            </button>
+
+            {/* Push Alerts Row */}
+            <PushPreferenceRow />
+
+            {/* Collapsible Change Password */}
+            <div>
+              <button
+                type="button"
+                onClick={() => toggleSection('password')}
+                aria-expanded={openSection === 'password'}
+                className="flex h-11 w-full items-center justify-between px-4 text-left transition-colors hover:bg-[var(--fintech-surface-soft)]/70 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 text-[14px] font-medium text-text-primary">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
+                    <RiLockPasswordLine className="h-3.5 w-3.5" />
+                  </span>
+                  <span>Change password</span>
+                </span>
+                <RiArrowDownSLine
+                  className={`h-4 w-4 text-text-secondary transition-transform duration-150 ${
+                    openSection === 'password' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {openSection === 'password' && (
+                <form
+                  onSubmit={handlePasswordChange}
+                  className="space-y-2.5 bg-[var(--fintech-surface-soft)]/60 px-4 py-3"
+                >
+                  <Input
+                    type="password"
+                    placeholder="Current password"
+                    value={currPwd}
+                    onChange={(e) => setCurrPwd(e.target.value)}
+                    required
+                  />
+                  <Input
+                    type="password"
+                    placeholder="New password (min 8 chars)"
+                    value={newPwd}
+                    onChange={(e) => setNewPwd(e.target.value)}
+                    required
+                  />
+                  <Button type="submit" size="sm" loading={savingPwd} className="w-full rounded-full">
+                    Update Password
+                  </Button>
+                </form>
+              )}
+            </div>
+
+            {/* Mobile Collapsible Active Devices */}
+            <div className="lg:hidden">
+              <button
+                type="button"
+                onClick={() => toggleSection('devices')}
+                aria-expanded={openSection === 'devices'}
+                className="flex h-11 w-full items-center justify-between px-4 text-left transition-colors hover:bg-[var(--fintech-surface-soft)]/70 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 text-[14px] font-medium text-text-primary">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
+                    <RiComputerLine className="h-3.5 w-3.5" />
+                  </span>
+                  <span>Active devices</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2 py-0.5 text-[11px] font-semibold text-text-secondary tabular-nums">
+                    {sessionsList?.length ?? 1}
+                  </span>
+                  <RiArrowDownSLine
+                    className={`h-4 w-4 text-text-secondary transition-transform duration-150 ${
+                      openSection === 'devices' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              </button>
+              {openSection === 'devices' && (
+                <div className="px-3.5 py-3">
+                  <SessionsCard embedded />
+                </div>
+              )}
+            </div>
+
+            {/* Mobile Collapsible Notifications */}
+            <div className="lg:hidden">
+              <button
+                type="button"
+                onClick={() => toggleSection('notifications')}
+                aria-expanded={openSection === 'notifications'}
+                className="flex h-11 w-full items-center justify-between px-4 text-left transition-colors hover:bg-[var(--fintech-surface-soft)]/70 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 text-[14px] font-medium text-text-primary">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
+                    <RiNotification3Line className="h-3.5 w-3.5" />
+                  </span>
+                  <span>Notifications</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2 py-0.5 text-[11px] font-semibold text-text-secondary tabular-nums">
+                    {notifs.length}
+                  </span>
+                  <RiArrowDownSLine
+                    className={`h-4 w-4 text-text-secondary transition-transform duration-150 ${
+                      openSection === 'notifications' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              </button>
+              {openSection === 'notifications' && (
+                <div className="space-y-2 bg-[var(--fintech-surface-soft)]/50 px-4 py-3">
+                  {notifs.length === 0 ? (
+                    <p className="py-1 text-center text-[12.5px] text-text-secondary">
+                      No notifications yet.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="divide-y divide-separator-border">
+                        {visibleNotifs.map((n) => (
+                          <div key={n._id} className="py-2 first:pt-0 last:pb-0">
+                            <p className="text-[13px] font-semibold text-text-primary">{n.title}</p>
+                            <p className="mt-0.5 text-[12px] text-text-secondary">{n.body}</p>
+                            <p className="mt-0.5 text-[10.5px] text-text-tertiary tabular-nums">
+                              {new Date(n.createdAt).toLocaleString('en-IN')}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                      {notifs.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllNotifs((s) => !s)}
+                          className="w-full pt-1 text-center text-[12px] font-semibold text-text-primary cursor-pointer"
+                        >
+                          {showAllNotifs ? 'Show less' : `Show all (${Math.min(notifs.length, 15)})`}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {/* Clean Monochrome Sign Out Pill */}
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-[16px] bg-[var(--fintech-surface)] text-[14px] font-semibold text-[#dc2626] shadow-[var(--fintech-card-shadow)] transition-opacity hover:opacity-85 dark:text-[#f87171] cursor-pointer"
+          >
+            <RiLogoutBoxRLine className="h-4 w-4" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+
+        {/* Right Column (7 cols desktop): Sessions & Notifications */}
+        <div className="hidden space-y-4 lg:col-span-7 lg:block">
+          <SessionsCard />
+
+          <Card className="space-y-3 p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-[14px] font-semibold text-text-primary">
+                <RiNotification3Line className="h-4 w-4 text-text-secondary" />
+                <span>Recent Notifications</span>
+              </div>
+              {notifs.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllNotifs((s) => !s)}
+                  className="text-[12px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
+                >
+                  {showAllNotifs ? 'Show less' : `See all (${Math.min(notifs.length, 15)})`}
+                </button>
+              )}
+            </div>
+
+            {notifs.length === 0 ? (
+              <p className="py-3 text-center text-[13px] text-text-secondary">
+                No notifications yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-separator-border rounded-2xl bg-[var(--fintech-surface-soft)] px-3.5">
+                {visibleNotifs.map((n) => (
+                  <div key={n._id} className="py-2.5">
+                    <p className="text-[13px] font-semibold text-text-primary">{n.title}</p>
+                    <p className="mt-0.5 text-[12px] text-text-secondary">{n.body}</p>
+                    <p className="mt-0.5 text-[11px] text-text-tertiary tabular-nums">
+                      {new Date(n.createdAt).toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

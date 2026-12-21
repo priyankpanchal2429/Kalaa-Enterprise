@@ -7,13 +7,19 @@ const API_BASE = isVercelHost ? '' : rawApiBase;
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<{ accessToken: string; user?: unknown; status: number } | null> | null = null;
 let onSessionExpiredCb: (() => void) | null = null;
+let onTokenClearedCb: (() => void) | null = null;
 
 export function setOnSessionExpired(cb: (() => void) | null): void {
   onSessionExpiredCb = cb;
 }
 
+export function setOnTokenCleared(cb: (() => void) | null): void {
+  onTokenClearedCb = cb;
+}
+
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
+  if (!token) onTokenClearedCb?.();
 }
 
 export function getAccessToken(): string | null {
