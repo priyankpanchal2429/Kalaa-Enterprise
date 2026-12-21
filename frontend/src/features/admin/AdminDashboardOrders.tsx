@@ -124,12 +124,12 @@ export function AdminDashboardPage() {
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <Button variant="hero" className="w-full" onClick={() => navigate('/admin/payments')}>
-            <Wallet className="h-4 w-4" strokeWidth={1.8} />
-            Record payment
+          <Button variant="hero" className="w-full whitespace-nowrap px-3 text-[13px] sm:text-[14px]" onClick={() => navigate('/admin/payments')}>
+            <Wallet className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+            Add payment
           </Button>
-          <Button variant="hero" className="w-full" onClick={() => navigate('/admin/orders')}>
-            <ClipboardList className="h-4 w-4" strokeWidth={1.8} />
+          <Button variant="hero" className="w-full whitespace-nowrap px-3 text-[13px] sm:text-[14px]" onClick={() => navigate('/admin/orders')}>
+            <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             View orders
           </Button>
         </div>
