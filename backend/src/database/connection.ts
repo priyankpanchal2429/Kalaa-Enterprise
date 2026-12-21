@@ -16,7 +16,9 @@ export const logger = pino({
 
 export async function connectDB(): Promise<void> {
   mongoose.set('strictQuery', true);
-  mongoose.set('sanitizeFilter', true);
+  // Note: do NOT set global sanitizeFilter:true — it wraps trusted server-side
+  // operators ($in, $gt, $or, $regex) in $eq and breaks queries with CastError.
+  // Untrusted input is already stripped by sanitizeRequest middleware + Zod validation.
   await mongoose.connect(env.MONGODB_URI, {
     maxPoolSize: 20,
     serverSelectionTimeoutMS: 10000,
