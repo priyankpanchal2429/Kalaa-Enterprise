@@ -287,6 +287,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
             .catch(() => undefined);
         }
+        // Let the smooth refresh pill animation appear cleanly before reloading
+        await new Promise((resolve) => setTimeout(resolve, 260));
         window.location.reload();
         return;
       }

@@ -4,8 +4,8 @@ import { Spinner } from '@/components/base/spinner/spinner';
 import { useApp } from '@/contexts/AppContext';
 import { cx } from '@/utils/cx';
 
-const PULL_THRESHOLD = 32;
-const MAX_PULL = 72;
+const PULL_THRESHOLD = 36;
+const MAX_PULL = 76;
 
 export function PullToRefresh({
   scrollRef,
@@ -16,6 +16,7 @@ export function PullToRefresh({
 }) {
   const { refreshing, triggerRefresh } = useApp();
   const [pullDistance, setPullDistance] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
   const startYRef = useRef<number | null>(null);
   const startXRef = useRef<number | null>(null);
   const pullRef = useRef(0);
@@ -35,6 +36,7 @@ export function PullToRefresh({
       startXRef.current = null;
       draggingRef.current = false;
       pullRef.current = 0;
+      setIsDragging(false);
       setPullDistance(0);
     };
 
@@ -63,9 +65,10 @@ export function PullToRefresh({
           reset();
           return;
         }
-        // Lock downward pull BEFORE iOS native rubber-banding captures the gesture
+        // Capture vertical downward pull before iOS WebKit hands off to native bounce
         if (delta > 1) {
           draggingRef.current = true;
+          setIsDragging(true);
         } else {
           return;
         }
@@ -73,7 +76,7 @@ export function PullToRefresh({
 
       if (delta > 0) {
         if (e.cancelable) e.preventDefault();
-        const damped = Math.min(MAX_PULL, delta * 0.52);
+        const damped = Math.min(MAX_PULL, delta * 0.5);
         pullRef.current = damped;
         setPullDistance(damped);
       } else {
@@ -106,34 +109,40 @@ export function PullToRefresh({
 
   const visible = refreshing || pullDistance > 6;
   const ready = pullDistance >= PULL_THRESHOLD;
+  const progress = Math.min(1, pullDistance / PULL_THRESHOLD);
+  const pillOffsetY = refreshing ? 6 : Math.round(pullDistance * 0.32) - 8;
+  const contentOffsetY = refreshing ? 44 : Math.round(pullDistance * 0.48);
 
   return (
     <div className="relative w-full">
-      {/* Fixed Floating Pull / Refresh Pill (always visible regardless of scroll depth) */}
+      {/* Dead-center Floating Refresh Pill (flex justify-center avoids transform/translate conflict) */}
       <div
+        aria-live="polite"
         className={cx(
-          'pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+56px)] z-50 -translate-x-1/2 transition-all duration-200 ease-out lg:top-6',
-          visible ? 'opacity-100 scale-100' : 'opacity-0 scale-95',
+          'pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+58px)] z-50 flex justify-center lg:top-5',
+          !isDragging && 'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          visible ? 'opacity-100' : 'opacity-0',
         )}
-        style={
-          !refreshing && pullDistance > 6
-            ? { transform: `translate(-50%, ${Math.round(pullDistance * 0.35)}px)` }
-            : undefined
-        }
+        style={{ transform: `translateY(${visible ? pillOffsetY : -14}px)` }}
       >
-        <div className="inline-flex h-9 items-center gap-2 rounded-full border border-border-default bg-[var(--fintech-surface)] px-3.5 text-caption-1-semibold text-text-primary shadow-lg">
+        <div
+          className={cx(
+            'inline-flex h-9 items-center gap-2 rounded-full px-4 text-caption-1-semibold shadow-lg transition-colors duration-200',
+            refreshing || ready
+              ? 'fintech-black-card text-white'
+              : 'fintech-dock border border-border-default text-text-primary',
+          )}
+        >
           {refreshing ? (
             <>
-              <Spinner size="xs" className="text-text-primary" aria-hidden />
+              <Spinner size="sm" className="text-white" aria-hidden />
               <span>Refreshing...</span>
             </>
           ) : (
             <>
               <RiRefreshLine
-                className={cx(
-                  'h-3.5 w-3.5 transition-transform duration-150',
-                  ready && 'rotate-180',
-                )}
+                className="h-4 w-4 shrink-0"
+                style={{ transform: `rotate(${Math.round(progress * 220)}deg)` }}
               />
               <span>{ready ? 'Release to refresh' : 'Pull to refresh'}</span>
             </>
@@ -141,7 +150,16 @@ export function PullToRefresh({
         </div>
       </div>
 
-      {children}
+      {/* Smooth Elastic Content Offset */}
+      <div
+        className={cx(
+          'w-full will-change-transform',
+          !isDragging && 'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+        )}
+        style={{ transform: contentOffsetY > 0 ? `translateY(${contentOffsetY}px)` : undefined }}
+      >
+        {children}
+      </div>
     </div>
   );
 }
