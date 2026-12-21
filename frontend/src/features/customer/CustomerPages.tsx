@@ -137,9 +137,38 @@ export function CustomerHomePage() {
   const paidPct = calculateRatioPercent(data.totalPaidPaise, data.totalBilledPaise);
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
-      {/* Left 7 Columns: Glossy Account Card + Paid Progress + Search + Recent Orders */}
-      <div className="space-y-4 lg:col-span-7 lg:space-y-5">
+    <div className="space-y-4 lg:space-y-5">
+      {/* Top Pill Search Bar */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          navigate(
+            quickSearch.trim()
+              ? `/customer/products?q=${encodeURIComponent(quickSearch.trim())}`
+              : '/customer/products',
+          );
+        }}
+        className="flex items-center gap-2 rounded-full bg-[var(--fintech-surface)] p-1.5 pl-4 shadow-[var(--fintech-card-shadow)]"
+      >
+        <RiSearchLine className="h-4 w-4 shrink-0 text-text-tertiary" />
+        <input
+          value={quickSearch}
+          onChange={(e) => setQuickSearch(e.target.value)}
+          placeholder="Search products or SKU"
+          className="h-9 flex-1 bg-transparent text-[14px] text-text-primary placeholder:text-text-placeholder outline-none"
+        />
+        <button
+          type="submit"
+          aria-label="Browse and filter products"
+          className="fintech-black-card flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-opacity hover:opacity-90 cursor-pointer"
+        >
+          <RiEqualizerLine className="h-4 w-4" />
+        </button>
+      </form>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
+        {/* Left 7 Columns: Glossy Account Card + Paid Progress + Recent Orders */}
+        <div className="space-y-4 lg:col-span-7 lg:space-y-5">
         {/* Glossy Black Balance Card */}
         <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:rounded-3xl sm:p-6">
           <div className="flex items-start justify-between gap-3">
@@ -270,35 +299,7 @@ export function CustomerHomePage() {
           </div>
         </div>
 
-        {/* Pill Search Bar */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            navigate(
-              quickSearch.trim()
-                ? `/customer/products?q=${encodeURIComponent(quickSearch.trim())}`
-                : '/customer/products',
-            );
-          }}
-          className="flex items-center gap-2 rounded-full border border-border-default bg-background-primary-default p-1.5 pl-4 shadow-xs"
-        >
-          <RiSearchLine className="h-4 w-4 shrink-0 text-text-tertiary" />
-          <input
-            value={quickSearch}
-            onChange={(e) => setQuickSearch(e.target.value)}
-            placeholder="Search products or SKU"
-            className="h-9 flex-1 bg-transparent text-[14px] text-text-primary placeholder:text-text-placeholder outline-none"
-          />
-          <button
-            type="submit"
-            aria-label="Browse and filter products"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-text-primary text-background-primary-default transition-opacity hover:opacity-90 cursor-pointer"
-          >
-            <RiEqualizerLine className="h-4 w-4" />
-          </button>
-        </form>
-
-        {/* Mobile Tracking + Counts + Push */}
+        {/* Mobile Tracking + Counts */}
         <div className="space-y-4 lg:hidden">
           {activeOrder && (
             <div className="space-y-2.5">
@@ -445,6 +446,7 @@ export function CustomerHomePage() {
         )}
 
         <OrderVolumeChart orders={data.recentOrders} />
+      </div>
       </div>
     </div>
   );
