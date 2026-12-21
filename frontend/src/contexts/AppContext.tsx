@@ -6,7 +6,7 @@ export interface AuthUser {
   id: string;
   role: Role;
   name: string;
-  email?: string;
+  username?: string;
   mobile?: string;
   companyName?: string;
   customerCode?: string;

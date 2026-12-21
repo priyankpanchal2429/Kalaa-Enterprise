@@ -115,7 +115,7 @@ authRouter.get(
           id: admin._id.toString(),
           role: ROLES.SUPER_ADMIN,
           name: admin.name,
-          email: admin.email,
+          username: admin.username,
           twoFactorEnabled: admin.twoFactorEnabled,
         },
       });

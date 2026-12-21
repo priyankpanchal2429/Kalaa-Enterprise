@@ -55,7 +55,13 @@ export const customerLoginSchema = z.object({
 });
 
 export const adminLoginSchema = z.object({
-  email: z.string().trim().email('Valid email is required').toLowerCase(),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'Username must be at least 3 characters')
+    .max(40, 'Username is too long')
+    .regex(/^[a-z0-9._-]+$/, 'Username may only contain letters, numbers, dots, underscores, or hyphens'),
   password: z.string().min(1, 'Password is required'),
   totpCode: z.string().trim().regex(/^\d{6}$/, 'Enter 6-digit code').optional(),
 });

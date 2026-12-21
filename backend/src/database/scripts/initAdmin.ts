@@ -5,30 +5,30 @@ import { hashPassword } from '../../utils/crypto.js';
 
 async function main() {
   const name = process.env.INIT_ADMIN_NAME?.trim() || 'Super Admin';
-  const email = process.env.INIT_ADMIN_EMAIL?.trim().toLowerCase();
+  const username = process.env.INIT_ADMIN_USERNAME?.trim().toLowerCase();
   const password = process.env.INIT_ADMIN_PASSWORD;
 
-  if (!email || !password || password.length < 10) {
+  if (!username || !password || password.length < 10) {
     console.error(
-      'Set INIT_ADMIN_EMAIL and INIT_ADMIN_PASSWORD (>= 10 chars) in env before running init-admin.',
+      'Set INIT_ADMIN_USERNAME and INIT_ADMIN_PASSWORD (>= 10 chars) in env before running init-admin.',
     );
     process.exit(1);
   }
 
   await connectDB();
-  const existing = await AdminModel.findOne({ email });
+  const existing = await AdminModel.findOne({ username });
   if (existing) {
-    console.log(`Admin already exists for ${email}. No changes made.`);
+    console.log(`Admin already exists for "${username}". No changes made.`);
   } else {
     const passwordHash = await hashPassword(password);
     await AdminModel.create({
       name,
-      email,
+      username,
       passwordHash,
       role: ROLES.SUPER_ADMIN,
       isActive: true,
     });
-    console.log(`Created Super Admin account: ${email}`);
+    console.log(`Created Super Admin account: ${username}`);
   }
   await disconnectDB();
 }

@@ -18,7 +18,7 @@ export function WelcomeAuthPage({ defaultMode = 'customer-login' }: { defaultMod
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [mobile, setMobile] = useState('');
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
@@ -72,7 +72,7 @@ export function WelcomeAuthPage({ defaultMode = 'customer-login' }: { defaultMod
         '/api/v1/auth/admin/login',
         {
           method: 'POST',
-          body: JSON.stringify({ email, password, ...(needsTotp ? { totpCode } : {}) }),
+          body: JSON.stringify({ username, password, ...(needsTotp ? { totpCode } : {}) }),
         },
       );
       setSession(data.accessToken, data.user);
@@ -257,11 +257,12 @@ export function WelcomeAuthPage({ defaultMode = 'customer-login' }: { defaultMod
                   <span>Admin Portal Sign In</span>
                 </div>
                 <Input
-                  label="Admin Email"
-                  type="email"
-                  placeholder="admin@kalaaenterprise.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  label="Admin Username"
+                  type="text"
+                  autoComplete="username"
+                  placeholder="Enter admin username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   required
                 />
                 <Input

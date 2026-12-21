@@ -33,6 +33,6 @@ Keep **identical environment variable keys** across `local`, `staging`, and `pro
 
 ## 4. Database Bootstrap (CLI-only)
 ```bash
-INIT_ADMIN_NAME="Owner" INIT_ADMIN_EMAIL="admin@kalaaenterprise.com" INIT_ADMIN_PASSWORD="StrongPassword123" npm run init-admin
+INIT_ADMIN_NAME="Owner" INIT_ADMIN_USERNAME="admin" INIT_ADMIN_PASSWORD="StrongPassword123" npm run init-admin
 npm run seed-catalog   # optional: seeds the 11 product names/categories with ₹0 prices
 ```

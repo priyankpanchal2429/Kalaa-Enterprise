@@ -142,19 +142,19 @@ export class AuthService {
   }
 
   static async loginAdmin(
-    input: { email: string; password: string; totpCode?: string },
+    input: { username: string; password: string; totpCode?: string },
     meta?: { userAgent?: string; ip?: string },
   ) {
-    const admin = await AdminModel.findOne({ email: input.email.toLowerCase() }).select(
+    const admin = await AdminModel.findOne({ username: input.username.toLowerCase() }).select(
       '+passwordHash +refreshTokens +twoFactorSecretEnc',
     );
     if (!admin || !admin.isActive) {
-      throw AppError.unauthorized('Invalid email or password');
+      throw AppError.unauthorized('Invalid username or password');
     }
 
     const valid = await verifyPassword(admin.passwordHash, input.password);
     if (!valid) {
-      throw AppError.unauthorized('Invalid email or password');
+      throw AppError.unauthorized('Invalid username or password');
     }
 
     if (admin.twoFactorEnabled && admin.twoFactorSecretEnc) {
@@ -206,7 +206,7 @@ export class AuthService {
         id: admin._id.toString(),
         role: ROLES.SUPER_ADMIN,
         name: admin.name,
-        email: admin.email,
+        username: admin.username,
         twoFactorEnabled: admin.twoFactorEnabled,
       },
     };
@@ -246,7 +246,7 @@ export class AuthService {
           id: admin._id.toString(),
           role: ROLES.SUPER_ADMIN,
           name: admin.name,
-          email: admin.email,
+          username: admin.username,
           twoFactorEnabled: admin.twoFactorEnabled,
         },
       };
@@ -303,7 +303,7 @@ export class AuthService {
     const admin = await AdminModel.findById(adminId);
     if (!admin) throw AppError.notFound('Admin not found');
     const secret = authenticator.generateSecret();
-    const otpauthUrl = authenticator.keyuri(admin.email, 'Kalaa Enterprise', secret);
+    const otpauthUrl = authenticator.keyuri(admin.username, 'Kalaa Enterprise', secret);
     const qrDataUrl = await QRCode.toDataURL(otpauthUrl);
     await AdminModel.updateOne(
       { _id: admin._id },

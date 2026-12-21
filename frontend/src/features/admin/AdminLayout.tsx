@@ -68,7 +68,7 @@ export function AdminLayout() {
           </button>
           <div className="px-3">
             <p className="truncate text-[13px] font-semibold">{user?.name}</p>
-            <p className="truncate text-[11px] text-[var(--label-2)]">{user?.email}</p>
+            <p className="truncate text-[11px] text-[var(--label-2)]">@{user?.username}</p>
           </div>
           <button
             onClick={logout}

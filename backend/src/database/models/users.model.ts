@@ -23,7 +23,7 @@ const refreshTokenSchema = new Schema<IRefreshTokenEntry>(
 export interface IAdmin {
   _id: Types.ObjectId;
   name: string;
-  email: string;
+  username: string;
   passwordHash: string;
   role: Role;
   twoFactorEnabled: boolean;
@@ -38,7 +38,7 @@ export interface IAdmin {
 const adminSchema = new Schema<IAdmin>(
   {
     name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    username: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: [ROLES.SUPER_ADMIN], default: ROLES.SUPER_ADMIN },
     twoFactorEnabled: { type: Boolean, default: false },
