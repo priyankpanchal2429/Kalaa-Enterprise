@@ -25,7 +25,7 @@ Keep **identical environment variable keys** across `local`, `staging`, and `pro
 ## 3. Frontend (Vercel)
 - Set **Root Directory** to `frontend`.
 - `frontend/vercel.json` handles the rest automatically:
-  - **Install Command:** `cd .. && npm install --workspace=@kalaa/shared --workspace=@kalaa/client`
+  - **Install Command:** `cd .. && npm install --workspace=shared --workspace=frontend`
   - **Build Command:** `cd .. && npm --workspace=shared run build && npm --workspace=frontend run build`
   - **Output Directory:** `dist`
 - Set `VITE_API_URL` to your Render HTTPS URL (no trailing slash).

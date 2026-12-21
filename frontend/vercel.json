@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "cd .. && npm install --workspace=@kalaa/shared --workspace=@kalaa/client",
+  "installCommand": "cd .. && npm install --workspace=shared --workspace=frontend",
   "buildCommand": "cd .. && npm --workspace=shared run build && npm --workspace=frontend run build",
   "outputDirectory": "dist",
   "rewrites": [
