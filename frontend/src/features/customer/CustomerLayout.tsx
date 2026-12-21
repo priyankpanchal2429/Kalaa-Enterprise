@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
 import { BrandLogo } from '../../components/BrandLogo';
+import { useAppManifest } from '../../lib/useAppManifest';
 
 const navItems = [
   { to: '/customer', label: 'Home', icon: Home, end: true },
@@ -22,6 +23,7 @@ const navItems = [
 ];
 
 export function CustomerLayout() {
+  useAppManifest('customer');
   const { user, cart, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const cartCount = cart.length;

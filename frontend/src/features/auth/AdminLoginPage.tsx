@@ -5,8 +5,10 @@ import { Button, Card, Input } from '../../components/ui';
 import { BrandLogo } from '../../components/BrandLogo';
 import { apiRequest, ApiError } from '../../lib/api';
 import { useApp, type AuthUser } from '../../contexts/AppContext';
+import { useAppManifest } from '../../lib/useAppManifest';
 
 export function AdminLoginPage() {
+  useAppManifest('admin');
   const { setSession, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
 

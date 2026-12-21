@@ -5,12 +5,14 @@ import { Button, Card, Input } from '../../components/ui';
 import { BrandLogo } from '../../components/BrandLogo';
 import { apiRequest } from '../../lib/api';
 import { useApp, type AuthUser } from '../../contexts/AppContext';
+import { useAppManifest } from '../../lib/useAppManifest';
 
 export function WelcomeAuthPage({
   defaultMode = 'customer-login',
 }: {
   defaultMode?: 'customer-login' | 'register';
 }) {
+  useAppManifest('customer');
   const [mode, setMode] = useState<'customer-login' | 'register' | 'registered'>(defaultMode);
   const { setSession, toast, theme, toggleTheme } = useApp();
   const navigate = useNavigate();

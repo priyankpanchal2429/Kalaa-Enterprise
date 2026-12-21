@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
 import { BrandLogo } from '../../components/BrandLogo';
+import { useAppManifest } from '../../lib/useAppManifest';
 
 const navItems = [
   { to: '/admin', label: 'Home', icon: LayoutDashboard, end: true },
@@ -23,6 +24,7 @@ const navItems = [
 ];
 
 export function AdminLayout() {
+  useAppManifest('admin');
   const { user, logout, theme, toggleTheme } = useApp();
 
   return (
