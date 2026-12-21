@@ -1,0 +1,617 @@
+import mongoose, { Types, type ClientSession } from 'mongoose';
+import {
+  DEFAULT_REMINDER_TEMPLATES,
+  INVOICE_STATUS,
+  LEDGER_ENTRY_TYPE,
+  PAYMENT_STATUS,
+  PAYMENT_TYPE,
+  calcGstPaise,
+  formatINR,
+  type LedgerEntryType,
+  type PaymentMethod,
+  type ReminderTemplateKey,
+} from '@kalaa/shared';
+import {
+  CustomerLedgerModel,
+  CustomerModel,
+  InvoiceModel,
+  NotificationModel,
+  OrderItemModel,
+  OrderModel,
+  PaymentModel,
+  type IInvoice,
+  type IPayment,
+} from '../database/index.js';
+import { AppError } from '../utils/AppError.js';
+import { nextFormattedCode } from '../database/sequence.js';
+import { AuditService } from './audit.service.js';
+import { NotificationService } from './notification.service.js';
+import { SettingsService } from './settings.service.js';
+
+export class LedgerService {
+  /**
+   * Append an immutable entry to CustomerLedger and refresh cached customer balance atomically.
+   * MUST be called inside a MongoDB transaction session.
+   */
+  static async appendEntry(
+    params: {
+      customerId: Types.ObjectId;
+      entryType: LedgerEntryType;
+      refModel: 'Invoice' | 'Payment' | 'ManualAdjustment';
+      refId?: Types.ObjectId;
+      refNumber: string;
+      debitPaise: number;
+      creditPaise: number;
+      description: string;
+      entryDate: Date;
+      recordedBy: Types.ObjectId;
+      isPaymentDate?: boolean;
+    },
+    session: ClientSession,
+  ) {
+    const customer = await CustomerModel.findById(params.customerId).session(session);
+    if (!customer) throw AppError.notFound('Customer not found');
+
+    const newBilled = customer.cachedTotalBilledPaise + params.debitPaise - (params.entryType === LEDGER_ENTRY_TYPE.ADJUSTMENT_CREDIT ? params.creditPaise : 0);
+    const newPaid =
+      customer.cachedTotalPaidPaise +
+      (params.entryType === LEDGER_ENTRY_TYPE.PAYMENT_CREDIT ? params.creditPaise : 0) -
+      (params.entryType === LEDGER_ENTRY_TYPE.REVERSAL_DEBIT ? params.debitPaise : 0);
+    const newBalance = customer.cachedOutstandingPaise + params.debitPaise - params.creditPaise;
+
+    const [entry] = await CustomerLedgerModel.create(
+      [
+        {
+          customerId: params.customerId,
+          entryType: params.entryType,
+          refModel: params.refModel,
+          refId: params.refId,
+          refNumber: params.refNumber,
+          debitPaise: params.debitPaise,
+          creditPaise: params.creditPaise,
+          runningBalancePaise: newBalance,
+          description: params.description,
+          entryDate: params.entryDate,
+          recordedBy: params.recordedBy,
+        },
+      ],
+      { session },
+    );
+
+    const update: Record<string, unknown> = {
+      cachedTotalBilledPaise: Math.max(0, newBilled),
+      cachedTotalPaidPaise: Math.max(0, newPaid),
+      cachedOutstandingPaise: newBalance,
+    };
+    if (params.isPaymentDate) update.lastPaymentAt = params.entryDate;
+
+    await CustomerModel.updateOne({ _id: params.customerId }, { $set: update }, { session });
+
+    return entry;
+  }
+
+  /** Recompute customer totals from immutable ledger entries for audit verification. */
+  static async reconcileCustomerBalance(customerId: string) {
+    const entries = await CustomerLedgerModel.find({
+      customerId: new Types.ObjectId(customerId),
+    }).lean();
+
+    let totalDebit = 0;
+    let totalCredit = 0;
+    let totalPayments = 0;
+    let totalReversals = 0;
+
+    for (const e of entries) {
+      totalDebit += e.debitPaise;
+      totalCredit += e.creditPaise;
+      if (e.entryType === LEDGER_ENTRY_TYPE.PAYMENT_CREDIT) totalPayments += e.creditPaise;
+      if (e.entryType === LEDGER_ENTRY_TYPE.REVERSAL_DEBIT) totalReversals += e.debitPaise;
+    }
+
+    return {
+      totalDebitPaise: totalDebit,
+      totalCreditPaise: totalCredit,
+      computedOutstandingPaise: totalDebit - totalCredit,
+      netPaymentsPaise: totalPayments - totalReversals,
+      entryCount: entries.length,
+    };
+  }
+}
+
+export class InvoiceService {
+  static async generateFromOrder(
+    adminId: string,
+    input: { orderId: string; gstRateBps?: number; notes?: string },
+  ) {
+    const existing = await InvoiceModel.findOne({ orderId: input.orderId });
+    if (existing) {
+      throw AppError.conflict(`Invoice ${existing.invoiceNumber} already exists for this order`);
+    }
+
+    const order = await OrderModel.findById(input.orderId);
+    if (!order) throw AppError.notFound('Order not found');
+    if (order.status === 'CANCELLED') {
+      throw AppError.badRequest('Cannot generate invoice for a cancelled order');
+    }
+
+    const [customer, items, settings] = await Promise.all([
+      CustomerModel.findById(order.customerId),
+      OrderItemModel.find({ orderId: order._id }),
+      SettingsService.getGlobal(),
+    ]);
+    if (!customer) throw AppError.notFound('Customer not found');
+
+    const gstRateBps = input.gstRateBps ?? settings.defaultGstRateBps ?? 0;
+    const subtotalPaise = items.reduce((sum, i) => sum + i.lineTotalPaise, 0);
+    const gstPaise = calcGstPaise(subtotalPaise, gstRateBps);
+    const grandTotalPaise = subtotalPaise + gstPaise;
+
+    const session = await mongoose.startSession();
+    let invoiceDoc: IInvoice | undefined;
+
+    try {
+      await session.withTransaction(async () => {
+        const invoiceNumber = await nextFormattedCode(settings.invoicePrefix || 'INV', true, 4, session);
+        const now = new Date();
+
+        const [invoice] = await InvoiceModel.create(
+          [
+            {
+              invoiceNumber,
+              orderId: order._id,
+              customerId: customer._id,
+              sellerSnapshot: {
+                companyName: settings.companyName,
+                address: settings.address,
+                mobile: settings.mobile,
+                gstNumber: settings.gstNumber,
+              },
+              buyerSnapshot: {
+                customerCode: customer.customerCode,
+                name: customer.name,
+                companyName: customer.companyName,
+                mobile: customer.mobile,
+                address: customer.address ?? '',
+                gstNumber: customer.gstNumber ?? '',
+              },
+              lines: items.map((i) => ({
+                name: i.productSnapshot.name,
+                sku: i.productSnapshot.sku,
+                variantLabel: i.productSnapshot.variantLabel,
+                unit: i.productSnapshot.unit,
+                quantity: i.orderedQty,
+                unitPricePaise: i.unitPricePaise,
+                lineTotalPaise: i.lineTotalPaise,
+              })),
+              subtotalPaise,
+              gstRateBps,
+              gstPaise,
+              grandTotalPaise,
+              amountPaidPaise: 0,
+              outstandingPaise: grandTotalPaise,
+              status: INVOICE_STATUS.ISSUED,
+              notes: input.notes ?? '',
+              issuedAt: now,
+              issuedBy: new Types.ObjectId(adminId),
+              isImmutable: true,
+            },
+          ],
+          { session },
+        );
+
+        if (!invoice) throw AppError.internal('Failed to create invoice');
+        invoiceDoc = invoice;
+
+        order.gstPaise = gstPaise;
+        order.totalPaise = grandTotalPaise;
+        await order.save({ session });
+
+        await LedgerService.appendEntry(
+          {
+            customerId: customer._id,
+            entryType: LEDGER_ENTRY_TYPE.INVOICE_DEBIT,
+            refModel: 'Invoice',
+            refId: invoice._id,
+            refNumber: invoice.invoiceNumber,
+            debitPaise: grandTotalPaise,
+            creditPaise: 0,
+            description: `Invoice ${invoice.invoiceNumber} for Order ${order.orderNumber}`,
+            entryDate: now,
+            recordedBy: new Types.ObjectId(adminId),
+          },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    if (!invoiceDoc) throw AppError.internal('Invoice creation failed');
+    const created: IInvoice = invoiceDoc;
+
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: adminId,
+      action: 'INVOICE_ISSUED',
+      targetModel: 'Invoice',
+      targetId: created._id.toString(),
+      metadata: { invoiceNumber: created.invoiceNumber, grandTotalPaise: created.grandTotalPaise },
+    });
+
+    await NotificationService.notifyCustomer({
+      customerId: customer._id,
+      category: 'INVOICE',
+      title: 'New Invoice Generated',
+      body: `Invoice ${created.invoiceNumber} for ${formatINR(created.grandTotalPaise)} has been issued.`,
+      url: '/customer/payments',
+      data: { invoiceId: created._id.toString(), invoiceNumber: created.invoiceNumber },
+      sseEvent: 'ledger:updated',
+      ssePayload: { invoiceNumber: created.invoiceNumber },
+    });
+
+    return created;
+  }
+}
+
+export class PaymentService {
+  static async recordPayment(
+    adminId: string,
+    input: {
+      customerId: string;
+      invoiceId?: string;
+      orderId?: string;
+      amountPaise: number;
+      method: PaymentMethod;
+      reference?: string;
+      paymentDate: string;
+      notes?: string;
+      idempotencyKey?: string;
+    },
+  ) {
+    if (input.idempotencyKey) {
+      const existing = await PaymentModel.findOne({ idempotencyKey: input.idempotencyKey });
+      if (existing) return { payment: existing, deduplicated: true };
+    }
+
+    const session = await mongoose.startSession();
+    let paymentDoc: IPayment | undefined;
+    let newOutstanding = 0;
+
+    try {
+      await session.withTransaction(async () => {
+        const customer = await CustomerModel.findById(input.customerId).session(session);
+        if (!customer) throw AppError.notFound('Customer not found');
+
+        let linkedInvoiceId: Types.ObjectId | undefined;
+        let linkedOrderId: Types.ObjectId | undefined = input.orderId
+          ? new Types.ObjectId(input.orderId)
+          : undefined;
+
+        if (input.invoiceId) {
+          const invoice = await InvoiceModel.findOne({
+            _id: input.invoiceId,
+            customerId: customer._id,
+          }).session(session);
+          if (!invoice) throw AppError.notFound('Invoice not found for this customer');
+          if (input.amountPaise > invoice.outstandingPaise) {
+            throw AppError.badRequest(
+              `Payment amount (${formatINR(input.amountPaise)}) exceeds invoice remaining balance (${formatINR(invoice.outstandingPaise)})`,
+            );
+          }
+          linkedInvoiceId = invoice._id;
+          linkedOrderId = invoice.orderId;
+          invoice.amountPaidPaise += input.amountPaise;
+          invoice.outstandingPaise -= input.amountPaise;
+          invoice.status =
+            invoice.outstandingPaise === 0 ? INVOICE_STATUS.PAID : INVOICE_STATUS.PARTIALLY_PAID;
+          await invoice.save({ session });
+
+          await OrderModel.updateOne(
+            { _id: invoice.orderId },
+            {
+              $set: {
+                paymentStatus:
+                  invoice.outstandingPaise === 0
+                    ? PAYMENT_STATUS.PAID
+                    : PAYMENT_STATUS.PARTIALLY_PAID,
+              },
+            },
+            { session },
+          );
+        } else if (linkedOrderId) {
+          const order = await OrderModel.findOne({
+            _id: linkedOrderId,
+            customerId: customer._id,
+          }).session(session);
+          if (order) {
+            order.paymentStatus =
+              input.amountPaise >= order.totalPaise
+                ? PAYMENT_STATUS.PAID
+                : PAYMENT_STATUS.PARTIALLY_PAID;
+            await order.save({ session });
+          }
+        }
+
+        const paymentNumber = await nextFormattedCode('PAY', true, 4, session);
+        const payDate = new Date(input.paymentDate);
+
+        const [payment] = await PaymentModel.create(
+          [
+            {
+              paymentNumber,
+              customerId: customer._id,
+              invoiceId: linkedInvoiceId,
+              orderId: linkedOrderId,
+              amountPaise: input.amountPaise,
+              type: PAYMENT_TYPE.PAYMENT,
+              method: input.method,
+              reference: input.reference ?? '',
+              paymentDate: payDate,
+              notes: input.notes ?? '',
+              idempotencyKey: input.idempotencyKey,
+              recordedBy: new Types.ObjectId(adminId),
+            },
+          ],
+          { session },
+        );
+
+        if (!payment) throw AppError.internal('Failed to record payment');
+        paymentDoc = payment;
+
+        const entry = await LedgerService.appendEntry(
+          {
+            customerId: customer._id,
+            entryType: LEDGER_ENTRY_TYPE.PAYMENT_CREDIT,
+            refModel: 'Payment',
+            refId: payment._id,
+            refNumber: payment.paymentNumber,
+            debitPaise: 0,
+            creditPaise: input.amountPaise,
+            description: `Payment ${payment.paymentNumber} (${input.method}${input.reference ? ` · Ref: ${input.reference}` : ''})`,
+            entryDate: payDate,
+            recordedBy: new Types.ObjectId(adminId),
+            isPaymentDate: true,
+          },
+          session,
+        );
+        newOutstanding = entry?.runningBalancePaise ?? 0;
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    if (!paymentDoc) throw AppError.internal('Payment recording failed');
+    const created: IPayment = paymentDoc;
+
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: adminId,
+      action: 'PAYMENT_RECORDED',
+      targetModel: 'Payment',
+      targetId: created._id.toString(),
+      metadata: {
+        paymentNumber: created.paymentNumber,
+        amountPaise: created.amountPaise,
+        method: created.method,
+      },
+    });
+
+    await NotificationService.notifyCustomer({
+      customerId: input.customerId,
+      category: 'PAYMENT',
+      title: 'Payment Received',
+      body: `Payment of ${formatINR(created.amountPaise)} received (${created.paymentNumber}). Updated balance: ${formatINR(Math.max(0, newOutstanding))}.`,
+      url: '/customer/payments',
+      data: { paymentId: created._id.toString(), paymentNumber: created.paymentNumber },
+      sseEvent: 'ledger:updated',
+      ssePayload: { paymentNumber: created.paymentNumber, newOutstandingPaise: newOutstanding },
+    });
+
+    return { payment: created, newOutstandingPaise: newOutstanding, deduplicated: false };
+  }
+
+  /**
+   * Auditable reversal — never deletes original payment records.
+   */
+  static async reversePayment(adminId: string, paymentId: string, reason: string) {
+    const session = await mongoose.startSession();
+    let reversalDoc;
+
+    try {
+      await session.withTransaction(async () => {
+        const original = await PaymentModel.findById(paymentId).session(session);
+        if (!original) throw AppError.notFound('Payment not found');
+        if (original.type !== PAYMENT_TYPE.PAYMENT) {
+          throw AppError.badRequest('Only original payments can be reversed');
+        }
+        if (original.isReversed) {
+          throw AppError.conflict('This payment has already been reversed');
+        }
+
+        original.isReversed = true;
+        await original.save({ session });
+
+        if (original.invoiceId) {
+          const invoice = await InvoiceModel.findById(original.invoiceId).session(session);
+          if (invoice) {
+            invoice.amountPaidPaise = Math.max(0, invoice.amountPaidPaise - original.amountPaise);
+            invoice.outstandingPaise += original.amountPaise;
+            invoice.status =
+              invoice.amountPaidPaise === 0 ? INVOICE_STATUS.ISSUED : INVOICE_STATUS.PARTIALLY_PAID;
+            await invoice.save({ session });
+          }
+        }
+
+        const revNumber = await nextFormattedCode('REV', true, 4, session);
+        const now = new Date();
+        const [reversal] = await PaymentModel.create(
+          [
+            {
+              paymentNumber: revNumber,
+              customerId: original.customerId,
+              invoiceId: original.invoiceId,
+              orderId: original.orderId,
+              amountPaise: original.amountPaise,
+              type: PAYMENT_TYPE.REVERSAL,
+              reversalOfPaymentId: original._id,
+              method: original.method,
+              reference: `REV of ${original.paymentNumber}`,
+              paymentDate: now,
+              notes: reason,
+              recordedBy: new Types.ObjectId(adminId),
+            },
+          ],
+          { session },
+        );
+        reversalDoc = reversal;
+
+        await LedgerService.appendEntry(
+          {
+            customerId: original.customerId,
+            entryType: LEDGER_ENTRY_TYPE.REVERSAL_DEBIT,
+            refModel: 'Payment',
+            refId: reversal?._id,
+            refNumber: revNumber,
+            debitPaise: original.amountPaise,
+            creditPaise: 0,
+            description: `Reversal of ${original.paymentNumber}: ${reason}`,
+            entryDate: now,
+            recordedBy: new Types.ObjectId(adminId),
+          },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: adminId,
+      action: 'PAYMENT_REVERSED',
+      targetModel: 'Payment',
+      targetId: paymentId,
+      metadata: { reason },
+    });
+
+    return reversalDoc;
+  }
+
+  static async createAdjustment(
+    adminId: string,
+    input: {
+      customerId: string;
+      direction: 'DEBIT' | 'CREDIT';
+      amountPaise: number;
+      description: string;
+      entryDate?: string;
+    },
+  ) {
+    const session = await mongoose.startSession();
+    let entry;
+    try {
+      await session.withTransaction(async () => {
+        const refNumber = await nextFormattedCode('ADJ', true, 4, session);
+        entry = await LedgerService.appendEntry(
+          {
+            customerId: new Types.ObjectId(input.customerId),
+            entryType:
+              input.direction === 'DEBIT'
+                ? LEDGER_ENTRY_TYPE.ADJUSTMENT_DEBIT
+                : LEDGER_ENTRY_TYPE.ADJUSTMENT_CREDIT,
+            refModel: 'ManualAdjustment',
+            refNumber,
+            debitPaise: input.direction === 'DEBIT' ? input.amountPaise : 0,
+            creditPaise: input.direction === 'CREDIT' ? input.amountPaise : 0,
+            description: input.description,
+            entryDate: input.entryDate ? new Date(input.entryDate) : new Date(),
+            recordedBy: new Types.ObjectId(adminId),
+          },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: adminId,
+      action: 'LEDGER_ADJUSTMENT',
+      targetModel: 'Customer',
+      targetId: input.customerId,
+      metadata: { direction: input.direction, amountPaise: input.amountPaise, description: input.description },
+    });
+
+    return entry;
+  }
+}
+
+export class ReminderService {
+  static async sendReminder(
+    adminId: string,
+    input: {
+      customerId: string;
+      templateKey: ReminderTemplateKey;
+      customMessage?: string;
+      sendWhatsAppLog?: boolean;
+    },
+  ) {
+    const customer = await CustomerModel.findById(input.customerId);
+    if (!customer) throw AppError.notFound('Customer not found');
+
+    const settings = await SettingsService.getGlobal();
+    const outstandingText = formatINR(Math.max(0, customer.cachedOutstandingPaise));
+
+    let body = '';
+    if (input.templateKey === 'CUSTOM') {
+      if (!input.customMessage?.trim()) {
+        throw AppError.badRequest('Enter a custom reminder message');
+      }
+      body = input.customMessage.trim();
+    } else {
+      const tpl =
+        settings.reminderTemplates?.[input.templateKey] ??
+        DEFAULT_REMINDER_TEMPLATES[input.templateKey];
+      body = tpl.body
+        .replaceAll('{{customerName}}', customer.name)
+        .replaceAll('{{companyName}}', customer.companyName)
+        .replaceAll('{{outstandingAmount}}', outstandingText);
+    }
+
+    await NotificationService.notifyCustomer({
+      customerId: customer._id,
+      category: 'REMINDER',
+      title: 'Payment Reminder — Kalaa Enterprise',
+      body,
+      url: '/customer/payments',
+      channel: input.sendWhatsAppLog ? 'WHATSAPP' : 'IN_APP',
+      sentBy: adminId,
+      data: { templateKey: input.templateKey, outstandingPaise: String(customer.cachedOutstandingPaise) },
+    });
+
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: adminId,
+      action: 'PAYMENT_REMINDER_SENT',
+      targetModel: 'Customer',
+      targetId: customer._id.toString(),
+      metadata: { templateKey: input.templateKey, channel: input.sendWhatsAppLog ? 'WHATSAPP' : 'IN_APP' },
+    });
+
+    const waPhone = customer.mobile.replace(/\D/g, '');
+    const normalizedPhone = waPhone.length === 10 ? `91${waPhone}` : waPhone;
+    const whatsappUrl = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(body)}`;
+
+    return { message: body, whatsappUrl };
+  }
+
+  static async listHistory(customerId?: string) {
+    const query: Record<string, unknown> = {
+      recipientType: 'CUSTOMER',
+      category: 'REMINDER',
+    };
+    if (customerId) query.recipientId = new Types.ObjectId(customerId);
+    return NotificationModel.find(query).sort({ createdAt: -1 }).limit(100).lean();
+  }
+}

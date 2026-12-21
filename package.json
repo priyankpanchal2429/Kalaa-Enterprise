@@ -1,0 +1,24 @@
+{
+  "name": "kalaa-enterprise",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Kalaa Enterprise Wholesale Supply Management & Customer Ordering PWA",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "npm --workspace=shared run build && npm --workspace=backend run dev",
+    "dev:frontend": "npm --workspace=frontend run dev",
+    "dev:backend": "npm --workspace=backend run dev",
+    "build": "npm --workspace=shared run build && npm --workspace=backend run build && npm --workspace=frontend run build",
+    "typecheck": "npm --workspace=shared run typecheck && npm --workspace=backend run typecheck && npm --workspace=frontend run typecheck",
+    "test": "npm --workspace=backend run test",
+    "init-admin": "npm --workspace=backend run init-admin",
+    "seed-catalog": "npm --workspace=backend run seed-catalog"
+  }
+}

@@ -1,0 +1,175 @@
+import { Types } from 'mongoose';
+import type { NotificationCategory } from '@kalaa/shared';
+import {
+  AdminModel,
+  NotificationModel,
+  PushSubscriptionModel,
+} from '../database/index.js';
+import { isWebPushConfigured, webpush } from '../config/webpush.js';
+import { logger } from '../database/connection.js';
+import { sseHub } from '../realtime/sseHub.js';
+import { SettingsService } from './settings.service.js';
+
+interface PushPayload {
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+  data?: Record<string, string>;
+}
+
+export class NotificationService {
+  private static async sendWebPushToRecipient(
+    recipientType: 'ADMIN' | 'CUSTOMER',
+    recipientId: Types.ObjectId,
+    payload: PushPayload,
+  ): Promise<void> {
+    if (!isWebPushConfigured) return;
+
+    const subs = await PushSubscriptionModel.find({
+      recipientType,
+      recipientId,
+      isActive: true,
+    });
+
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+            },
+            JSON.stringify({
+              title: payload.title,
+              body: payload.body,
+              url: payload.url ?? '/',
+              tag: payload.tag ?? 'kalaa-enterprise',
+              data: payload.data ?? {},
+            }),
+            { TTL: 60 * 60 * 24 },
+          );
+          await PushSubscriptionModel.updateOne(
+            { _id: sub._id },
+            { $set: { lastSuccessAt: new Date(), failureCount: 0 } },
+          );
+        } catch (err) {
+          const status = (err as { statusCode?: number })?.statusCode;
+          if (status === 404 || status === 410) {
+            await PushSubscriptionModel.deleteOne({ _id: sub._id });
+            logger.info({ endpoint: sub.endpoint }, 'Removed expired push subscription');
+          } else {
+            await PushSubscriptionModel.updateOne(
+              { _id: sub._id },
+              {
+                $inc: { failureCount: 1 },
+                ...(sub.failureCount + 1 >= 5 ? { $set: { isActive: false } } : {}),
+              },
+            );
+          }
+        }
+      }),
+    );
+  }
+
+  private static async isCategoryEnabled(category: NotificationCategory): Promise<boolean> {
+    if (category === 'SYSTEM') return true;
+    const settings = await SettingsService.getGlobal();
+    const map: Record<Exclude<NotificationCategory, 'SYSTEM'>, boolean> = {
+      REGISTRATION: settings.notificationPrefs.registration,
+      ORDER: settings.notificationPrefs.order,
+      DELIVERY: settings.notificationPrefs.delivery,
+      INVOICE: settings.notificationPrefs.invoice,
+      PAYMENT: settings.notificationPrefs.payment,
+      REMINDER: settings.notificationPrefs.reminder,
+    };
+    return map[category];
+  }
+
+  /** Notify all active admins via DB history + SSE live feed + Web Push. */
+  static async notifyAdmins(params: {
+    category: NotificationCategory;
+    title: string;
+    body: string;
+    url?: string;
+    data?: Record<string, string>;
+    sseEvent?: string;
+    ssePayload?: unknown;
+  }): Promise<void> {
+    const enabled = await this.isCategoryEnabled(params.category);
+    const admins = await AdminModel.find({ isActive: true }).select('_id');
+
+    await Promise.all(
+      admins.map(async (admin) => {
+        const doc = await NotificationModel.create({
+          recipientType: 'ADMIN',
+          recipientId: admin._id,
+          category: params.category,
+          channel: 'IN_APP',
+          title: params.title,
+          body: params.body,
+          data: { ...(params.data ?? {}), url: params.url ?? '/admin/dashboard' },
+        });
+        if (enabled) {
+          await this.sendWebPushToRecipient('ADMIN', admin._id, {
+            title: params.title,
+            body: params.body,
+            url: params.url ?? '/admin/dashboard',
+            data: { notificationId: doc._id.toString(), ...(params.data ?? {}) },
+          });
+        }
+      }),
+    );
+
+    sseHub.emitToAdmins(params.sseEvent ?? 'notification', params.ssePayload ?? {
+      title: params.title,
+      body: params.body,
+      category: params.category,
+      data: params.data ?? {},
+    });
+  }
+
+  /** Notify a single customer via DB history + SSE + Web Push. */
+  static async notifyCustomer(params: {
+    customerId: string | Types.ObjectId;
+    category: NotificationCategory;
+    title: string;
+    body: string;
+    url?: string;
+    data?: Record<string, string>;
+    channel?: 'IN_APP' | 'PUSH' | 'WHATSAPP';
+    sentBy?: string;
+    sseEvent?: string;
+    ssePayload?: unknown;
+  }): Promise<void> {
+    const customerObjId = new Types.ObjectId(params.customerId);
+    const enabled = await this.isCategoryEnabled(params.category);
+
+    const doc = await NotificationModel.create({
+      recipientType: 'CUSTOMER',
+      recipientId: customerObjId,
+      category: params.category,
+      channel: params.channel ?? 'IN_APP',
+      title: params.title,
+      body: params.body,
+      data: { ...(params.data ?? {}), url: params.url ?? '/customer' },
+      sentBy: params.sentBy ? new Types.ObjectId(params.sentBy) : undefined,
+    });
+
+    if (enabled && params.channel !== 'WHATSAPP') {
+      await this.sendWebPushToRecipient('CUSTOMER', customerObjId, {
+        title: params.title,
+        body: params.body,
+        url: params.url ?? '/customer',
+        data: { notificationId: doc._id.toString(), ...(params.data ?? {}) },
+      });
+    }
+
+    sseHub.emitToCustomer(customerObjId.toString(), params.sseEvent ?? 'notification', params.ssePayload ?? {
+      title: params.title,
+      body: params.body,
+      category: params.category,
+      data: params.data ?? {},
+    });
+  }
+}

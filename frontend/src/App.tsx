@@ -1,0 +1,90 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppProvider, useApp } from './contexts/AppContext';
+import { WelcomeAuthPage } from './features/auth/WelcomeAuthPage';
+import { CustomerLayout } from './features/customer/CustomerLayout';
+import {
+  CustomerHomePage,
+  CustomerOrdersPage,
+  CustomerPaymentsPage,
+  CustomerProductsPage,
+  CustomerProfilePage,
+} from './features/customer/CustomerPages';
+import { AdminLayout } from './features/admin/AdminLayout';
+import { AdminDashboardPage, AdminOrdersPage } from './features/admin/AdminDashboardOrders';
+import { AdminCustomersPage, AdminProductsPage } from './features/admin/AdminCatalogCustomers';
+import { AdminPaymentsPage, AdminSettingsPage } from './features/admin/AdminFinanceSettings';
+import { PageLoader } from './components/ui';
+
+function RequireRole({
+  role,
+  children,
+}: {
+  role: 'SUPER_ADMIN' | 'CUSTOMER';
+  children: React.ReactNode;
+}) {
+  const { user, authLoading } = useApp();
+  if (authLoading) return <PageLoader />;
+  if (!user) return <Navigate to={role === 'SUPER_ADMIN' ? '/admin/login' : '/'} replace />;
+  if (user.role !== role) {
+    return <Navigate to={user.role === 'SUPER_ADMIN' ? '/admin' : '/customer'} replace />;
+  }
+  return <>{children}</>;
+}
+
+function RootRedirect() {
+  const { user, authLoading } = useApp();
+  if (authLoading) return <PageLoader />;
+  if (user?.role === 'SUPER_ADMIN') return <Navigate to="/admin" replace />;
+  if (user?.role === 'CUSTOMER') return <Navigate to="/customer" replace />;
+  return <WelcomeAuthPage />;
+}
+
+export function App() {
+  return (
+    <AppProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<RootRedirect />} />
+          <Route path="/register" element={<WelcomeAuthPage defaultMode="register" />} />
+          <Route path="/admin/login" element={<WelcomeAuthPage defaultMode="admin-login" />} />
+
+          {/* Customer Panel */}
+          <Route
+            path="/customer"
+            element={
+              <RequireRole role="CUSTOMER">
+                <CustomerLayout />
+              </RequireRole>
+            }
+          >
+            <Route index element={<CustomerHomePage />} />
+            <Route path="products" element={<CustomerProductsPage />} />
+            <Route path="orders" element={<CustomerOrdersPage />} />
+            <Route path="payments" element={<CustomerPaymentsPage />} />
+            <Route path="profile" element={<CustomerProfilePage />} />
+          </Route>
+
+          {/* Admin Panel */}
+          <Route
+            path="/admin"
+            element={
+              <RequireRole role="SUPER_ADMIN">
+                <AdminLayout />
+              </RequireRole>
+            }
+          >
+            <Route index element={<AdminDashboardPage />} />
+            <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="customers" element={<AdminCustomersPage />} />
+            <Route path="payments" element={<AdminPaymentsPage />} />
+            <Route path="settings" element={<AdminSettingsPage />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AppProvider>
+  );
+}
+export default App;

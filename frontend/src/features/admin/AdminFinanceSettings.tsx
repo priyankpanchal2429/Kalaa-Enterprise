@@ -1,0 +1,572 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Wallet, Send, RotateCcw, ShieldCheck, LogOut, MessageCircle } from 'lucide-react';
+import {
+  PAYMENT_METHOD_LABELS,
+  REMINDER_TEMPLATE_KEYS,
+  rupeesToPaise,
+  type PaymentMethod,
+  type ReminderTemplateKey,
+} from '@kalaa/shared';
+import { apiRequest } from '../../lib/api';
+import { useApp } from '../../contexts/AppContext';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  Money,
+  PageLoader,
+  Select,
+  Sheet,
+  Textarea,
+} from '../../components/ui';
+import { PushOptInCard } from '../../components/PushCard';
+
+interface OutstandingCustomer {
+  _id: string;
+  customerCode: string;
+  name: string;
+  companyName: string;
+  mobile: string;
+  cachedTotalBilledPaise: number;
+  cachedTotalPaidPaise: number;
+  cachedOutstandingPaise: number;
+  lastPaymentAt?: string;
+}
+
+interface PaymentRow {
+  _id: string;
+  paymentNumber: string;
+  customerId?: { _id: string; name: string; companyName: string };
+  amountPaise: number;
+  type: 'PAYMENT' | 'REVERSAL' | 'ADJUSTMENT';
+  isReversed: boolean;
+  method: PaymentMethod;
+  reference: string;
+  paymentDate: string;
+}
+
+export function AdminPaymentsPage() {
+  const { liveTick, toast } = useApp();
+  const [tab, setTab] = useState<'outstanding' | 'payments'>('outstanding');
+  const [outstanding, setOutstanding] = useState<OutstandingCustomer[]>([]);
+  const [allCustomers, setAllCustomers] = useState<OutstandingCustomer[]>([]);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [sort, setSort] = useState('highest');
+  const [loading, setLoading] = useState(true);
+
+  const [payOpen, setPayOpen] = useState(false);
+  const [payForm, setPayForm] = useState({
+    customerId: '',
+    amountRupees: '',
+    method: 'UPI' as PaymentMethod,
+    reference: '',
+    paymentDate: new Date().toISOString().slice(0, 10),
+    notes: '',
+  });
+  const [reminderTarget, setReminderTarget] = useState<OutstandingCustomer | null>(null);
+  const [tplKey, setTplKey] = useState<ReminderTemplateKey>('FRIENDLY');
+  const [customMsg, setCustomMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [out, custs, pays] = await Promise.all([
+        apiRequest<OutstandingCustomer[]>(`/api/v1/finance/outstanding?sort=${sort}`),
+        apiRequest<OutstandingCustomer[]>('/api/v1/customers?status=APPROVED'),
+        apiRequest<PaymentRow[]>('/api/v1/finance/payments'),
+      ]);
+      setOutstanding(out);
+      setAllCustomers(custs);
+      setPayments(pays);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [sort, toast]);
+
+  useEffect(() => {
+    load();
+  }, [load, liveTick]);
+
+  const recordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await apiRequest('/api/v1/finance/payments', {
+        method: 'POST',
+        idempotencyKey: crypto.randomUUID(),
+        body: JSON.stringify({
+          customerId: payForm.customerId,
+          amountPaise: rupeesToPaise(Number(payForm.amountRupees)),
+          method: payForm.method,
+          reference: payForm.reference,
+          paymentDate: payForm.paymentDate,
+          notes: payForm.notes,
+        }),
+      });
+      toast('Payment recorded & ledger updated', 'success');
+      setPayOpen(false);
+      setPayForm({ ...payForm, amountRupees: '', reference: '', notes: '' });
+      load();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reversePayment = async (paymentId: string) => {
+    const reason = window.prompt('Enter reason for reversing this payment (auditable):');
+    if (!reason || reason.trim().length < 5) return;
+    try {
+      await apiRequest(`/api/v1/finance/payments/${paymentId}/reverse`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      toast('Payment reversed via audit entry', 'info');
+      load();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  const sendReminder = async (openWhatsApp: boolean) => {
+    if (!reminderTarget) return;
+    setBusy(true);
+    try {
+      const resp = await apiRequest<{ message: string; whatsappUrl: string }>(
+        '/api/v1/finance/reminders',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            customerId: reminderTarget._id,
+            templateKey: tplKey,
+            customMessage: tplKey === 'CUSTOM' ? customMsg : undefined,
+            sendWhatsAppLog: openWhatsApp,
+          }),
+        },
+      );
+      toast('Payment reminder sent', 'success');
+      if (openWhatsApp) {
+        window.open(resp.whatsappUrl, '_blank', 'noopener,noreferrer');
+      }
+      setReminderTarget(null);
+      setCustomMsg('');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) return <PageLoader />;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-[24px] font-bold">Payments & Outstanding</h1>
+        <Button
+          size="sm"
+          onClick={() => {
+            setPayForm((p) => ({ ...p, customerId: p.customerId || allCustomers[0]?._id || '' }));
+            setPayOpen(true);
+          }}
+        >
+          <Wallet className="h-4 w-4" /> Record Payment
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 rounded-[12px] bg-[var(--fill-2)] p-1">
+        <button
+          onClick={() => setTab('outstanding')}
+          className={`min-h-[38px] rounded-[9px] text-[14px] font-semibold cursor-pointer ${
+            tab === 'outstanding' ? 'bg-[var(--bg-cell)] shadow-sm' : 'text-[var(--label-2)]'
+          }`}
+        >
+          Outstanding ({outstanding.length})
+        </button>
+        <button
+          onClick={() => setTab('payments')}
+          className={`min-h-[38px] rounded-[9px] text-[14px] font-semibold cursor-pointer ${
+            tab === 'payments' ? 'bg-[var(--bg-cell)] shadow-sm' : 'text-[var(--label-2)]'
+          }`}
+        >
+          Payment History
+        </button>
+      </div>
+
+      {tab === 'outstanding' && (
+        <div className="space-y-3">
+          <div className="flex justify-end">
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="min-h-[38px] rounded-[10px] bg-[var(--bg-cell)] px-3 text-[13px] font-medium shadow-[var(--shadow-card)]"
+            >
+              <option value="highest">Highest Outstanding</option>
+              <option value="lowest">Lowest Outstanding</option>
+              <option value="oldest">Oldest Pending</option>
+              <option value="name">Customer Name</option>
+            </select>
+          </div>
+          {outstanding.length === 0 ? (
+            <EmptyState
+              icon={<Wallet className="h-6 w-6" />}
+              title="All clear!"
+              description="No customers have an outstanding balance right now."
+            />
+          ) : (
+            outstanding.map((c) => (
+              <Card key={c._id} className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[15px] font-bold">{c.companyName}</p>
+                    <p className="text-[13px] text-[var(--label-2)]">
+                      {c.name} · {c.mobile}
+                    </p>
+                  </div>
+                  <p className="text-[18px] font-bold text-[var(--status-red)]">
+                    <Money paise={c.cachedOutstandingPaise} />
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setPayForm((p) => ({
+                        ...p,
+                        customerId: c._id,
+                        amountRupees: String(c.cachedOutstandingPaise / 100),
+                      }));
+                      setPayOpen(true);
+                    }}
+                  >
+                    Record Payment
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
+                    <Send className="h-3.5 w-3.5" /> Send Reminder
+                  </Button>
+                </div>
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'payments' && (
+        <div className="space-y-2.5">
+          {payments.length === 0 ? (
+            <EmptyState icon={<Wallet className="h-6 w-6" />} title="No payments recorded yet" />
+          ) : (
+            payments.map((p) => (
+              <Card key={p._id} className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[14px] font-bold tabular-nums">{p.paymentNumber}</span>
+                    <Badge tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}>
+                      {p.isReversed ? 'REVERSED' : p.type}
+                    </Badge>
+                  </div>
+                  <p className="truncate text-[13px] text-[var(--label-2)]">
+                    {p.customerId?.companyName ?? 'Customer'} · {PAYMENT_METHOD_LABELS[p.method]}
+                    {p.reference ? ` · ${p.reference}` : ''}
+                  </p>
+                  <p className="text-[11px] text-[var(--label-2)]">
+                    {new Date(p.paymentDate).toLocaleDateString('en-IN')}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <p
+                    className={`text-[15px] font-bold ${
+                      p.type === 'REVERSAL' ? 'text-[var(--status-red)]' : 'text-[var(--status-green)]'
+                    }`}
+                  >
+                    <Money paise={p.amountPaise} />
+                  </p>
+                  {p.type === 'PAYMENT' && !p.isReversed && (
+                    <button
+                      onClick={() => reversePayment(p._id)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--status-red-bg)] text-[var(--status-red)] cursor-pointer"
+                      title="Reverse payment"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Record Payment Sheet */}
+      <Sheet open={payOpen} onClose={() => setPayOpen(false)} title="Record Customer Payment">
+        <form onSubmit={recordPayment} className="space-y-3.5">
+          <Select
+            label="Customer"
+            value={payForm.customerId}
+            onChange={(e) => setPayForm({ ...payForm, customerId: e.target.value })}
+            required
+          >
+            <option value="">Select customer</option>
+            {allCustomers.map((c) => (
+              <option key={c._id} value={c._id}>
+                {c.companyName} ({c.name})
+              </option>
+            ))}
+          </Select>
+          <Input
+            label="Amount Received (₹)"
+            type="number"
+            step="0.01"
+            min={0.01}
+            value={payForm.amountRupees}
+            onChange={(e) => setPayForm({ ...payForm, amountRupees: e.target.value })}
+            required
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              label="Method"
+              value={payForm.method}
+              onChange={(e) => setPayForm({ ...payForm, method: e.target.value as PaymentMethod })}
+            >
+              {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <Input
+              label="Payment Date"
+              type="date"
+              value={payForm.paymentDate}
+              onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
+              required
+            />
+          </div>
+          <Input
+            label="Transaction Reference (optional)"
+            placeholder="UTR / Cheque # / Ref"
+            value={payForm.reference}
+            onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
+          />
+          <Textarea
+            label="Notes"
+            value={payForm.notes}
+            onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })}
+          />
+          <Button type="submit" loading={busy} className="w-full" size="lg">
+            Save Payment to Ledger
+          </Button>
+        </form>
+      </Sheet>
+
+      {/* Send Reminder Sheet */}
+      <Sheet
+        open={Boolean(reminderTarget)}
+        onClose={() => setReminderTarget(null)}
+        title={`Payment Reminder — ${reminderTarget?.companyName}`}
+      >
+        <div className="space-y-4">
+          <p className="text-[14px]">
+            Pending balance:{' '}
+            <strong className="text-[var(--status-red)]">
+              <Money paise={reminderTarget?.cachedOutstandingPaise ?? 0} />
+            </strong>
+          </p>
+          <Select
+            label="Reminder Template"
+            value={tplKey}
+            onChange={(e) => setTplKey(e.target.value as ReminderTemplateKey)}
+          >
+            <option value={REMINDER_TEMPLATE_KEYS.FRIENDLY}>Friendly Reminder</option>
+            <option value={REMINDER_TEMPLATE_KEYS.DUE}>Payment Due Reminder</option>
+            <option value={REMINDER_TEMPLATE_KEYS.OVERDUE}>Overdue Payment Reminder</option>
+            <option value={REMINDER_TEMPLATE_KEYS.CUSTOM}>Custom Message</option>
+          </Select>
+          {tplKey === 'CUSTOM' && (
+            <Textarea
+              label="Custom Message"
+              value={customMsg}
+              onChange={(e) => setCustomMsg(e.target.value)}
+              placeholder="Write your message..."
+            />
+          )}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Button loading={busy} onClick={() => sendReminder(false)}>
+              <Send className="h-4 w-4" /> Send In-App & Push
+            </Button>
+            <Button variant="secondary" loading={busy} onClick={() => sendReminder(true)}>
+              <MessageCircle className="h-4 w-4" /> WhatsApp + Log
+            </Button>
+          </div>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+/* ─── Admin Settings ──────────────────────────────────────────────────────── */
+
+export function AdminSettingsPage() {
+  const { user, logout, refreshUser, toast } = useApp();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    companyName: '',
+    address: '',
+    mobile: '',
+    whatsappNumber: '',
+    gstNumber: '',
+    defaultGstRatePercent: '0',
+    allowSelfRegistration: true,
+  });
+  const [twoFaQr, setTwoFaQr] = useState<string | null>(null);
+  const [twoFaCode, setTwoFaCode] = useState('');
+
+  useEffect(() => {
+    apiRequest<{
+      companyName: string;
+      address: string;
+      mobile: string;
+      whatsappNumber: string;
+      gstNumber: string;
+      defaultGstRateBps: number;
+      allowSelfRegistration: boolean;
+    }>('/api/v1/settings')
+      .then((s) =>
+        setForm({
+          companyName: s.companyName,
+          address: s.address,
+          mobile: s.mobile,
+          whatsappNumber: s.whatsappNumber,
+          gstNumber: s.gstNumber,
+          defaultGstRatePercent: String((s.defaultGstRateBps ?? 0) / 100),
+          allowSelfRegistration: s.allowSelfRegistration,
+        }),
+      )
+      .finally(() => setLoading(false));
+  }, []);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await apiRequest('/api/v1/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          companyName: form.companyName,
+          address: form.address,
+          mobile: form.mobile,
+          whatsappNumber: form.whatsappNumber,
+          gstNumber: form.gstNumber,
+          defaultGstRateBps: Math.round((Number(form.defaultGstRatePercent) || 0) * 100),
+          allowSelfRegistration: form.allowSelfRegistration,
+        }),
+      });
+      toast('Settings saved', 'success');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const start2FA = async () => {
+    const resp = await apiRequest<{ qrDataUrl: string }>('/api/v1/auth/admin/2fa/setup', {
+      method: 'POST',
+    });
+    setTwoFaQr(resp.qrDataUrl);
+  };
+
+  const enable2FA = async () => {
+    try {
+      await apiRequest('/api/v1/auth/admin/2fa/enable', {
+        method: 'POST',
+        body: JSON.stringify({ code: twoFaCode }),
+      });
+      setTwoFaQr(null);
+      setTwoFaCode('');
+      await refreshUser();
+      toast('Two-factor authentication enabled', 'success');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  if (loading) return <PageLoader />;
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-[24px] font-bold">Settings</h1>
+
+      <PushOptInCard />
+
+      <Card>
+        <form onSubmit={save} className="space-y-3.5">
+          <h2 className="text-[17px] font-semibold">Business & Invoice Details</h2>
+          <Input label="Company Name" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
+          <Textarea label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input label="Mobile Number" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
+            <Input label="WhatsApp Number" value={form.whatsappNumber} onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input label="GST Number" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} />
+            <Input label="Default GST (%)" type="number" step="0.01" min={0} max={50} value={form.defaultGstRatePercent} onChange={(e) => setForm({ ...form, defaultGstRatePercent: e.target.value })} />
+          </div>
+          <label className="flex items-center gap-2 text-[14px]">
+            <input
+              type="checkbox"
+              checked={form.allowSelfRegistration}
+              onChange={(e) => setForm({ ...form, allowSelfRegistration: e.target.checked })}
+            />
+            Allow new customer self-registration (requires approval)
+          </label>
+          <Button type="submit" loading={saving} className="w-full sm:w-auto">
+            Save Business Settings
+          </Button>
+        </form>
+      </Card>
+
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-[var(--accent-text)]" />
+            <div>
+              <p className="text-[15px] font-semibold">Two-Factor Authentication (TOTP)</p>
+              <p className="text-[12px] text-[var(--label-2)]">
+                {user?.twoFactorEnabled ? 'Enabled on your admin account' : 'Optional extra protection'}
+              </p>
+            </div>
+          </div>
+          {!user?.twoFactorEnabled && !twoFaQr && (
+            <Button size="sm" variant="secondary" onClick={start2FA}>
+              Set Up 2FA
+            </Button>
+          )}
+        </div>
+        {twoFaQr && (
+          <div className="space-y-3 border-t border-[var(--separator)] pt-3">
+            <img src={twoFaQr} alt="Scan with authenticator app" className="mx-auto h-40 w-40 rounded-[12px] bg-white p-2" />
+            <Input
+              label="Enter 6-digit code from app"
+              inputMode="numeric"
+              maxLength={6}
+              value={twoFaCode}
+              onChange={(e) => setTwoFaCode(e.target.value)}
+            />
+            <Button size="sm" onClick={enable2FA}>Verify & Enable</Button>
+          </div>
+        )}
+      </Card>
+
+      <Button variant="danger" className="w-full lg:hidden" onClick={logout}>
+        <LogOut className="h-4 w-4" /> Sign Out
+      </Button>
+    </div>
+  );
+}

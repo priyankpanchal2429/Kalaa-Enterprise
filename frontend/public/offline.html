@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Offline — Kalaa Enterprise</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+        background: #f2f2f7;
+        color: #000000;
+        display: flex;
+        min-height: 100dvh;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+      .card {
+        background: #ffffff;
+        border-radius: 22px;
+        padding: 32px 24px;
+        max-width: 360px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+      }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      p { font-size: 15px; color: rgba(60, 60, 67, 0.73); margin: 0 0 20px; line-height: 1.45; }
+      button {
+        background: #0071ec;
+        color: #ffffff;
+        border: none;
+        border-radius: 14px;
+        padding: 12px 24px;
+        font-size: 15px;
+        font-weight: 600;
+        min-height: 44px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>You’re Offline</h1>
+      <p>Kalaa Enterprise needs an internet connection to view live orders, invoices, and balances.</p>
+      <button onclick="location.reload()">Try Again</button>
+    </div>
+  </body>
+</html>
