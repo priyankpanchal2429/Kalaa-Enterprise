@@ -84,9 +84,9 @@ export function AdminDashboardPage() {
   if (!stats) return null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 lg:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[20px] font-semibold tracking-[-0.01em] lg:text-[24px]">Dashboard</h1>
+        <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.01em] lg:text-[24px]">Dashboard</h1>
         {stats.pendingApprovals > 0 && (
           <Button size="sm" variant="secondary" onClick={() => navigate('/admin/customers')}>
             <AlertCircle className="h-4 w-4 text-[var(--status-orange)]" />
@@ -96,24 +96,24 @@ export function AdminDashboardPage() {
       </div>
 
       {/* Jet-Black Hero Outstanding Card */}
-      <div className="rounded-[var(--radius-xl)] bg-[var(--hero-bg)] p-5 text-[var(--hero-fg)] shadow-[var(--shadow-card)] sm:p-6">
+      <div className="rounded-[var(--radius-lg)] bg-[var(--hero-bg)] p-4 text-[var(--hero-fg)] shadow-[var(--shadow-card)] sm:rounded-[var(--radius-xl)] sm:p-6">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[13px] text-[var(--hero-fg-muted)]">Total outstanding</p>
-            <div className="mt-1.5 flex items-center gap-2.5">
-              <span className="text-[32px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
+          <div className="min-w-0">
+            <p className="text-[12px] text-[var(--hero-fg-muted)] sm:text-[13px]">Total outstanding</p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[32px]">
                 {hideBalance ? '₹ ••••••' : <Money paise={stats.totalOutstandingPaise} compact />}
               </span>
               <button
                 type="button"
                 onClick={() => setHideBalance((v) => !v)}
                 aria-label={hideBalance ? 'Show amounts' : 'Hide amounts'}
-                className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
               >
                 {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-2 text-[12px] text-[var(--hero-fg-muted)] tabular-nums">
+            <p className="mt-1.5 text-[12px] text-[var(--hero-fg-muted)] tabular-nums">
               Sales: {hideBalance ? '••••' : <Money paise={stats.totalSalesPaise} compact />} · Received:{' '}
               {hideBalance ? '••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact />}
             </p>
@@ -123,12 +123,20 @@ export function AdminDashboardPage() {
           </Button>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <Button variant="hero" className="w-full whitespace-nowrap px-3 text-[13px] sm:text-[14px]" onClick={() => navigate('/admin/payments')}>
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3">
+          <Button
+            variant="hero"
+            className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
+            onClick={() => navigate('/admin/payments')}
+          >
             <Wallet className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             Add payment
           </Button>
-          <Button variant="hero" className="w-full whitespace-nowrap px-3 text-[13px] sm:text-[14px]" onClick={() => navigate('/admin/orders')}>
+          <Button
+            variant="hero"
+            className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
+            onClick={() => navigate('/admin/orders')}
+          >
             <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             View orders
           </Button>
@@ -136,33 +144,33 @@ export function AdminDashboardPage() {
       </div>
 
       {/* Operational Counters */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-4" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[24px] font-semibold leading-tight text-[var(--status-blue)] tabular-nums">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+        <Card className="px-4 py-3" onClick={() => navigate('/admin/orders')}>
+          <p className="text-[22px] font-semibold leading-none text-[var(--status-blue)] tabular-nums">
             {stats.newOrders}
           </p>
-          <p className="mt-1 text-[12px] text-[var(--label-2)]">New orders</p>
+          <p className="mt-1.5 text-[12px] text-[var(--label-2)]">New orders</p>
         </Card>
-        <Card className="p-4" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[24px] font-semibold leading-tight tabular-nums">{stats.processingOrders}</p>
-          <p className="mt-1 text-[12px] text-[var(--label-2)]">In progress</p>
+        <Card className="px-4 py-3" onClick={() => navigate('/admin/orders')}>
+          <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.processingOrders}</p>
+          <p className="mt-1.5 text-[12px] text-[var(--label-2)]">In progress</p>
         </Card>
-        <Card className="p-4" onClick={() => navigate('/admin/customers')}>
-          <p className="text-[24px] font-semibold leading-tight tabular-nums">{stats.totalCustomers}</p>
-          <p className="mt-1 text-[12px] text-[var(--label-2)]">Customers</p>
+        <Card className="px-4 py-3" onClick={() => navigate('/admin/customers')}>
+          <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalCustomers}</p>
+          <p className="mt-1.5 text-[12px] text-[var(--label-2)]">Customers</p>
         </Card>
-        <Card className="p-4" onClick={() => navigate('/admin/products')}>
-          <p className="text-[24px] font-semibold leading-tight tabular-nums">{stats.totalProducts}</p>
-          <p className="mt-1 text-[12px] text-[var(--label-2)]">Active products</p>
+        <Card className="px-4 py-3" onClick={() => navigate('/admin/products')}>
+          <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalProducts}</p>
+          <p className="mt-1.5 text-[12px] text-[var(--label-2)]">Active products</p>
         </Card>
       </div>
 
       <PushOptInCard />
 
       {/* Recent Orders */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-[18px] font-semibold">Recent Orders</h2>
+          <h2 className="text-[17px] font-semibold lg:text-[18px]">Recent Orders</h2>
           <button
             onClick={() => navigate('/admin/orders')}
             className="text-[14px] font-medium text-[var(--accent-text)] cursor-pointer"

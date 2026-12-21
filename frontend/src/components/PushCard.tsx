@@ -42,7 +42,7 @@ export function PushOptInCard() {
 
   if (ios && !standalone) {
     return (
-      <Card className="p-4">
+      <Card className="px-4 py-3">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-grouped)] text-[var(--label)]">
             <Share className="h-4 w-4" strokeWidth={1.75} />
@@ -60,7 +60,7 @@ export function PushOptInCard() {
   }
 
   return (
-    <Card className="p-4">
+    <Card className="px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-grouped)] text-[var(--label)]">

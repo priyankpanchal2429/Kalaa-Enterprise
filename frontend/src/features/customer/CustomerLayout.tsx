@@ -106,22 +106,22 @@ export function CustomerLayout() {
           isIosStandalone ? 'pwa-ios-header' : 'pt-safe'
         }`}
       >
-        <div className="app-gutter flex h-16 items-center justify-between gap-3">
+        <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 py-2">
           <BrandLockup size="sm" />
           <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={() => navigate('/customer/profile?tab=notifications')}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
               aria-label="Open notifications"
             >
-              <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              <Bell className="h-[17px] w-[17px]" strokeWidth={1.75} />
             </button>
             <button
               onClick={() => navigate('/customer/products?cart=open')}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
               aria-label={`Open cart (${cartCount} items)`}
             >
-              <ShoppingCart className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              <ShoppingCart className="h-[17px] w-[17px]" strokeWidth={1.75} />
               {cartCount > 0 && (
                 <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--status-red)] px-1 text-[11px] font-semibold text-white tabular-nums">
                   {cartCount}
@@ -141,7 +141,7 @@ export function CustomerLayout() {
       <div className="pwa-dock-veil pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center pb-safe lg:hidden">
         <nav
           aria-label="Mobile navigation"
-          className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--separator)] bg-[var(--bg-grouped)] p-1.5 shadow-[var(--shadow-dock)]"
+          className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--separator)] bg-[var(--bg-grouped)] p-1 shadow-[var(--shadow-dock)]"
         >
           {navItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -149,16 +149,16 @@ export function CustomerLayout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-medium transition-colors duration-150 ${
+                `flex h-10 items-center justify-center gap-1.5 rounded-full text-[12px] font-medium transition-colors duration-150 ${
                   isActive
                     ? 'bg-[var(--accent-fill)] px-4 text-[var(--accent-fg)]'
-                    : 'w-11 text-[var(--label-2)] hover:text-[var(--label)]'
+                    : 'w-10 text-[var(--label-2)] hover:text-[var(--label)]'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                  <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
                   {isActive && <span>{label}</span>}
                 </>
               )}

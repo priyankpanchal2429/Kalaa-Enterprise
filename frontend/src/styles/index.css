@@ -77,43 +77,44 @@
 }
 
 .pwa-main-scroll {
-  padding-top: 16px;
-  padding-bottom: 128px;
+  padding-top: 12px;
+  padding-bottom: 108px;
 }
 
 @media (min-width: 1024px) {
   .pwa-main-scroll {
-    padding-top: 32px;
+    padding-top: 28px;
     padding-bottom: 40px;
   }
 }
 
 .pwa-dock-veil {
-  padding-top: 32px;
+  padding-top: 20px;
   padding-left: 16px;
   padding-right: 16px;
-  background: linear-gradient(to top, var(--bg-grouped) 0%, var(--bg-grouped) 58%, transparent 100%);
+  background: linear-gradient(to top, var(--bg-grouped) 0%, var(--bg-grouped) 64%, transparent 100%);
 }
 
 .pb-safe {
-  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
 }
 
 .pt-safe {
   padding-top: env(safe-area-inset-top);
 }
 
-/* iOS standalone PWAs (Dynamic Island / iOS 18-26) can report 0px for env(safe-area-inset-top)
- * on flex headers; apply a safe floor on frame 0 when running as an installed iOS PWA.
+/* On iOS standalone PWAs, env(safe-area-inset-top) is ~47-59px on Dynamic Island devices
+ * when viewport-fit=cover is set. Use env() directly without inflating above it, with a
+ * 44px fallback only if env() resolves to 0.
  */
 .pwa-ios-header {
-  padding-top: max(env(safe-area-inset-top), 56px);
+  padding-top: max(env(safe-area-inset-top), 44px);
 }
 
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {
     .mobile-app-header {
-      padding-top: max(env(safe-area-inset-top), 56px);
+      padding-top: max(env(safe-area-inset-top), 44px);
     }
   }
 }

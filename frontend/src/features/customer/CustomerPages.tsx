@@ -134,26 +134,26 @@ export function CustomerHomePage() {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 lg:space-y-5">
       {/* Jet-Black Hero Balance Card */}
-      <div className="rounded-[var(--radius-xl)] bg-[var(--hero-bg)] p-5 text-[var(--hero-fg)] shadow-[var(--shadow-card)] sm:p-6">
+      <div className="rounded-[var(--radius-lg)] bg-[var(--hero-bg)] p-4 text-[var(--hero-fg)] shadow-[var(--shadow-card)] sm:rounded-[var(--radius-xl)] sm:p-6">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[13px] text-[var(--hero-fg-muted)]">Outstanding balance</p>
-            <div className="mt-1.5 flex items-center gap-2.5">
-              <span className="text-[32px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
+          <div className="min-w-0">
+            <p className="text-[12px] text-[var(--hero-fg-muted)] sm:text-[13px]">Outstanding balance</p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[32px]">
                 {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} />}
               </span>
               <button
                 type="button"
                 onClick={() => setHideBalance((v) => !v)}
                 aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
-                className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
               >
                 {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-2 text-[12px] text-[var(--hero-fg-muted)] tabular-nums">
+            <p className="mt-1.5 text-[12px] text-[var(--hero-fg-muted)] tabular-nums">
               Paid: {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact />} · Billed:{' '}
               {hideBalance ? '••••' : <Money paise={data.totalBilledPaise} compact />}
             </p>
@@ -167,10 +167,10 @@ export function CustomerHomePage() {
           </Button>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3">
           <Button
             variant="hero"
-            className="w-full whitespace-nowrap px-3 text-[13px] sm:text-[14px]"
+            className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
             onClick={() => navigate('/customer/products')}
           >
             <Package className="h-4 w-4 shrink-0" strokeWidth={1.8} />
@@ -178,7 +178,7 @@ export function CustomerHomePage() {
           </Button>
           <Button
             variant="hero"
-            className="w-full whitespace-nowrap px-3 text-[13px] sm:text-[14px]"
+            className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
             onClick={() => navigate('/customer/orders')}
           >
             <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.8} />

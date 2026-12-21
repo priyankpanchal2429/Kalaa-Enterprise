@@ -91,17 +91,17 @@ export function AdminLayout() {
           isIosStandalone ? 'pwa-ios-header' : 'pt-safe'
         }`}
       >
-        <div className="app-gutter flex h-16 items-center justify-between gap-3">
+        <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 py-2">
           <BrandLockup size="sm" badge="Admin" />
           <button
             onClick={toggleTheme}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
             aria-label="Toggle color theme"
           >
             {theme === 'light' ? (
-              <Moon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              <Moon className="h-[17px] w-[17px]" strokeWidth={1.75} />
             ) : (
-              <Sun className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              <Sun className="h-[17px] w-[17px]" strokeWidth={1.75} />
             )}
           </button>
         </div>
@@ -116,7 +116,7 @@ export function AdminLayout() {
       <div className="pwa-dock-veil pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center pb-safe lg:hidden">
         <nav
           aria-label="Admin mobile navigation"
-          className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--separator)] bg-[var(--bg-grouped)] p-1.5 shadow-[var(--shadow-dock)]"
+          className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--separator)] bg-[var(--bg-grouped)] p-1 shadow-[var(--shadow-dock)]"
         >
           {navItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -124,16 +124,16 @@ export function AdminLayout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex h-11 items-center justify-center gap-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors duration-150 ${
+                `flex h-10 items-center justify-center gap-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors duration-150 ${
                   isActive
-                    ? 'bg-[var(--accent-fill)] px-3 text-[var(--accent-fg)]'
+                    ? 'bg-[var(--accent-fill)] px-3.5 text-[var(--accent-fg)]'
                     : 'w-9 text-[var(--label-2)] hover:text-[var(--label)]'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                  <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
                   {isActive && <span>{label}</span>}
                 </>
               )}
