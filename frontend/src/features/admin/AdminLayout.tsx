@@ -9,7 +9,6 @@ import {
   RiLogoutBoxRLine,
   RiMoonLine,
   RiMore2Fill,
-  RiRefreshLine,
   RiSearchLine,
   RiSettings3Line,
   RiSunLine,
@@ -37,7 +36,7 @@ const mobileDockItems = navItems.filter((item) => item.to !== '/admin/settings')
 
 export function AdminLayout() {
   useAppManifest('admin');
-  const { user, logout, theme, toggleTheme, refreshing, triggerRefresh } = useApp();
+  const { user, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -116,15 +115,6 @@ export function AdminLayout() {
         <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 pb-2">
           <BrandLockup size="sm" />
           <div className="relative flex shrink-0 items-center gap-2" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => void triggerRefresh()}
-              disabled={refreshing}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 disabled:opacity-70 cursor-pointer"
-              aria-label="Refresh page"
-            >
-              <RiRefreshLine className={cx('h-4.5 w-4.5', refreshing && 'animate-spin')} />
-            </button>
             <span className="rounded-full border border-border-default bg-[var(--fintech-surface)] px-3 py-1 text-caption-1-semibold text-text-secondary shadow-xs">
               Admin
             </span>
@@ -202,16 +192,6 @@ export function AdminLayout() {
             >
               <RiSearchLine className="h-3.5 w-3.5" />
               <span>Search orders or clients...</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void triggerRefresh()}
-              disabled={refreshing}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity hover:opacity-80 disabled:opacity-60 cursor-pointer"
-              aria-label="Refresh data"
-              title="Refresh"
-            >
-              <RiRefreshLine className={cx('h-4 w-4', refreshing && 'animate-spin')} />
             </button>
             <button
               type="button"

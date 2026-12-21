@@ -283,8 +283,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     await new Promise((resolve) => setTimeout(resolve, 650));
     setRefreshing(false);
-    toast('Updated', 'info');
-  }, [refreshing, toast]);
+  }, [refreshing]);
 
   const cartTotalPaise = cart.reduce((sum, i) => sum + Math.round(i.unitPricePaise * i.quantity), 0);
 

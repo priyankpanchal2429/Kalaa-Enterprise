@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RiCheckLine, RiCloseLine, RiFileCopyLine } from '@remixicon/react';
 import { formatINR } from '@kalaa/shared';
 import { Button as BoardButton } from '@/components/base/buttons/button';
@@ -189,16 +189,54 @@ export function Badge({
   );
 }
 
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
 export function Money({
   paise,
   compact = false,
+  animate = false,
   className = '',
 }: {
   paise: number;
   compact?: boolean;
+  animate?: boolean;
   className?: string;
 }) {
-  return <span className={cx('tabular-nums', className)}>{formatINR(paise, { compact })}</span>;
+  const [display, setDisplay] = useState(animate ? 0 : paise);
+  const fromRef = useRef(animate ? 0 : paise);
+
+  useEffect(() => {
+    if (!animate) {
+      fromRef.current = paise;
+      setDisplay(paise);
+      return;
+    }
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      fromRef.current = paise;
+      setDisplay(paise);
+      return;
+    }
+    const from = fromRef.current;
+    if (from === paise) return;
+    const duration = 520;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      const next = Math.round(from + (paise - from) * easeOutCubic(t));
+      fromRef.current = next;
+      setDisplay(next);
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else fromRef.current = paise;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [paise, animate]);
+
+  return <span className={cx('tabular-nums', className)}>{formatINR(display, { compact })}</span>;
 }
 
 export function CopyCode({ code }: { code: string }) {

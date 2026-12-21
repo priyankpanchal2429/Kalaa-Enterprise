@@ -8,7 +8,6 @@ import {
   RiLogoutBoxRLine,
   RiMoonLine,
   RiNotification3Line,
-  RiRefreshLine,
   RiSearchLine,
   RiShoppingCart2Line,
   RiSunLine,
@@ -34,7 +33,7 @@ const navItems = [
 
 export function CustomerLayout() {
   useAppManifest('customer');
-  const { user, cart, logout, theme, toggleTheme, refreshing, triggerRefresh } = useApp();
+  const { user, cart, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
@@ -108,16 +107,7 @@ export function CustomerLayout() {
       <header className="pt-safe z-30 shrink-0 bg-[var(--fintech-canvas)] lg:hidden">
         <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 pb-2">
           <BrandLockup size="sm" />
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void triggerRefresh()}
-              disabled={refreshing}
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 disabled:opacity-70 cursor-pointer"
-              aria-label="Refresh page"
-            >
-              <RiRefreshLine className={cx('h-4.5 w-4.5', refreshing && 'animate-spin')} />
-            </button>
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={toggleTheme}
               className="flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
@@ -172,16 +162,6 @@ export function CustomerLayout() {
             >
               <RiSearchLine className="h-3.5 w-3.5" />
               <span>Search products or SKU...</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void triggerRefresh()}
-              disabled={refreshing}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity hover:opacity-80 disabled:opacity-60 cursor-pointer"
-              aria-label="Refresh data"
-              title="Refresh"
-            >
-              <RiRefreshLine className={cx('h-4 w-4', refreshing && 'animate-spin')} />
             </button>
             <button
               type="button"

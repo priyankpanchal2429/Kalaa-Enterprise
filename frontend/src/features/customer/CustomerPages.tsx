@@ -151,7 +151,7 @@ export function CustomerHomePage() {
               </p>
               <div className="mt-1.5 flex items-center gap-2">
                 <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-white sm:text-[34px]">
-                  {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} />}
+                  {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} animate />}
                 </span>
                 <button
                   type="button"
@@ -163,8 +163,8 @@ export function CustomerHomePage() {
                 </button>
               </div>
               <p className="mt-1.5 text-[12px] text-white/70 tabular-nums">
-                Paid: {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact />} · Billed:{' '}
-                {hideBalance ? '••••' : <Money paise={data.totalBilledPaise} compact />}
+                Paid: {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact animate />} · Billed:{' '}
+                {hideBalance ? '••••' : <Money paise={data.totalBilledPaise} compact animate />}
               </p>
             </div>
             <button

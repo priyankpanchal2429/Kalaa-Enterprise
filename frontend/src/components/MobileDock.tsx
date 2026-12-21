@@ -17,10 +17,10 @@ export function MobileDock({
   ariaLabel: string;
 }) {
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-0 z-30 pb-safe lg:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center pb-safe lg:hidden">
       <nav
         aria-label={ariaLabel}
-        className="fintech-dock pointer-events-auto mb-2 flex w-full items-center justify-between gap-1 rounded-full border border-border-default p-1.5"
+        className="fintech-dock pointer-events-auto mb-2 flex w-[90%] max-w-[356px] items-center justify-between gap-1 rounded-full border border-border-default p-1.5"
       >
         {items.map(({ to, label, icon: Icon, end }) => (
           <NavLink
