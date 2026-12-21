@@ -1,6 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { Role } from '@kalaa/shared';
-import { apiRequest, getAccessToken, getApiUrl, setAccessToken, setOnSessionExpired } from '../lib/api';
+import {
+  apiRequest,
+  getAccessToken,
+  getApiUrl,
+  performSilentRefresh,
+  setAccessToken,
+  setOnSessionExpired,
+} from '../lib/api';
 
 export interface AuthUser {
   id: string;
@@ -124,35 +131,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => setOnSessionExpired(null);
   }, [toast]);
 
-  // Proactive silent refresh before 15m access token expiry + on PWA resume
+  // Proactive silent refresh before 15m access token expiry + on PWA resume (single-flight)
   useEffect(() => {
     if (!user) return;
-    const doSilentRefresh = async () => {
-      try {
-        const res = await fetch(getApiUrl('/api/v1/auth/refresh'), {
-          method: 'POST',
-          credentials: 'include',
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.data?.accessToken) {
-            setAccessToken(json.data.accessToken);
-            if (json.data.user) setUser(json.data.user);
-          }
-        } else if (res.status === 401) {
-          setAccessToken(null);
-          setUser(null);
-          setCart([]);
-        }
-      } catch {
-        // Offline — retry on next interval/visibility change
+    const run = async () => {
+      const result = await performSilentRefresh();
+      if (!result) return; // Offline / transient error — keep session state
+      if (result.accessToken && result.user) {
+        setUser(result.user as AuthUser);
+      } else if (result.status === 401) {
+        setAccessToken(null);
+        setUser(null);
+        setCart([]);
       }
     };
 
-    const interval = setInterval(doSilentRefresh, 14 * 60 * 1000);
+    const interval = setInterval(() => void run(), 14 * 60 * 1000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void doSilentRefresh();
+        void run();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -167,34 +164,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(me);
   }, []);
 
-  // Restore session silently via HttpOnly refresh cookie
+  // Restore session silently via single-flight HttpOnly refresh cookie
   useEffect(() => {
     let active = true;
-    const controller = new AbortController();
     const warmingTimer = setTimeout(() => {
       if (active) setServerWarming(true);
     }, 2500);
-    const abortTimer = setTimeout(() => controller.abort(), 45000);
 
     (async () => {
       try {
-        const res = await fetch(getApiUrl('/api/v1/auth/refresh'), {
-          method: 'POST',
-          credentials: 'include',
-          signal: controller.signal,
-        });
-        if (res.ok && active) {
-          const json = await res.json();
-          if (json?.data?.accessToken && json?.data?.user) {
-            setAccessToken(json.data.accessToken);
-            setUser(json.data.user);
-          }
+        const result = await performSilentRefresh();
+        if (result?.accessToken && result.user && active) {
+          setUser(result.user as AuthUser);
         }
-      } catch {
-        // No session, timeout, or offline
       } finally {
         clearTimeout(warmingTimer);
-        clearTimeout(abortTimer);
         if (active) {
           setServerWarming(false);
           setAuthLoading(false);
@@ -204,8 +188,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
       clearTimeout(warmingTimer);
-      clearTimeout(abortTimer);
-      controller.abort();
     };
   }, []);
 

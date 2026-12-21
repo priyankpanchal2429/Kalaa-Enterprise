@@ -239,18 +239,22 @@ export class AuthService {
       const admin = await AdminModel.findById(payload.sub).select('+refreshTokens');
       if (!admin || !admin.isActive) throw AppError.unauthorized('Invalid session');
 
-      // Reuse / compromise detection: rotated token replayed → kill all sessions
-      const reused = admin.refreshTokens.some((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
-      if (reused) {
-        await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } });
-        await AuditService.log({
-          actorType: 'ADMIN',
-          actorId: admin._id.toString(),
-          action: 'SESSION_COMPROMISE_DETECTED',
-          ip: meta?.ip,
-          userAgent: meta?.userAgent,
-        });
-        throw AppError.unauthorized('Suspicious session activity detected. Please sign in again.', 'SESSION_REVOKED');
+      // Reuse / compromise detection (15s grace window avoids false wipes from concurrent tab/PWA retries)
+      const reusedSession = admin.refreshTokens.find((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
+      if (reusedSession) {
+        const msSinceRotation = now.getTime() - new Date(reusedSession.lastActiveAt ?? 0).getTime();
+        if (msSinceRotation > 15_000) {
+          await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } });
+          await AuditService.log({
+            actorType: 'ADMIN',
+            actorId: admin._id.toString(),
+            action: 'SESSION_COMPROMISE_DETECTED',
+            ip: meta?.ip,
+            userAgent: meta?.userAgent,
+          });
+          throw AppError.unauthorized('Suspicious session activity detected. Please sign in again.', 'SESSION_REVOKED');
+        }
+        throw AppError.unauthorized('Concurrent session refresh, please retry', 'REFRESH_RETRY');
       }
 
       const current = admin.refreshTokens.find((t) => t.jtiHash === jtiHash && t.expiresAt > now);
@@ -290,18 +294,22 @@ export class AuthService {
       throw AppError.unauthorized('Account is no longer active');
     }
 
-    // Reuse / compromise detection: rotated token replayed → kill all sessions
-    const reused = customer.refreshTokens.some((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
-    if (reused) {
-      await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: [] } });
-      await AuditService.log({
-        actorType: 'CUSTOMER',
-        actorId: customer._id.toString(),
-        action: 'SESSION_COMPROMISE_DETECTED',
-        ip: meta?.ip,
-        userAgent: meta?.userAgent,
-      });
-      throw AppError.unauthorized('Suspicious session activity detected. Please sign in again.', 'SESSION_REVOKED');
+    // Reuse / compromise detection (15s grace window avoids false wipes from concurrent tab/PWA retries)
+    const reusedSession = customer.refreshTokens.find((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
+    if (reusedSession) {
+      const msSinceRotation = now.getTime() - new Date(reusedSession.lastActiveAt ?? 0).getTime();
+      if (msSinceRotation > 15_000) {
+        await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: [] } });
+        await AuditService.log({
+          actorType: 'CUSTOMER',
+          actorId: customer._id.toString(),
+          action: 'SESSION_COMPROMISE_DETECTED',
+          ip: meta?.ip,
+          userAgent: meta?.userAgent,
+        });
+        throw AppError.unauthorized('Suspicious session activity detected. Please sign in again.', 'SESSION_REVOKED');
+      }
+      throw AppError.unauthorized('Concurrent session refresh, please retry', 'REFRESH_RETRY');
     }
 
     const current = customer.refreshTokens.find((t) => t.jtiHash === jtiHash && t.expiresAt > now);

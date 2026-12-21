@@ -13,6 +13,7 @@ import {
 import { useApp } from '../../contexts/AppContext';
 import { BrandLockup } from '../../components/BrandLogo';
 import { useAppManifest } from '../../lib/useAppManifest';
+import { isIosDevice, isStandalonePwa } from '../../lib/push';
 
 const navItems = [
   { to: '/admin', label: 'Home', icon: LayoutDashboard, end: true },
@@ -26,6 +27,7 @@ const navItems = [
 export function AdminLayout() {
   useAppManifest('admin');
   const { user, logout, theme, toggleTheme } = useApp();
+  const isIosStandalone = isIosDevice() && isStandalonePwa();
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-grouped)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
@@ -85,8 +87,9 @@ export function AdminLayout() {
 
       {/* Mobile PWA Header — fixed flex sibling so iOS never scrolls it under the Dynamic Island */}
       <header
-        className="z-30 shrink-0 border-b border-[var(--separator)] bg-[var(--bg-grouped)] lg:hidden"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        className={`z-30 shrink-0 border-b border-[var(--separator)] bg-[var(--bg-grouped)] lg:hidden ${
+          isIosStandalone ? 'pwa-ios-header' : 'pt-safe'
+        }`}
       >
         <div className="flex h-16 items-center justify-between gap-3 px-4">
           <BrandLockup size="sm" badge="Admin" />

@@ -13,6 +13,7 @@ import {
 import { useApp } from '../../contexts/AppContext';
 import { BrandLockup } from '../../components/BrandLogo';
 import { useAppManifest } from '../../lib/useAppManifest';
+import { isIosDevice, isStandalonePwa } from '../../lib/push';
 
 const navItems = [
   { to: '/customer', label: 'Home', icon: Home, end: true },
@@ -26,6 +27,7 @@ export function CustomerLayout() {
   const { user, cart, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const cartCount = cart.length;
+  const isIosStandalone = isIosDevice() && isStandalonePwa();
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-grouped)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
@@ -100,8 +102,9 @@ export function CustomerLayout() {
 
       {/* Mobile PWA Header — fixed flex sibling so iOS never scrolls it under the Dynamic Island */}
       <header
-        className="z-30 shrink-0 border-b border-[var(--separator)] bg-[var(--bg-grouped)] lg:hidden"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        className={`z-30 shrink-0 border-b border-[var(--separator)] bg-[var(--bg-grouped)] lg:hidden ${
+          isIosStandalone ? 'pwa-ios-header' : 'pt-safe'
+        }`}
       >
         <div className="flex h-16 items-center justify-between gap-3 px-4">
           <BrandLockup size="sm" />

@@ -5,7 +5,7 @@ const isVercelHost =
 const API_BASE = isVercelHost ? '' : rawApiBase;
 
 let inMemoryAccessToken: string | null = null;
-let refreshPromise: Promise<string | null> | null = null;
+let refreshPromise: Promise<{ accessToken: string; user?: unknown; status: number } | null> | null = null;
 let onSessionExpiredCb: (() => void) | null = null;
 
 export function setOnSessionExpired(cb: (() => void) | null): void {
@@ -37,18 +37,24 @@ export class ApiError extends Error {
   }
 }
 
-async function silentRefresh(): Promise<string | null> {
+/** Single-flight refresh shared by AppContext and API retries so concurrent calls never race rotation. */
+export async function performSilentRefresh(): Promise<{
+  accessToken: string;
+  user?: unknown;
+  status: number;
+} | null> {
   if (!refreshPromise) {
     refreshPromise = fetch(getApiUrl('/api/v1/auth/refresh'), {
       method: 'POST',
       credentials: 'include',
     })
       .then(async (res) => {
-        if (!res.ok) return null;
+        if (!res.ok) return { accessToken: '', status: res.status };
         const json = await res.json();
         const token = json?.data?.accessToken as string | undefined;
-        inMemoryAccessToken = token ?? null;
-        return inMemoryAccessToken;
+        if (!token) return { accessToken: '', status: 401 };
+        inMemoryAccessToken = token;
+        return { accessToken: token, user: json?.data?.user, status: res.status };
       })
       .catch(() => null)
       .finally(() => {
@@ -56,6 +62,11 @@ async function silentRefresh(): Promise<string | null> {
       });
   }
   return refreshPromise;
+}
+
+async function silentRefresh(): Promise<string | null> {
+  const result = await performSilentRefresh();
+  return result?.accessToken ? result.accessToken : null;
 }
 
 export async function apiRequest<T>(

@@ -71,6 +71,13 @@
   padding-top: env(safe-area-inset-top);
 }
 
+/* iOS standalone PWAs (Dynamic Island / iOS 26) can report 0px for env(safe-area-inset-top)
+ * on flex headers; apply a safe floor strictly when running as an installed iOS PWA.
+ */
+.pwa-ios-header {
+  padding-top: max(env(safe-area-inset-top), 54px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
