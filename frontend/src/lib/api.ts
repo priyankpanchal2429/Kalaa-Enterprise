@@ -1,4 +1,8 @@
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+const rawApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+// On Vercel, always use same-origin /api/* rewrites so HttpOnly refresh cookies are first-party on iOS/Safari.
+const isVercelHost =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
+const API_BASE = isVercelHost ? '' : rawApiBase;
 
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
