@@ -9,6 +9,7 @@ import {
   RiLogoutBoxRLine,
   RiMoonLine,
   RiMore2Fill,
+  RiRefreshLine,
   RiSearchLine,
   RiSettings3Line,
   RiSunLine,
@@ -37,7 +38,7 @@ const mobileDockItems = navItems.filter((item) => item.to !== '/admin/settings')
 
 export function AdminLayout() {
   useAppManifest('admin');
-  const { user, logout, theme, toggleTheme } = useApp();
+  const { user, logout, theme, toggleTheme, triggerRefresh } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -134,6 +135,18 @@ export function AdminLayout() {
                 role="menu"
                 className="animate-page absolute right-0 top-11 z-50 w-52 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-1.5 shadow-xl"
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void triggerRefresh();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <RiRefreshLine className="h-4 w-4 text-text-secondary" />
+                  <span>Refresh</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"

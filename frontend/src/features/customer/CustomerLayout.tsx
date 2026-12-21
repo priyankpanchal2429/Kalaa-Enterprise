@@ -9,6 +9,7 @@ import {
   RiMoonLine,
   RiMore2Fill,
   RiNotification3Line,
+  RiRefreshLine,
   RiSearchLine,
   RiShoppingCart2Line,
   RiSunLine,
@@ -35,7 +36,7 @@ const navItems = [
 
 export function CustomerLayout() {
   useAppManifest('customer');
-  const { user, cart, logout, theme, toggleTheme } = useApp();
+  const { user, cart, logout, theme, toggleTheme, triggerRefresh } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
@@ -145,6 +146,18 @@ export function CustomerLayout() {
                 role="menu"
                 className="animate-page absolute right-0 top-12 z-50 w-56 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-1.5 shadow-xl"
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void triggerRefresh();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <RiRefreshLine className="h-4 w-4 text-text-secondary" />
+                  <span>Refresh</span>
+                </button>
                 <button
                   type="button"
                   role="menuitem"

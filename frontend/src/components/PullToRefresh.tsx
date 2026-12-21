@@ -1,11 +1,11 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RiRefreshLine } from '@remixicon/react';
 import { Spinner } from '@/components/base/spinner/spinner';
 import { useApp } from '@/contexts/AppContext';
 import { cx } from '@/utils/cx';
 
-const PULL_THRESHOLD = 64;
-const MAX_PULL = 92;
+const PULL_THRESHOLD = 42;
+const MAX_PULL = 80;
 
 export function PullToRefresh({
   scrollRef,
@@ -17,53 +17,74 @@ export function PullToRefresh({
   const { refreshing, triggerRefresh } = useApp();
   const [pullDistance, setPullDistance] = useState(0);
   const startYRef = useRef<number | null>(null);
+  const pullRef = useRef(0);
+  const refreshingRef = useRef(refreshing);
+  const triggerRef = useRef(triggerRefresh);
 
-  const onTouchStart = (e: React.TouchEvent) => {
-    if (refreshing) return;
-    const scroller = scrollRef.current;
-    if (scroller && scroller.scrollTop > 2) return;
-    startYRef.current = e.touches[0]?.clientY ?? null;
-  };
+  refreshingRef.current = refreshing;
+  triggerRef.current = triggerRefresh;
 
-  const onTouchMove = (e: React.TouchEvent) => {
-    if (startYRef.current === null || refreshing) return;
+  useEffect(() => {
     const scroller = scrollRef.current;
-    if (scroller && scroller.scrollTop > 2) {
+    if (!scroller) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (refreshingRef.current || e.touches.length !== 1) return;
+      if (scroller.scrollTop > 2) return;
+      startYRef.current = e.touches[0]?.clientY ?? null;
+      pullRef.current = 0;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (startYRef.current === null || refreshingRef.current) return;
+      if (scroller.scrollTop > 2) {
+        startYRef.current = null;
+        pullRef.current = 0;
+        setPullDistance(0);
+        return;
+      }
+      const currentY = e.touches[0]?.clientY ?? startYRef.current;
+      const delta = currentY - startYRef.current;
+      if (delta > 6) {
+        if (e.cancelable) e.preventDefault();
+        const damped = Math.min(MAX_PULL, delta * 0.52);
+        pullRef.current = damped;
+        setPullDistance(damped);
+      } else {
+        pullRef.current = 0;
+        setPullDistance(0);
+      }
+    };
+
+    const finishPull = () => {
+      if (startYRef.current === null) return;
+      const pulled = pullRef.current;
       startYRef.current = null;
+      pullRef.current = 0;
       setPullDistance(0);
-      return;
-    }
-    const currentY = e.touches[0]?.clientY ?? startYRef.current;
-    const delta = currentY - startYRef.current;
-    if (delta > 0) {
-      // Damped pull distance for smooth native feel
-      setPullDistance(Math.min(MAX_PULL, delta * 0.48));
-    } else {
-      setPullDistance(0);
-    }
-  };
+      if (pulled >= PULL_THRESHOLD && !refreshingRef.current) {
+        void triggerRef.current();
+      }
+    };
 
-  const onTouchEnd = () => {
-    if (startYRef.current === null) return;
-    startYRef.current = null;
-    if (pullDistance >= PULL_THRESHOLD) {
-      setPullDistance(0);
-      void triggerRefresh();
-    } else {
-      setPullDistance(0);
-    }
-  };
+    scroller.addEventListener('touchstart', onTouchStart, { passive: true });
+    scroller.addEventListener('touchmove', onTouchMove, { passive: false });
+    scroller.addEventListener('touchend', finishPull, { passive: true });
+    scroller.addEventListener('touchcancel', finishPull, { passive: true });
 
-  const visible = refreshing || pullDistance > 8;
+    return () => {
+      scroller.removeEventListener('touchstart', onTouchStart);
+      scroller.removeEventListener('touchmove', onTouchMove);
+      scroller.removeEventListener('touchend', finishPull);
+      scroller.removeEventListener('touchcancel', finishPull);
+    };
+  }, [scrollRef]);
+
+  const visible = refreshing || pullDistance > 6;
   const ready = pullDistance >= PULL_THRESHOLD;
 
   return (
-    <div
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-      className="relative w-full"
-    >
+    <div className="relative w-full">
       {/* Floating Pull / Refresh Pill */}
       <div
         className={cx(
@@ -73,8 +94,8 @@ export function PullToRefresh({
         style={
           refreshing
             ? { height: '40px' }
-            : pullDistance > 8
-              ? { height: `${Math.max(36, Math.round(pullDistance * 0.65))}px` }
+            : pullDistance > 6
+              ? { height: `${Math.max(36, Math.round(pullDistance * 0.8))}px` }
               : undefined
         }
       >

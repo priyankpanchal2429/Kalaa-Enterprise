@@ -275,6 +275,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (refreshing) return;
     setRefreshing(true);
     setLiveTick((t) => t + 1);
+    void refreshUser().catch(() => undefined);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .getRegistration()
@@ -283,7 +284,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     await new Promise((resolve) => setTimeout(resolve, 650));
     setRefreshing(false);
-  }, [refreshing]);
+  }, [refreshing, refreshUser]);
 
   const cartTotalPaise = cart.reduce((sum, i) => sum + Math.round(i.unitPricePaise * i.quantity), 0);
 
