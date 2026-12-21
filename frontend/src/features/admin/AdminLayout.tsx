@@ -11,7 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
-import { BrandLogo } from '../../components/BrandLogo';
+import { BrandLockup } from '../../components/BrandLogo';
 import { useAppManifest } from '../../lib/useAppManifest';
 
 const navItems = [
@@ -31,14 +31,8 @@ export function AdminLayout() {
     <div className="min-h-dvh bg-[var(--bg-grouped)] lg:flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col sticky top-0 h-dvh border-r border-[var(--separator)] bg-[var(--bg-grouped)] px-4 py-6">
-        <div className="mb-8 flex items-center gap-3 px-2">
-          <BrandLogo className="h-9 w-9 rounded-[var(--radius-sm)]" />
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-semibold leading-tight text-[var(--label)]">
-              Kalaa Enterprise
-            </p>
-            <p className="text-[12px] text-[var(--label-2)]">Admin console</p>
-          </div>
+        <div className="mb-8 px-1">
+          <BrandLockup size="md" />
         </div>
 
         <nav className="flex-1 space-y-1" aria-label="Admin navigation">
@@ -90,26 +84,18 @@ export function AdminLayout() {
       </aside>
 
       {/* Mobile PWA Header */}
-      <header className="sticky top-0 z-30 bg-[var(--bg-grouped)]/95 backdrop-blur-md pt-safe lg:hidden">
-        <div className="flex h-16 items-center justify-between px-4">
-          <div className="flex items-center gap-3">
-            <BrandLogo className="h-10 w-10 rounded-full" />
-            <div>
-              <p className="text-[15px] font-semibold leading-tight text-[var(--label)]">
-                {user?.name || 'Admin'}
-              </p>
-              <p className="text-[12px] text-[var(--label-2)]">Kalaa Enterprise Admin</p>
-            </div>
-          </div>
+      <header className="sticky top-0 z-30 border-b border-[var(--separator)] bg-[var(--bg-grouped)]/95 backdrop-blur-md pt-safe lg:hidden">
+        <div className="flex h-16 items-center justify-between gap-3 px-4">
+          <BrandLockup size="sm" badge="Admin" />
           <button
             onClick={toggleTheme}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] cursor-pointer"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
             aria-label="Toggle color theme"
           >
             {theme === 'light' ? (
-              <Moon className="h-[18px] w-[18px]" strokeWidth={1.7} />
+              <Moon className="h-[18px] w-[18px]" strokeWidth={1.75} />
             ) : (
-              <Sun className="h-[18px] w-[18px]" strokeWidth={1.7} />
+              <Sun className="h-[18px] w-[18px]" strokeWidth={1.75} />
             )}
           </button>
         </div>
@@ -132,10 +118,10 @@ export function AdminLayout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex h-11 items-center justify-center gap-1.5 rounded-full text-[12px] font-medium transition-colors duration-150 ${
+                `flex h-11 items-center justify-center gap-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors duration-150 ${
                   isActive
-                    ? 'bg-[var(--accent-fill)] px-3.5 text-[var(--accent-fg)]'
-                    : 'w-10 text-[var(--label-2)] hover:text-[var(--label)]'
+                    ? 'bg-[var(--accent-fill)] px-3 text-[var(--accent-fg)]'
+                    : 'w-9 text-[var(--label-2)] hover:text-[var(--label)]'
                 }`
               }
             >

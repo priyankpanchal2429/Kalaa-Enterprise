@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sun, Moon, CheckCircle2, Package, Wallet, ClipboardList } from 'lucide-react';
 import { Button, Card, Input } from '../../components/ui';
-import { BrandLogo } from '../../components/BrandLogo';
+import { BrandLockup } from '../../components/BrandLogo';
 import { apiRequest } from '../../lib/api';
 import { useApp, type AuthUser } from '../../contexts/AppContext';
 import { useAppManifest } from '../../lib/useAppManifest';
@@ -70,10 +70,7 @@ export function WelcomeAuthPage({
     <div className="min-h-dvh bg-[var(--bg-grouped)] lg:grid lg:grid-cols-2">
       {/* Desktop Brand Column */}
       <aside className="hidden lg:flex lg:flex-col lg:justify-between border-r border-[var(--separator)] bg-[var(--bg-cell)] p-12">
-        <div className="flex items-center gap-3">
-          <BrandLogo className="h-10 w-10 rounded-[var(--radius-md)]" />
-          <span className="text-[16px] font-semibold text-[var(--label)]">Kalaa Enterprise</span>
-        </div>
+        <BrandLockup size="md" />
 
         <div className="max-w-md space-y-8">
           <div className="space-y-3">
@@ -132,10 +129,8 @@ export function WelcomeAuthPage({
 
         <div className="mx-auto my-auto w-full max-w-md py-6">
           {/* Mobile Brand Header */}
-          <div className="mb-8 flex flex-col items-center text-center lg:hidden">
-            <BrandLogo className="mb-3 h-16 w-16 rounded-[var(--radius-lg)]" />
-            <h1 className="text-[22px] font-semibold text-[var(--label)]">Kalaa Enterprise</h1>
-            <p className="mt-1 text-[14px] text-[var(--label-2)]">Wholesale supply and ordering</p>
+          <div className="mb-8 lg:hidden">
+            <BrandLockup size="lg" align="center" />
           </div>
 
           {mode === 'registered' ? (

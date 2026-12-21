@@ -3,7 +3,6 @@ import {
   Home,
   Package,
   ClipboardList,
-  Wallet,
   User,
   ShoppingCart,
   Bell,
@@ -12,7 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
-import { BrandLogo } from '../../components/BrandLogo';
+import { BrandLockup } from '../../components/BrandLogo';
 import { useAppManifest } from '../../lib/useAppManifest';
 
 const navItems = [
@@ -32,14 +31,8 @@ export function CustomerLayout() {
     <div className="min-h-dvh bg-[var(--bg-grouped)] lg:flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col sticky top-0 h-dvh border-r border-[var(--separator)] bg-[var(--bg-grouped)] px-4 py-6">
-        <div className="mb-8 flex items-center gap-3 px-2">
-          <BrandLogo className="h-9 w-9 rounded-[var(--radius-sm)]" />
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-semibold leading-tight text-[var(--label)]">
-              Kalaa Enterprise
-            </p>
-            <p className="truncate text-[12px] text-[var(--label-2)]">Customer portal</p>
-          </div>
+        <div className="mb-8 px-1">
+          <BrandLockup size="md" />
         </div>
 
         <nav className="flex-1 space-y-1" aria-label="Customer navigation">
@@ -106,35 +99,25 @@ export function CustomerLayout() {
       </aside>
 
       {/* Mobile PWA Header */}
-      <header className="sticky top-0 z-30 bg-[var(--bg-grouped)]/95 backdrop-blur-md pt-safe lg:hidden">
-        <div className="flex h-16 items-center justify-between px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <BrandLogo className="h-10 w-10 rounded-full" />
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-semibold leading-tight text-[var(--label)]">
-                {user?.name || 'Customer'}
-              </p>
-              <p className="truncate text-[12px] text-[var(--label-2)]">
-                {user?.companyName || 'Kalaa Enterprise'}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-30 border-b border-[var(--separator)] bg-[var(--bg-grouped)]/95 backdrop-blur-md pt-safe lg:hidden">
+        <div className="flex h-16 items-center justify-between gap-3 px-4">
+          <BrandLockup size="sm" />
+          <div className="flex shrink-0 items-center gap-2">
             <button
               onClick={() => navigate('/customer/profile?tab=notifications')}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
               aria-label="Open notifications"
             >
-              <Bell className="h-[18px] w-[18px]" strokeWidth={1.7} />
+              <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </button>
             <button
               onClick={() => navigate('/customer/products?cart=open')}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] cursor-pointer"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
               aria-label={`Open cart (${cartCount} items)`}
             >
-              <ShoppingCart className="h-[18px] w-[18px]" strokeWidth={1.7} />
+              <ShoppingCart className="h-[18px] w-[18px]" strokeWidth={1.75} />
               {cartCount > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-[var(--status-red)] px-1 text-[10px] font-semibold text-white tabular-nums">
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--status-red)] px-1 text-[11px] font-semibold text-white tabular-nums">
                   {cartCount}
                 </span>
               )}

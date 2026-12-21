@@ -169,18 +169,18 @@ export function CustomerHomePage() {
         <div className="mt-5 grid grid-cols-2 gap-3">
           <Button
             variant="hero"
-            className="w-full"
+            className="w-full whitespace-nowrap px-3 text-[13px] sm:text-[14px]"
             onClick={() => navigate('/customer/products')}
           >
-            <Package className="h-4 w-4" strokeWidth={1.8} />
+            <Package className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             New order
           </Button>
           <Button
             variant="hero"
-            className="w-full"
+            className="w-full whitespace-nowrap px-3 text-[13px] sm:text-[14px]"
             onClick={() => navigate('/customer/orders')}
           >
-            <ClipboardList className="h-4 w-4" strokeWidth={1.8} />
+            <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             Track orders
           </Button>
         </div>

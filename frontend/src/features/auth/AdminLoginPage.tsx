@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Sun, Moon } from 'lucide-react';
 import { Button, Card, Input } from '../../components/ui';
-import { BrandLogo } from '../../components/BrandLogo';
+import { BrandLockup } from '../../components/BrandLogo';
 import { apiRequest, ApiError } from '../../lib/api';
 import { useApp, type AuthUser } from '../../contexts/AppContext';
 import { useAppManifest } from '../../lib/useAppManifest';
@@ -62,10 +62,8 @@ export function AdminLoginPage() {
       </div>
 
       <div className="mx-auto my-auto w-full max-w-sm py-8">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <BrandLogo className="mb-3 h-14 w-14 rounded-[var(--radius-md)]" />
-          <h1 className="text-[20px] font-semibold text-[var(--label)]">Admin console</h1>
-          <p className="mt-1 text-[13px] text-[var(--label-2)]">Kalaa Enterprise</p>
+        <div className="mb-6">
+          <BrandLockup size="lg" align="center" badge="Admin" />
         </div>
 
         <Card className="p-6">
