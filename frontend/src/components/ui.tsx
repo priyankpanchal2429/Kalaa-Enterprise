@@ -82,13 +82,15 @@ export function Button({
   const mappedVariant = variant === 'primary' ? 'primary' : variant === 'danger' ? 'danger' : variant === 'ghost' ? 'ghost' : 'secondary';
   const mappedSize = size === 'sm' ? 'small' : 'medium';
 
+  const roundedClass = size === 'sm' ? 'rounded-full px-3.5' : 'rounded-xl';
+
   return (
     <BoardButton
       type={type}
       variant={mappedVariant}
       size={mappedSize}
       disabled={disabled || loading}
-      className={cx('whitespace-nowrap', size === 'lg' && 'min-h-[44px] px-5', className)}
+      className={cx('whitespace-nowrap', roundedClass, size === 'lg' && 'min-h-[44px] px-5', className)}
       {...props}
     >
       {loading && <Spinner size="xs" aria-hidden />}

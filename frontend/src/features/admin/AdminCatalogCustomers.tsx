@@ -237,12 +237,12 @@ export function AdminProductsPage() {
           description="Add a category and product to start building your catalogue."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {products.map((p) => (
             <Card key={p._id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 gap-3">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-background-secondary-default">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[var(--fintech-surface-soft)]">
                     {p.images[0]?.url ? (
                       <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
                     ) : (
@@ -268,7 +268,7 @@ export function AdminProductsPage() {
                 <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
                   Edit
                 </Button>
-                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-background-secondary-default px-3 text-[13px] font-semibold">
+                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--fintech-surface-soft)] px-3.5 text-[13px] font-medium text-text-primary transition-opacity hover:opacity-85">
                   <RiUpload2Line className="h-3.5 w-3.5" /> Photo
                   <input
                     type="file"
@@ -501,17 +501,23 @@ export function AdminCustomersPage() {
       </div>
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-        {['', 'PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'].map((s) => (
+        {[
+          { key: '', label: 'All' },
+          { key: 'PENDING', label: 'Pending' },
+          { key: 'APPROVED', label: 'Approved' },
+          { key: 'REJECTED', label: 'Rejected' },
+          { key: 'SUSPENDED', label: 'Suspended' },
+        ].map((s) => (
           <button
-            key={s}
-            onClick={() => setStatusFilter(s)}
+            key={s.key}
+            onClick={() => setStatusFilter(s.key)}
             className={`shrink-0 rounded-full px-4 py-2 text-[12px] font-medium transition-colors cursor-pointer ${
-              statusFilter === s
+              statusFilter === s.key
                 ? 'fintech-black-card text-white shadow-xs'
                 : 'bg-[var(--fintech-surface)] text-text-secondary shadow-xs'
             }`}
           >
-            {s || 'All'}
+            {s.label}
           </button>
         ))}
       </div>
@@ -521,62 +527,71 @@ export function AdminCustomersPage() {
       ) : customers.length === 0 ? (
         <EmptyState icon={<RiGroupLine className="h-6 w-6" />} title="No customers found" />
       ) : (
-        <div className="space-y-2.5">
-          {customers.map((c) => (
-            <Card key={c._id} className="space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[15px] font-bold">{c.companyName}</p>
-                  <p className="text-[13px] text-text-secondary">
-                    {c.name} · {c.mobile} · {c.customerCode}
-                  </p>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {customers.map((c) => {
+            const statusLabel = c.status.charAt(0) + c.status.slice(1).toLowerCase();
+            return (
+              <Card key={c._id} className="space-y-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-semibold text-text-primary">{c.companyName}</p>
+                    <p className="mt-0.5 truncate text-[12.5px] text-text-secondary">
+                      {c.name} · {c.mobile} · {c.customerCode}
+                    </p>
+                  </div>
+                  <Badge tone={orderStatusTone(c.status)}>{statusLabel}</Badge>
                 </div>
-                <Badge tone={orderStatusTone(c.status)}>{c.status}</Badge>
-              </div>
-              <div className="grid grid-cols-3 gap-2 rounded-[12px] bg-background-secondary-default p-3 text-[12px]">
-                <div>
-                  <span className="text-text-secondary">Billed</span>
-                  <p className="font-semibold"><Money paise={c.cachedTotalBilledPaise} compact /></p>
+                <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--fintech-surface-soft)] p-3.5 text-[12px]">
+                  <div>
+                    <span className="text-text-secondary">Billed</span>
+                    <p className="mt-0.5 font-semibold text-text-primary"><Money paise={c.cachedTotalBilledPaise} compact /></p>
+                  </div>
+                  <div>
+                    <span className="text-text-secondary">Paid</span>
+                    <p className="mt-0.5 font-semibold text-text-primary"><Money paise={c.cachedTotalPaidPaise} compact /></p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-text-secondary">Due</span>
+                    <p
+                      className={`mt-0.5 font-semibold ${
+                        c.cachedOutstandingPaise > 0 ? 'text-[#dc2626] dark:text-[#f87171]' : 'text-text-primary'
+                      }`}
+                    >
+                      <Money paise={Math.max(0, c.cachedOutstandingPaise)} compact />
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-text-secondary">Paid</span>
-                  <p className="font-semibold text-status-lime-text"><Money paise={c.cachedTotalPaidPaise} compact /></p>
-                </div>
-                <div className="text-right">
-                  <span className="text-text-secondary">Due</span>
-                  <p className="font-semibold text-status-rose-text"><Money paise={Math.max(0, c.cachedOutstandingPaise)} compact /></p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {c.status === 'PENDING' && (
-                  <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {c.status === 'PENDING' && (
+                    <>
+                      <Button size="sm" onClick={() => updateStatus(c._id, 'APPROVED')}>
+                        <RiCheckLine className="h-3.5 w-3.5" /> Approve
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'REJECTED')}>
+                        <RiCloseLine className="h-3.5 w-3.5" /> Reject
+                      </Button>
+                    </>
+                  )}
+                  {c.status === 'APPROVED' && (
+                    <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'SUSPENDED')}>
+                      Suspend
+                    </Button>
+                  )}
+                  {c.status === 'SUSPENDED' && (
                     <Button size="sm" onClick={() => updateStatus(c._id, 'APPROVED')}>
-                      <RiCheckLine className="h-3.5 w-3.5" /> Approve
+                      Reactivate
                     </Button>
-                    <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'REJECTED')}>
-                      <RiCloseLine className="h-3.5 w-3.5" /> Reject
-                    </Button>
-                  </>
-                )}
-                {c.status === 'APPROVED' && (
-                  <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'SUSPENDED')}>
-                    Suspend
+                  )}
+                  <Button size="sm" variant="secondary" onClick={() => setResetTarget(c)}>
+                    <RiKey2Line className="h-3.5 w-3.5" /> Reset
                   </Button>
-                )}
-                {c.status === 'SUSPENDED' && (
-                  <Button size="sm" onClick={() => updateStatus(c._id, 'APPROVED')}>
-                    Reactivate
+                  <Button size="sm" variant="secondary" onClick={() => openSessions(c)}>
+                    <RiComputerLine className="h-3.5 w-3.5" /> Sessions
                   </Button>
-                )}
-                <Button size="sm" variant="secondary" onClick={() => setResetTarget(c)}>
-                  <RiKey2Line className="h-3.5 w-3.5" /> Reset Password
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => openSessions(c)}>
-                  <RiComputerLine className="h-3.5 w-3.5" /> Sessions
-                </Button>
-              </div>
-            </Card>
-          ))}
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
 

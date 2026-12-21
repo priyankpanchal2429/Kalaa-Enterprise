@@ -1085,13 +1085,19 @@ export function CustomerPaymentsPage() {
           </div>
           <div>
             <p className="text-[11px] text-text-secondary">Total Paid</p>
-            <p className="mt-1 text-[14px] font-bold text-status-lime-text">
+            <p className="mt-1 text-[14px] font-bold text-text-primary">
               <Money paise={data.summary.totalPaidPaise} compact />
             </p>
           </div>
           <div>
             <p className="text-[11px] text-text-secondary">Outstanding</p>
-            <p className="mt-1 text-[14px] font-bold text-status-rose-text">
+            <p
+              className={`mt-1 text-[14px] font-bold ${
+                data.summary.outstandingPaise > 0
+                  ? 'text-[#dc2626] dark:text-[#f87171]'
+                  : 'text-text-primary'
+              }`}
+            >
               <Money paise={Math.max(0, data.summary.outstandingPaise)} compact />
             </p>
           </div>

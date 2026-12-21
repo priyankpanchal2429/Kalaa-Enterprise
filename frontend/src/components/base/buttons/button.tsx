@@ -130,9 +130,9 @@ const styles = sortCx({
   },
 
   label: {
-    medium: "inline-flex items-center justify-center px-1 shrink-0",    // px=4
-    small:  "inline-flex items-center justify-center px-0.5 shrink-0",  // px=2
-    xs:     "inline-flex items-center justify-center px-0.5 shrink-0",  // px=2
+    medium: "inline-flex items-center justify-center gap-1.5 px-1 shrink-0",    // px=4
+    small:  "inline-flex items-center justify-center gap-1.5 px-0.5 shrink-0",  // px=2
+    xs:     "inline-flex items-center justify-center gap-1 px-0.5 shrink-0",    // px=2
   },
 
   variant: {
@@ -143,18 +143,16 @@ const styles = sortCx({
       "aria-disabled:opacity-45 aria-disabled:shadow-none",
     ].join(" "),
     danger: [
-      "bg-[var(--fintech-surface-soft)] text-[#dc2626] border border-border-default shadow-xs",
-      "hover:opacity-90 active:opacity-80",
+      "bg-[var(--fintech-surface-soft)] text-[#dc2626] dark:text-[#f87171]",
+      "hover:opacity-85 active:opacity-75",
       "disabled:opacity-45 disabled:shadow-none",
       "aria-disabled:opacity-45 aria-disabled:shadow-none",
     ].join(" "),
     secondary: [
-      "bg-background-primary-default text-text-primary",
-      "border border-border-button-default shadow-xs",
-      "hover:bg-background-primary-hover  hover:border-border-button-hover",
-      "active:bg-background-primary-active active:border-border-button-active",
-      "disabled:bg-background-primary-disabled disabled:border-border-button-default disabled:text-text-tertiary disabled:shadow-none",
-      "aria-disabled:bg-background-primary-disabled aria-disabled:border-border-button-default aria-disabled:text-text-tertiary aria-disabled:shadow-none",
+      "bg-[var(--fintech-surface-soft)] text-text-primary",
+      "hover:opacity-85 active:opacity-75",
+      "disabled:opacity-45 disabled:shadow-none",
+      "aria-disabled:opacity-45 aria-disabled:shadow-none",
     ].join(" "),
     ghost: [
       "bg-button-ghost-background text-button-ghost-foreground",
