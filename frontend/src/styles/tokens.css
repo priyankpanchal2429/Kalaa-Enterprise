@@ -5,42 +5,43 @@
 
 :root {
   --bg-grouped: #ffffff;
-  --bg-cell: #f3f4f6;
-  --bg-elevated: #ebedf0;
+  --bg-secondary: #f5f5f5;
+  --bg-cell: #f1f2f4;
+  --bg-elevated: #e8eaed;
   --bg-glass: rgba(255, 255, 255, 0.92);
 
   /* High-contrast monochrome hero card */
-  --hero-bg: #0a0a0b;
+  --hero-bg: #000000;
   --hero-fg: #ffffff;
-  --hero-fg-muted: rgba(255, 255, 255, 0.68);
+  --hero-fg-muted: rgba(255, 255, 255, 0.72);
   --hero-pill-bg: #ffffff;
-  --hero-pill-fg: #0a0a0b;
+  --hero-pill-fg: #000000;
 
   /* Three deliberate text roles */
-  --label: #0a0a0b;
-  --label-2: #52525b;
-  --label-muted: #71717a;
-  --placeholder: #71717a;
-  --separator: rgba(10, 10, 11, 0.08);
+  --label: #111111;
+  --label-2: #666666;
+  --label-muted: #888888;
+  --placeholder: #888888;
+  --separator: rgba(0, 0, 0, 0.08);
   --fill-2: #e5e7eb;
-  --fill-hover: #d8dbe0;
+  --fill-hover: #d9dce0;
 
   /* Primary monochrome accent */
-  --accent: #0a0a0b;
-  --accent-fill: #0a0a0b;
+  --accent: #000000;
+  --accent-fill: #000000;
   --accent-fg: #ffffff;
-  --accent-text: #0a0a0b;
-  --accent-soft: #f3f4f6;
+  --accent-text: #111111;
+  --accent-soft: #e8f0fa;
 
-  /* Soft semantic status pills ONLY where meaning matters */
-  --status-red: #b91c1c;
-  --status-red-bg: #fee2e2;
-  --status-green: #15803d;
-  --status-green-bg: #dcfce7;
-  --status-orange: #b45309;
-  --status-orange-bg: #fef3c7;
-  --status-blue: #1d4ed8;
-  --status-blue-bg: #dbeafe;
+  /* Exact status colours per spec */
+  --status-red: #d64545;
+  --status-red-bg: #fbeaea;
+  --status-green: #188754;
+  --status-green-bg: #e6f4ed;
+  --status-orange: #b07a00;
+  --status-orange-bg: #fdf5e0;
+  --status-blue: #1a56a8;
+  --status-blue-bg: #e8f0fa;
 
   --radius-sm: 10px;
   --radius-md: 14px;

@@ -178,46 +178,94 @@ export function AdminDashboardPage() {
             description="New customer orders will appear here live."
           />
         ) : (
-          <div className="space-y-2.5">
-            {stats.recentOrders.map((order) => (
-              <Card
-                key={order._id}
-                onClick={() => navigate('/admin/orders')}
-                className={
-                  order.status === 'NEW_ORDER'
-                    ? 'border border-[var(--accent-fill)]/40 bg-[var(--bg-cell)]'
-                    : ''
-                }
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="doc-code text-[15px] font-semibold">
-                        {order.orderNumber}
-                      </span>
-                      {order.status === 'NEW_ORDER' && <Badge tone="blue">NEW</Badge>}
+          <>
+            {/* Desktop aligned table */}
+            <div className="hidden overflow-hidden rounded-[var(--radius-lg)] bg-[var(--bg-cell)] shadow-[var(--shadow-card)] lg:block">
+              <table className="w-full text-left text-[14px]">
+                <thead className="border-b border-[var(--separator)] text-[12px] font-medium text-[var(--label-2)]">
+                  <tr>
+                    <th className="px-5 py-3.5">Order ID</th>
+                    <th className="px-5 py-3.5">Customer</th>
+                    <th className="px-5 py-3.5">Date</th>
+                    <th className="px-5 py-3.5 text-right">Amount</th>
+                    <th className="px-5 py-3.5 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--separator)] bg-[var(--bg-grouped)]">
+                  {stats.recentOrders.map((order) => (
+                    <tr
+                      key={order._id}
+                      onClick={() => navigate('/admin/orders')}
+                      className="cursor-pointer transition-colors hover:bg-[var(--bg-cell)]"
+                    >
+                      <td className="px-5 py-3.5 doc-code font-semibold">{order.orderNumber}</td>
+                      <td className="px-5 py-3.5">
+                        <p className="font-medium text-[var(--label)]">
+                          {order.customerSnapshot.companyName}
+                        </p>
+                        <p className="text-[12px] text-[var(--label-2)]">
+                          {order.customerSnapshot.name}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3.5 text-[var(--label-2)] tabular-nums">
+                        {new Date(order.createdAt).toLocaleDateString('en-IN')}
+                      </td>
+                      <td className="px-5 py-3.5 text-right font-semibold">
+                        <Money paise={order.totalPaise} />
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <Badge tone={orderStatusTone(order.status)}>
+                          {ORDER_STATUS_LABELS[order.status]}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile cards */}
+            <div className="space-y-2.5 lg:hidden">
+              {stats.recentOrders.map((order) => (
+                <Card
+                  key={order._id}
+                  onClick={() => navigate('/admin/orders')}
+                  className={
+                    order.status === 'NEW_ORDER'
+                      ? 'border border-[var(--accent-fill)]/30'
+                      : ''
+                  }
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="doc-code text-[15px] font-semibold">
+                          {order.orderNumber}
+                        </span>
+                        {order.status === 'NEW_ORDER' && <Badge tone="blue">NEW</Badge>}
+                      </div>
+                      <p className="truncate text-[13px] text-[var(--label-2)]">
+                        {order.customerSnapshot.companyName} · {order.customerSnapshot.name}
+                      </p>
+                      <p className="text-[11px] text-[var(--label-2)]">
+                        {new Date(order.createdAt).toLocaleString('en-IN')}
+                      </p>
                     </div>
-                    <p className="truncate text-[13px] text-[var(--label-2)]">
-                      {order.customerSnapshot.companyName} · {order.customerSnapshot.name}
-                    </p>
-                    <p className="text-[11px] text-[var(--label-2)]">
-                      {new Date(order.createdAt).toLocaleString('en-IN')}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-[15px] font-bold">
-                      <Money paise={order.totalPaise} />
-                    </p>
-                    <div className="mt-1">
-                      <Badge tone={orderStatusTone(order.status)}>
-                        {ORDER_STATUS_LABELS[order.status]}
-                      </Badge>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[15px] font-semibold">
+                        <Money paise={order.totalPaise} />
+                      </p>
+                      <div className="mt-1">
+                        <Badge tone={orderStatusTone(order.status)}>
+                          {ORDER_STATUS_LABELS[order.status]}
+                        </Badge>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Card>
-            ))}
-          </div>
+                </Card>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>

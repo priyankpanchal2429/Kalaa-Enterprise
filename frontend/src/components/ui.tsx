@@ -363,3 +363,31 @@ export function PageLoader({ label }: { label?: string }) {
     </div>
   );
 }
+
+/** Reference-style rounded light-grey section containing crisp white key-value rows. */
+export function InfoSection({
+  title,
+  icon,
+  rows,
+}: {
+  title: string;
+  icon?: React.ReactNode;
+  rows: Array<{ label: string; value: React.ReactNode }>;
+}) {
+  return (
+    <section className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-3.5 shadow-[var(--shadow-card)]">
+      <div className="mb-2.5 flex items-center gap-2 px-1 text-[13px] font-medium text-[var(--label-2)]">
+        {icon}
+        <span>{title}</span>
+      </div>
+      <div className="divide-y divide-[var(--separator)] rounded-[var(--radius-md)] bg-[var(--bg-grouped)] px-4">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-center justify-between gap-3 py-3 text-[14px]">
+            <span className="text-[var(--label-2)]">{row.label}</span>
+            <span className="text-right font-medium text-[var(--label)]">{row.value}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

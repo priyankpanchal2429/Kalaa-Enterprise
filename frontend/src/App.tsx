@@ -10,6 +10,7 @@ import {
   CustomerProductsPage,
   CustomerProfilePage,
 } from './features/customer/CustomerPages';
+import { CustomerOrderDetailPage } from './features/customer/CustomerOrderDetailPage';
 import { AdminLayout } from './features/admin/AdminLayout';
 import { AdminDashboardPage, AdminOrdersPage } from './features/admin/AdminDashboardOrders';
 import { AdminCustomersPage, AdminProductsPage } from './features/admin/AdminCatalogCustomers';
@@ -73,6 +74,7 @@ export function App() {
             <Route index element={<CustomerHomePage />} />
             <Route path="products" element={<CustomerProductsPage />} />
             <Route path="orders" element={<CustomerOrdersPage />} />
+            <Route path="orders/:id" element={<CustomerOrderDetailPage />} />
             <Route path="payments" element={<CustomerPaymentsPage />} />
             <Route path="profile" element={<CustomerProfilePage />} />
           </Route>

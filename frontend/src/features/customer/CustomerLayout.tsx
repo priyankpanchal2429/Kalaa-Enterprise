@@ -18,8 +18,7 @@ const navItems = [
   { to: '/customer', label: 'Home', icon: Home, end: true },
   { to: '/customer/products', label: 'Products', icon: Package },
   { to: '/customer/orders', label: 'Orders', icon: ClipboardList },
-  { to: '/customer/payments', label: 'Ledger', icon: Wallet },
-  { to: '/customer/profile', label: 'Profile', icon: User },
+  { to: '/customer/profile', label: 'Account', icon: User },
 ];
 
 export function CustomerLayout() {

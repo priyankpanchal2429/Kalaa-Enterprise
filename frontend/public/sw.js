@@ -3,8 +3,8 @@
  * Only static app shell assets and offline fallback are cached.
  */
 
-const SHELL_CACHE = 'ke-shell-v3';
-const STATIC_ASSETS = ['/offline.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo-light-192.png', '/apple-touch-icon.png'];
+const SHELL_CACHE = 'ke-shell-v4';
+const STATIC_ASSETS = ['/offline.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/maskable-icon-512.png', '/logo-light-192.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

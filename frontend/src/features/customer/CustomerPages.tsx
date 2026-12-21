@@ -724,6 +724,7 @@ export function CustomerProductsPage() {
 
 export function CustomerOrdersPage() {
   const { liveTick, toast } = useApp();
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<{
@@ -756,9 +757,8 @@ export function CustomerOrdersPage() {
     load();
   }, [load, liveTick]);
 
-  const openOrder = async (id: string) => {
-    const resp = await apiRequest<typeof detail>(`/api/v1/orders/${id}`);
-    setDetail(resp);
+  const openOrder = (id: string) => {
+    navigate(`/customer/orders/${id}`);
   };
 
   const handleCancel = async (id: string) => {
