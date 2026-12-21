@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RiShieldCheckLine } from '@remixicon/react';
-import { Button, Card, Input } from '@/components/ui';
+import { Input } from '@/components/ui';
 import { BrandLockup } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
+import { Spinner } from '@/components/base/spinner/spinner';
 import { apiRequest, ApiError } from '@/lib/api';
 import { useApp, type AuthUser } from '@/contexts/AppContext';
 import { useAppManifest } from '@/lib/useAppManifest';
@@ -47,19 +48,26 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="app-gutter flex min-h-dvh flex-col bg-background-full py-6 pt-safe pb-safe">
-      <div className="mx-auto flex w-full max-w-sm justify-end">
-        <ThemeToggle collapsed className="rounded-full border border-border-default bg-[var(--fintech-surface)] shadow-xs" />
+    <div className="app-gutter flex min-h-dvh flex-col justify-between bg-[var(--fintech-canvas)] py-6 pt-safe pb-safe">
+      {/* Top Bar: Admin badge next to Dark Mode icon */}
+      <div className="mx-auto flex w-full max-w-sm items-center justify-end gap-2">
+        <span className="rounded-full border border-border-default bg-[var(--fintech-surface)] px-3 py-1 text-caption-1-semibold text-text-secondary shadow-xs">
+          Admin
+        </span>
+        <ThemeToggle
+          collapsed
+          className="rounded-full border border-border-default bg-[var(--fintech-surface)] shadow-xs"
+        />
       </div>
 
-      <div className="mx-auto my-auto w-full max-w-sm py-8">
-        <div className="mb-6">
-          <BrandLockup size="lg" align="center" badge="Admin" />
+      <div className="animate-page mx-auto my-auto w-full max-w-sm py-6">
+        <div className="mb-7">
+          <BrandLockup size="lg" align="center" />
         </div>
 
-        <Card className="p-6">
+        <div className="rounded-[24px] bg-[var(--fintech-surface)] p-6 shadow-[var(--fintech-card-shadow)]">
           <div className="mb-5 flex items-center gap-2 text-footnote-medium text-text-secondary">
-            <RiShieldCheckLine className="h-4 w-4 text-status-blue-text" />
+            <RiShieldCheckLine className="h-4 w-4 text-text-primary" />
             <span>Authorized access only</span>
           </div>
 
@@ -102,12 +110,21 @@ export function AdminLoginPage() {
                 required
               />
             )}
-            <Button type="submit" loading={loading} className="w-full" size="lg">
-              Sign in
-            </Button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="fintech-black-card mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-[14px] text-body-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:opacity-50 cursor-pointer"
+            >
+              {loading && <Spinner size="xs" aria-hidden />}
+              <span>Sign in</span>
+            </button>
           </form>
-        </Card>
+        </div>
       </div>
+
+      <p className="text-center text-caption-1-medium text-text-tertiary">
+        Kalaa Enterprise · Admin Portal
+      </p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   RiAddLine,
@@ -7,6 +8,7 @@ import {
   RiGroupLine,
   RiLogoutBoxRLine,
   RiMoonLine,
+  RiMore2Fill,
   RiSearchLine,
   RiSettings3Line,
   RiSunLine,
@@ -29,11 +31,30 @@ const navItems = [
   { to: '/admin/settings', label: 'Settings', desktopLabel: 'Settings', icon: RiSettings3Line },
 ];
 
+const mobileDockItems = navItems.filter((item) => item.to !== '/admin/settings');
+
 export function AdminLayout() {
   useAppManifest('admin');
   const { user, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuOpen]);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--fintech-canvas)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
@@ -87,21 +108,65 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      {/* Mobile PWA Header */}
+      {/* Mobile PWA Header with Admin badge + 3-dot menu (Settings + Dark mode) */}
       <header className="pt-safe z-30 shrink-0 bg-[var(--fintech-canvas)] lg:hidden">
         <div className="app-gutter flex min-h-[54px] items-center justify-between gap-3 py-2">
-          <BrandLockup size="sm" badge="Admin" />
-          <button
-            onClick={toggleTheme}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-colors cursor-pointer"
-            aria-label="Toggle color theme"
-          >
-            {theme === 'light' ? (
-              <RiMoonLine className="h-4 w-4" />
-            ) : (
-              <RiSunLine className="h-4 w-4" />
+          <BrandLockup size="sm" />
+          <div className="relative flex shrink-0 items-center gap-2" ref={menuRef}>
+            <span className="rounded-full border border-border-default bg-[var(--fintech-surface)] px-2.5 py-0.5 text-caption-1-semibold text-text-secondary shadow-xs">
+              Admin
+            </span>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-colors cursor-pointer"
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+            >
+              <RiMore2Fill className="h-4.5 w-4.5" />
+            </button>
+
+            {menuOpen && (
+              <div
+                role="menu"
+                className="animate-page absolute right-0 top-11 z-50 w-52 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-1.5 shadow-xl"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/admin/settings');
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <RiSettings3Line className="h-4 w-4 text-text-secondary" />
+                  <span>Settings</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    toggleTheme();
+                    setMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {theme === 'light' ? (
+                      <RiMoonLine className="h-4 w-4 text-text-secondary" />
+                    ) : (
+                      <RiSunLine className="h-4 w-4 text-text-secondary" />
+                    )}
+                    <span>Dark mode</span>
+                  </span>
+                  <span className="text-caption-1-semibold text-text-secondary">
+                    {theme === 'dark' ? 'On' : 'Off'}
+                  </span>
+                </button>
+              </div>
             )}
-          </button>
+          </div>
         </div>
       </header>
 
@@ -144,7 +209,7 @@ export function AdminLayout() {
         </main>
       </div>
 
-      <MobileDock items={navItems} ariaLabel="Admin mobile navigation" />
+      <MobileDock items={mobileDockItems} ariaLabel="Admin mobile navigation" />
     </div>
   );
 }
