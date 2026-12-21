@@ -48,7 +48,7 @@ export function AdminLayout() {
                 cx(
                   'flex h-10 items-center gap-2.5 rounded-xl px-3 text-body-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
                   isActive
-                    ? 'bg-background-secondary-default text-text-primary font-semibold'
+                    ? 'fintech-black-card text-white font-semibold shadow-xs'
                     : 'text-text-secondary hover:bg-background-primary-hover hover:text-text-primary',
                 )
               }

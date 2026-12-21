@@ -35,6 +35,7 @@ import {
   orderStatusTone,
 } from '../../components/ui';
 import { PushOptInCard } from '../../components/PushCard';
+import { OrderVolumeChart } from '../../components/OrderVolumeChart';
 
 interface OrderSummary {
   _id: string;
@@ -83,8 +84,13 @@ export function AdminDashboardPage() {
   if (loading) return <PageLoader />;
   if (!stats) return null;
 
+  const collectionPct =
+    stats.totalSalesPaise > 0
+      ? Math.min(100, Math.round((stats.totalPaymentsReceivedPaise / stats.totalSalesPaise) * 100))
+      : 0;
+
   return (
-    <div className="space-y-3.5 lg:space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.01em] lg:text-[24px]">Dashboard</h1>
         {stats.pendingApprovals > 0 && (
@@ -95,186 +101,248 @@ export function AdminDashboardPage() {
         )}
       </div>
 
-      {/* Jet-Black Hero Outstanding Card */}
-      <div className="rounded-2xl bg-text-primary p-4 text-background-primary-default shadow-xs sm:rounded-3xl sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[12px] text-background-primary-default/75 sm:text-[13px]">Total outstanding</p>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[32px]">
-                {hideBalance ? '₹ ••••••' : <Money paise={stats.totalOutstandingPaise} compact />}
-              </span>
+      {/* 12-Column Desktop Bento Grid (stacked cleanly on mobile) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
+        {/* Left 7 Columns: Glossy Account Card + Collection Rate + Recent Orders */}
+        <div className="space-y-4 lg:col-span-7 lg:space-y-5">
+          {/* Glossy Black Account Card */}
+          <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold tracking-wider uppercase text-white/65">
+                  Kalaa Ledger · Outstanding
+                </p>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-white sm:text-[34px]">
+                    {hideBalance ? '₹ ••••••' : <Money paise={stats.totalOutstandingPaise} compact />}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHideBalance((v) => !v)}
+                    aria-label={hideBalance ? 'Show amounts' : 'Hide amounts'}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-opacity hover:text-white cursor-pointer"
+                  >
+                    {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[12px] text-white/70 tabular-nums">
+                  Sales: {hideBalance ? '••••' : <Money paise={stats.totalSalesPaise} compact />} · Received:{' '}
+                  {hideBalance ? '••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact />}
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setHideBalance((v) => !v)}
-                aria-label={hideBalance ? 'Show amounts' : 'Hide amounts'}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-background-primary-default/75 transition-opacity hover:opacity-100 cursor-pointer"
+                onClick={() => navigate('/admin/payments')}
+                className="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#111318] transition-opacity hover:opacity-90 cursor-pointer"
               >
-                {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
+                Ledger
               </button>
             </div>
-            <p className="mt-1.5 text-[12px] text-background-primary-default/75 tabular-nums">
-              Sales: {hideBalance ? '••••' : <Money paise={stats.totalSalesPaise} compact />} · Received:{' '}
-              {hideBalance ? '••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact />}
-            </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => navigate('/admin/payments')}
+                className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-[13px] font-semibold text-[#111318] transition-opacity hover:opacity-90 sm:min-h-[44px] sm:text-[14px] cursor-pointer"
+              >
+                <RiWallet3Line className="h-4 w-4 shrink-0" />
+                Add payment
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/orders')}
+                className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-white/15 px-3 text-[13px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 sm:min-h-[44px] sm:text-[14px] cursor-pointer"
+              >
+                <RiFileList3Line className="h-4 w-4 shrink-0" />
+                View orders
+              </button>
+            </div>
           </div>
-          <Button variant="hero" size="sm" onClick={() => navigate('/admin/payments')}>
-            Ledger
-          </Button>
-        </div>
 
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3">
-          <Button
-            variant="hero"
-            className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
-            onClick={() => navigate('/admin/payments')}
-          >
-            <RiWallet3Line className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-            Add payment
-          </Button>
-          <Button
-            variant="hero"
-            className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
-            onClick={() => navigate('/admin/orders')}
-          >
-            <RiFileList3Line className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-            View orders
-          </Button>
-        </div>
-      </div>
+          {/* Collection Rate Progress Bar */}
+          <Card className="p-4">
+            <div className="flex items-center justify-between text-[13px] font-semibold text-text-primary">
+              <span>Collection Rate</span>
+              <span className="tabular-nums">{collectionPct}%</span>
+            </div>
+            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-background-secondary-default">
+              <div
+                className="h-full rounded-full bg-text-primary transition-[width] duration-500"
+                style={{ width: `${collectionPct}%` }}
+              />
+            </div>
+          </Card>
 
-      {/* Operational Counters */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-        <Card className="px-4 py-3" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[22px] font-semibold leading-none text-status-blue-text tabular-nums">
-            {stats.newOrders}
-          </p>
-          <p className="mt-1.5 text-[12px] text-text-secondary">New orders</p>
-        </Card>
-        <Card className="px-4 py-3" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.processingOrders}</p>
-          <p className="mt-1.5 text-[12px] text-text-secondary">In progress</p>
-        </Card>
-        <Card className="px-4 py-3" onClick={() => navigate('/admin/customers')}>
-          <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalCustomers}</p>
-          <p className="mt-1.5 text-[12px] text-text-secondary">Customers</p>
-        </Card>
-        <Card className="px-4 py-3" onClick={() => navigate('/admin/products')}>
-          <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalProducts}</p>
-          <p className="mt-1.5 text-[12px] text-text-secondary">Active products</p>
-        </Card>
-      </div>
+          {/* Mobile Operational Counters + Push (shown inline on mobile, moved to right column on lg) */}
+          <div className="grid grid-cols-2 gap-2.5 lg:hidden">
+            <div
+              onClick={() => navigate('/admin/orders')}
+              role="button"
+              tabIndex={0}
+              className="fintech-black-card cursor-pointer rounded-2xl p-3.5 shadow-xs transition-opacity hover:opacity-95"
+            >
+              <p className="text-[22px] font-semibold leading-none text-white tabular-nums">
+                {stats.newOrders}
+              </p>
+              <p className="mt-1.5 text-[12px] text-white/75">New orders</p>
+            </div>
+            <Card className="px-4 py-3.5" onClick={() => navigate('/admin/orders')}>
+              <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.processingOrders}</p>
+              <p className="mt-1.5 text-[12px] text-text-secondary">In progress</p>
+            </Card>
+            <Card className="px-4 py-3.5" onClick={() => navigate('/admin/customers')}>
+              <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalCustomers}</p>
+              <p className="mt-1.5 text-[12px] text-text-secondary">Customers</p>
+            </Card>
+            <Card className="px-4 py-3.5" onClick={() => navigate('/admin/products')}>
+              <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalProducts}</p>
+              <p className="mt-1.5 text-[12px] text-text-secondary">Active products</p>
+            </Card>
+          </div>
+          <div className="lg:hidden">
+            <PushOptInCard />
+          </div>
 
-      <PushOptInCard />
+          {/* Recent Orders */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[17px] font-semibold lg:text-[18px]">Recent Orders</h2>
+              <button
+                onClick={() => navigate('/admin/orders')}
+                className="text-[14px] font-medium text-status-blue-text cursor-pointer"
+              >
+                View All
+              </button>
+            </div>
 
-      {/* Recent Orders */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[17px] font-semibold lg:text-[18px]">Recent Orders</h2>
-          <button
-            onClick={() => navigate('/admin/orders')}
-            className="text-[14px] font-medium text-status-blue-text cursor-pointer"
-          >
-            View All
-          </button>
-        </div>
+            {stats.recentOrders.length === 0 ? (
+              <EmptyState
+                icon={<RiFileTextLine className="h-6 w-6" />}
+                title="No orders yet"
+                description="New customer orders will appear here live."
+              />
+            ) : (
+              <>
+                <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-background-primary-default shadow-xs lg:block">
+                  <table className="w-full text-left text-[14px]">
+                    <thead className="border-b border-separator-border text-[12px] font-medium text-text-secondary">
+                      <tr>
+                        <th className="px-5 py-3.5">Order ID</th>
+                        <th className="px-5 py-3.5">Customer</th>
+                        <th className="px-5 py-3.5">Date</th>
+                        <th className="px-5 py-3.5 text-right">Amount</th>
+                        <th className="px-5 py-3.5 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-separator-border bg-background-primary-default">
+                      {stats.recentOrders.map((order) => (
+                        <tr
+                          key={order._id}
+                          onClick={() => navigate('/admin/orders')}
+                          className="cursor-pointer transition-colors hover:bg-background-secondary-default"
+                        >
+                          <td className="px-5 py-3.5 doc-code font-semibold">{order.orderNumber}</td>
+                          <td className="px-5 py-3.5">
+                            <p className="font-medium text-text-primary">
+                              {order.customerSnapshot.companyName}
+                            </p>
+                            <p className="text-[12px] text-text-secondary">
+                              {order.customerSnapshot.name}
+                            </p>
+                          </td>
+                          <td className="px-5 py-3.5 text-text-secondary tabular-nums">
+                            {new Date(order.createdAt).toLocaleDateString('en-IN')}
+                          </td>
+                          <td className="px-5 py-3.5 text-right font-semibold">
+                            <Money paise={order.totalPaise} />
+                          </td>
+                          <td className="px-5 py-3.5 text-right">
+                            <Badge tone={orderStatusTone(order.status)}>
+                              {ORDER_STATUS_LABELS[order.status]}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-        {stats.recentOrders.length === 0 ? (
-          <EmptyState
-            icon={<RiFileTextLine className="h-6 w-6" />}
-            title="No orders yet"
-            description="New customer orders will appear here live."
-          />
-        ) : (
-          <>
-            {/* Desktop aligned table */}
-            <div className="hidden overflow-hidden rounded-2xl bg-background-primary-default shadow-xs lg:block">
-              <table className="w-full text-left text-[14px]">
-                <thead className="border-b border-separator-border text-[12px] font-medium text-text-secondary">
-                  <tr>
-                    <th className="px-5 py-3.5">Order ID</th>
-                    <th className="px-5 py-3.5">Customer</th>
-                    <th className="px-5 py-3.5">Date</th>
-                    <th className="px-5 py-3.5 text-right">Amount</th>
-                    <th className="px-5 py-3.5 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-separator-border bg-background-secondary-default">
+                <div className="space-y-2.5 lg:hidden">
                   {stats.recentOrders.map((order) => (
-                    <tr
+                    <Card
                       key={order._id}
                       onClick={() => navigate('/admin/orders')}
-                      className="cursor-pointer transition-colors hover:bg-background-primary-default"
+                      className={
+                        order.status === 'NEW_ORDER'
+                          ? 'border-border-focus/40'
+                          : ''
+                      }
                     >
-                      <td className="px-5 py-3.5 doc-code font-semibold">{order.orderNumber}</td>
-                      <td className="px-5 py-3.5">
-                        <p className="font-medium text-text-primary">
-                          {order.customerSnapshot.companyName}
-                        </p>
-                        <p className="text-[12px] text-text-secondary">
-                          {order.customerSnapshot.name}
-                        </p>
-                      </td>
-                      <td className="px-5 py-3.5 text-text-secondary tabular-nums">
-                        {new Date(order.createdAt).toLocaleDateString('en-IN')}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-semibold">
-                        <Money paise={order.totalPaise} />
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <Badge tone={orderStatusTone(order.status)}>
-                          {ORDER_STATUS_LABELS[order.status]}
-                        </Badge>
-                      </td>
-                    </tr>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="doc-code text-[15px] font-semibold">
+                              {order.orderNumber}
+                            </span>
+                            {order.status === 'NEW_ORDER' && <Badge tone="blue">NEW</Badge>}
+                          </div>
+                          <p className="truncate text-[13px] text-text-secondary">
+                            {order.customerSnapshot.companyName} · {order.customerSnapshot.name}
+                          </p>
+                          <p className="text-[11px] text-text-secondary">
+                            {new Date(order.createdAt).toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-[15px] font-semibold">
+                            <Money paise={order.totalPaise} />
+                          </p>
+                          <div className="mt-1">
+                            <Badge tone={orderStatusTone(order.status)}>
+                              {ORDER_STATUS_LABELS[order.status]}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
 
-            {/* Mobile cards */}
-            <div className="space-y-2.5 lg:hidden">
-              {stats.recentOrders.map((order) => (
-                <Card
-                  key={order._id}
-                  onClick={() => navigate('/admin/orders')}
-                  className={
-                    order.status === 'NEW_ORDER'
-                      ? 'border border-[var(--accent-fill)]/30'
-                      : ''
-                  }
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="doc-code text-[15px] font-semibold">
-                          {order.orderNumber}
-                        </span>
-                        {order.status === 'NEW_ORDER' && <Badge tone="blue">NEW</Badge>}
-                      </div>
-                      <p className="truncate text-[13px] text-text-secondary">
-                        {order.customerSnapshot.companyName} · {order.customerSnapshot.name}
-                      </p>
-                      <p className="text-[11px] text-text-secondary">
-                        {new Date(order.createdAt).toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-[15px] font-semibold">
-                        <Money paise={order.totalPaise} />
-                      </p>
-                      <div className="mt-1">
-                        <Badge tone={orderStatusTone(order.status)}>
-                          {ORDER_STATUS_LABELS[order.status]}
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
+        {/* Right 5 Columns (Desktop): 2x2 Bento KPIs + Live Order Volume + Push */}
+        <div className="hidden space-y-5 lg:col-span-5 lg:block">
+          <div className="grid grid-cols-2 gap-3.5">
+            <div
+              onClick={() => navigate('/admin/orders')}
+              role="button"
+              tabIndex={0}
+              className="fintech-black-card cursor-pointer rounded-2xl p-4 shadow-xs transition-opacity hover:opacity-95"
+            >
+              <p className="text-[26px] font-semibold leading-none text-white tabular-nums">
+                {stats.newOrders}
+              </p>
+              <p className="mt-2 text-[12.5px] text-white/75">New orders</p>
             </div>
-          </>
-        )}
+            <Card className="p-4" onClick={() => navigate('/admin/orders')}>
+              <p className="text-[26px] font-semibold leading-none tabular-nums">{stats.processingOrders}</p>
+              <p className="mt-2 text-[12.5px] text-text-secondary">In progress</p>
+            </Card>
+            <Card className="p-4" onClick={() => navigate('/admin/customers')}>
+              <p className="text-[26px] font-semibold leading-none tabular-nums">{stats.totalCustomers}</p>
+              <p className="mt-2 text-[12.5px] text-text-secondary">Customers</p>
+            </Card>
+            <Card className="p-4" onClick={() => navigate('/admin/products')}>
+              <p className="text-[26px] font-semibold leading-none tabular-nums">{stats.totalProducts}</p>
+              <p className="mt-2 text-[12.5px] text-text-secondary">Active products</p>
+            </Card>
+          </div>
+
+          <OrderVolumeChart orders={stats.recentOrders} />
+          <PushOptInCard />
+        </div>
       </div>
     </div>
   );

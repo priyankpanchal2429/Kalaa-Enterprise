@@ -375,7 +375,7 @@ export function Sheet({
             <RiCloseLine className="h-4.5 w-4.5" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="smooth-scroll overflow-y-auto px-5 py-4">{children}</div>
       </div>
     </div>
   );

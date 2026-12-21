@@ -253,7 +253,7 @@ export function AdminPaymentsPage() {
                     Record Payment
                   </Button>
                   <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
-                    <RiSendPlaneLine className="h-3.5 w-3.5" /> RiSendPlaneLine Reminder
+                    <RiSendPlaneLine className="h-3.5 w-3.5" /> Send Reminder
                   </Button>
                 </div>
               </Card>
@@ -371,7 +371,7 @@ export function AdminPaymentsPage() {
         </form>
       </Sheet>
 
-      {/* RiSendPlaneLine Reminder Sheet */}
+      {/* Send Reminder Sheet */}
       <Sheet
         open={Boolean(reminderTarget)}
         onClose={() => setReminderTarget(null)}
@@ -404,7 +404,7 @@ export function AdminPaymentsPage() {
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button loading={busy} onClick={() => sendReminder(false)}>
-              <RiSendPlaneLine className="h-4 w-4" /> RiSendPlaneLine In-App & Push
+              <RiSendPlaneLine className="h-4 w-4" /> Send In-App & Push
             </Button>
             <Button variant="secondary" loading={busy} onClick={() => sendReminder(true)}>
               <RiMessage3Line className="h-4 w-4" /> WhatsApp + Log

@@ -6,6 +6,10 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   html,
   body {
     margin: 0;
@@ -17,11 +21,47 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior-y: none;
+    scroll-behavior: smooth;
+  }
+
+  main,
+  .smooth-scroll {
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
   }
 
   * {
     box-sizing: border-box;
   }
+}
+
+.fintech-black-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1b1d22 0%, #090a0c 58%, #16181d 100%);
+  color: #ffffff;
+}
+
+.dark .fintech-black-card {
+  background: linear-gradient(135deg, #252933 0%, #13151b 60%, #1f232c 100%);
+  color: #ffffff;
+}
+
+.fintech-black-card::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .tabular-nums {
