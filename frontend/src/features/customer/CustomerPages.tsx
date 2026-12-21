@@ -579,14 +579,14 @@ export function CustomerProductsPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search products or SKU"
-            className="h-11 w-full rounded-full bg-background-primary-default pl-10 pr-4 text-[14px] text-text-primary placeholder:text-text-placeholder shadow-xs outline-none focus:ring-2 focus:ring-[var(--accent)]"
+            className="h-11 w-full rounded-full bg-background-primary-default pl-10 pr-4 text-[14px] text-text-primary placeholder:text-text-placeholder shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
           />
         </div>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
           aria-label="Sort products"
-          className="h-11 rounded-full bg-background-primary-default px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-[var(--accent)]"
+          className="h-11 rounded-full bg-background-primary-default px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
         >
           <option value="name_asc">A–Z</option>
           <option value="price_asc">Price ↑</option>
@@ -732,7 +732,7 @@ export function CustomerProductsPage() {
                         }}
                         className={`rounded-[12px] border p-2.5 text-left cursor-pointer ${
                           selectedVariantId === v._id
-                            ? 'border-[var(--accent-fill)] bg-status-blue-background'
+                            ? 'fintech-black-card border-transparent text-white'
                             : 'border-separator-border bg-background-primary-default'
                         }`}
                       >

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Role } from '@kalaa/shared';
 import {
   apiRequest,
@@ -81,6 +81,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [liveTick, setLiveTick] = useState(0);
   const [lastLiveEvent, setLastLiveEvent] = useState<{ type: string; data: unknown } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const lastRefreshAtRef = useRef<number>(Date.now());
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -116,6 +117,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setSession = useCallback((token: string, nextUser: AuthUser) => {
+    lastRefreshAtRef.current = Date.now();
     setAccessToken(token);
     setUser(nextUser);
   }, []);
@@ -148,10 +150,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Proactive silent refresh before 15m access token expiry + on PWA resume (single-flight)
   useEffect(() => {
     if (!user) return;
-    const run = async () => {
+    const run = async (force = false) => {
+      if (!force && Date.now() - lastRefreshAtRef.current < 10 * 60 * 1000) return;
       const result = await performSilentRefresh();
       if (!result) return; // Offline / transient error — keep session state
       if (result.accessToken && result.user) {
+        lastRefreshAtRef.current = Date.now();
         setUser(result.user as AuthUser);
       } else if (result.status === 401) {
         setAccessToken(null);
@@ -160,10 +164,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const interval = setInterval(() => void run(), 14 * 60 * 1000);
+    const interval = setInterval(() => void run(true), 14 * 60 * 1000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void run();
+        void run(false);
       }
     };
     document.addEventListener('visibilitychange', onVisibility);

@@ -17,6 +17,7 @@ export function PullToRefresh({
   const { refreshing, triggerRefresh } = useApp();
   const [pullDistance, setPullDistance] = useState(0);
   const startYRef = useRef<number | null>(null);
+  const startXRef = useRef<number | null>(null);
   const pullRef = useRef(0);
   const refreshingRef = useRef(refreshing);
   const triggerRef = useRef(triggerRefresh);
@@ -32,6 +33,7 @@ export function PullToRefresh({
       if (refreshingRef.current || e.touches.length !== 1) return;
       if (scroller.scrollTop > 2) return;
       startYRef.current = e.touches[0]?.clientY ?? null;
+      startXRef.current = e.touches[0]?.clientX ?? null;
       pullRef.current = 0;
     };
 
@@ -39,12 +41,22 @@ export function PullToRefresh({
       if (startYRef.current === null || refreshingRef.current) return;
       if (scroller.scrollTop > 2) {
         startYRef.current = null;
+        startXRef.current = null;
         pullRef.current = 0;
         setPullDistance(0);
         return;
       }
       const currentY = e.touches[0]?.clientY ?? startYRef.current;
+      const currentX = e.touches[0]?.clientX ?? startXRef.current ?? 0;
       const delta = currentY - startYRef.current;
+      const deltaX = Math.abs(currentX - (startXRef.current ?? currentX));
+      if (deltaX > Math.abs(delta)) {
+        startYRef.current = null;
+        startXRef.current = null;
+        pullRef.current = 0;
+        setPullDistance(0);
+        return;
+      }
       if (delta > 6) {
         if (e.cancelable) e.preventDefault();
         const damped = Math.min(MAX_PULL, delta * 0.52);

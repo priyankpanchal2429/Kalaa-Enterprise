@@ -210,7 +210,7 @@ export function AdminPaymentsPage() {
               value={sort}
               onChange={(e) => setSort(e.target.value)}
               aria-label="Sort outstanding customers"
-              className="h-10 rounded-full bg-background-primary-default px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="h-10 rounded-full bg-background-primary-default px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
             >
               <option value="highest">Highest Outstanding</option>
               <option value="lowest">Lowest Outstanding</option>
