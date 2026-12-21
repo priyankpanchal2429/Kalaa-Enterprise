@@ -140,7 +140,7 @@ export function AdminLayout() {
                   role="menuitem"
                   onClick={() => {
                     setMenuOpen(false);
-                    void triggerRefresh();
+                    void triggerRefresh({ reloadPage: true });
                   }}
                   className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
                 >
@@ -221,7 +221,7 @@ export function AdminLayout() {
 
         <main
           ref={mainRef}
-          className="app-gutter pwa-main-scroll smooth-scroll w-full flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible"
+          className="app-gutter pwa-main-scroll smooth-scroll w-full flex-1 overflow-y-auto overscroll-y-none lg:overflow-visible"
         >
           <PullToRefresh scrollRef={mainRef}>
             <div key={location.pathname} className="animate-page w-full">

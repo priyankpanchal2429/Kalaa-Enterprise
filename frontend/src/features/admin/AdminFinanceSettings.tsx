@@ -419,7 +419,7 @@ export function AdminPaymentsPage() {
 /* ─── Admin Settings ──────────────────────────────────────────────────────── */
 
 export function AdminSettingsPage() {
-  const { user, logout, refreshUser, toast } = useApp();
+  const { user, logout, refreshUser, liveTick, toast } = useApp();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -456,7 +456,7 @@ export function AdminSettingsPage() {
         }),
       )
       .finally(() => setLoading(false));
-  }, []);
+  }, [liveTick]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

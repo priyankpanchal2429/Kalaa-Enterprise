@@ -62,7 +62,7 @@ interface AppContextValue {
   liveTick: number;
   lastLiveEvent: { type: string; data: unknown } | null;
   refreshing: boolean;
-  triggerRefresh: () => Promise<void>;
+  triggerRefresh: (opts?: { reloadPage?: boolean }) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -275,43 +275,59 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => setCart([]), []);
 
-  const triggerRefresh = useCallback(async () => {
-    if (refreshing) return;
-    setRefreshing(true);
+  const triggerRefresh = useCallback(
+    async (opts?: { reloadPage?: boolean }) => {
+      if (refreshing) return;
+      setRefreshing(true);
 
-    // Check if a newer frontend bundle is deployed on Vercel; if so, reload to load new UI
-    try {
-      const currentScript = document
-        .querySelector('script[type="module"][src*="/assets/"]')
-        ?.getAttribute('src');
-      if (currentScript) {
-        const htmlPath = window.location.pathname.startsWith('/admin')
-          ? '/admin/index.html'
-          : '/index.html';
-        const resp = await fetch(`${htmlPath}?_=${Date.now()}`, { cache: 'no-store' });
-        if (resp.ok) {
-          const html = await resp.text();
-          if (!html.includes(currentScript)) {
-            window.location.reload();
-            return;
+      if ('caches' in window) {
+        await caches
+          .keys()
+          .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+          .catch(() => undefined);
+      }
+
+      if ('serviceWorker' in navigator) {
+        await navigator.serviceWorker
+          .getRegistration()
+          .then((reg) => reg?.update())
+          .catch(() => undefined);
+      }
+
+      if (opts?.reloadPage && navigator.onLine) {
+        window.location.reload();
+        return;
+      }
+
+      // Check if a newer frontend bundle is deployed on Vercel; if so, reload to load new UI
+      try {
+        const currentScript = document
+          .querySelector('script[type="module"][src*="/assets/"]')
+          ?.getAttribute('src');
+        if (currentScript && navigator.onLine) {
+          const htmlPath = window.location.pathname.startsWith('/admin')
+            ? '/admin/index.html'
+            : '/index.html';
+          const resp = await fetch(`${htmlPath}?_=${Date.now()}`, { cache: 'no-store' });
+          if (resp.ok) {
+            const html = await resp.text();
+            if (!html.includes(currentScript)) {
+              window.location.reload();
+              return;
+            }
           }
         }
+      } catch {
+        // Offline or transient error — fall through to in-place data refresh
       }
-    } catch {
-      // Offline or transient error — fall through to in-place data refresh
-    }
 
-    setLiveTick((t) => t + 1);
-    void refreshUser().catch(() => undefined);
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .getRegistration()
-        .then((reg) => reg?.update())
-        .catch(() => undefined);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    setRefreshing(false);
-  }, [refreshing, refreshUser]);
+      setLiveTick((t) => t + 1);
+      void refreshUser().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 550));
+      setRefreshing(false);
+    },
+    [refreshing, refreshUser],
+  );
 
   const cartTotalPaise = cart.reduce((sum, i) => sum + Math.round(i.unitPricePaise * i.quantity), 0);
 

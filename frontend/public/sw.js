@@ -4,7 +4,7 @@
  * falling back to cache/offline.html only when offline.
  */
 
-const SHELL_CACHE = 'ke-shell-v10';
+const SHELL_CACHE = 'ke-shell-v11';
 const STATIC_ASSETS = [
   '/offline.html',
   '/manifest.webmanifest',
@@ -52,6 +52,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request, { cache: 'no-store' }).catch(() => caches.match('/offline.html')),
     );
+    return;
+  }
+
+  // Version-check HTML fetches must always bypass HTTP cache and never pollute SHELL_CACHE
+  if (url.pathname.endsWith('.html') || url.searchParams.has('_')) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
     return;
   }
 

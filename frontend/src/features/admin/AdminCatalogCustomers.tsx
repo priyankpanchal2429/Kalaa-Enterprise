@@ -42,7 +42,7 @@ interface Product {
 }
 
 export function AdminProductsPage() {
-  const { toast } = useApp();
+  const { liveTick, toast } = useApp();
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,7 +85,7 @@ export function AdminProductsPage() {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, liveTick]);
 
   const openNewProduct = () => {
     setEditingId(null);

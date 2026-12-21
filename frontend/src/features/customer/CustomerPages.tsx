@@ -455,7 +455,7 @@ export function CustomerHomePage() {
 /* ─── 2. Products & Cart ──────────────────────────────────────────────────── */
 
 export function CustomerProductsPage() {
-  const { cart, addToCart, updateCartQty, removeFromCart, clearCart, cartTotalPaise, toast } =
+  const { cart, addToCart, updateCartQty, removeFromCart, clearCart, cartTotalPaise, liveTick, toast } =
     useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -505,7 +505,7 @@ export function CustomerProductsPage() {
   useEffect(() => {
     const t = setTimeout(loadCatalog, 180);
     return () => clearTimeout(t);
-  }, [loadCatalog]);
+  }, [loadCatalog, liveTick]);
 
   const openProduct = (p: Product) => {
     setSelectedProduct(p);
@@ -1206,7 +1206,7 @@ export function CustomerPaymentsPage() {
 /* ─── 5. Customer Profile & Notifications ─────────────────────────────────── */
 
 export function CustomerProfilePage() {
-  const { user, logout, theme, toggleTheme, toast } = useApp();
+  const { user, logout, theme, toggleTheme, liveTick, toast } = useApp();
   const navigate = useNavigate();
   const [notifs, setNotifs] = useState<
     Array<{ _id: string; title: string; body: string; createdAt: string; isRead: boolean }>
@@ -1219,7 +1219,7 @@ export function CustomerProfilePage() {
     apiRequest<{ notifications: typeof notifs }>('/api/v1/notifications')
       .then((r) => setNotifs(r.notifications))
       .catch(() => undefined);
-  }, []);
+  }, [liveTick]);
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
