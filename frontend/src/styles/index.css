@@ -1,21 +1,8 @@
-@import "tailwindcss";
-@import "./tokens.css";
+@import "./globals.css";
 
-@theme inline {
-  --color-canvas: var(--bg-grouped);
-  --color-surface: var(--bg-cell);
-  --color-elevated: var(--bg-elevated);
-  --color-ink: var(--label);
-  --color-ink-secondary: var(--label-2);
-  --color-ink-muted: var(--label-muted);
-  --color-separator: var(--separator);
-  --color-fill: var(--fill-2);
-  --color-accent: var(--accent-fill);
-  --color-accent-text: var(--accent-text);
-  --color-accent-soft: var(--accent-soft);
-  --color-danger: var(--status-red);
-  --color-success: var(--status-green);
-  --color-warning: var(--status-orange);
+:root {
+  --font-inter: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono-source: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -24,11 +11,9 @@
     margin: 0;
     padding: 0;
     min-height: 100dvh;
-    background-color: var(--bg-grouped);
-    color: var(--label);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-    font-size: 16px;
-    line-height: 1.45;
+    background-color: var(--color-background-full);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior-y: none;
@@ -37,14 +22,6 @@
   * {
     box-sizing: border-box;
   }
-
-  button,
-  a,
-  input,
-  select,
-  textarea {
-    font-family: inherit;
-  }
 }
 
 .tabular-nums {
@@ -52,78 +29,39 @@
 }
 
 .doc-code {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
 }
 
-.glass-bar {
-  background-color: var(--bg-glass);
-  backdrop-filter: saturate(160%) blur(18px);
-  -webkit-backdrop-filter: saturate(160%) blur(18px);
-}
-
-/* Explicit physical outer gutter — immune to WebKit padding-inline quirks and @layer base resets. */
 .app-gutter {
-  padding-left: 20px;
-  padding-right: 20px;
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 @media (min-width: 1024px) {
   .app-gutter {
-    padding-left: 32px;
-    padding-right: 32px;
+    padding-left: 28px;
+    padding-right: 28px;
   }
 }
 
 .pwa-main-scroll {
-  padding-top: 12px;
-  padding-bottom: 108px;
+  padding-top: 16px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 1024px) {
   .pwa-main-scroll {
-    padding-top: 28px;
+    padding-top: 24px;
     padding-bottom: 40px;
   }
 }
 
-.pwa-dock-veil {
-  padding-top: 20px;
-  padding-left: 16px;
-  padding-right: 16px;
-  background: linear-gradient(to top, var(--bg-grouped) 0%, var(--bg-grouped) 64%, transparent 100%);
+.pt-safe {
+  padding-top: max(10px, env(safe-area-inset-top));
 }
 
 .pb-safe {
   padding-bottom: max(10px, env(safe-area-inset-bottom));
-}
-
-.pt-safe {
-  padding-top: env(safe-area-inset-top);
-}
-
-/* On iOS standalone PWAs, env(safe-area-inset-top) is ~47-59px on Dynamic Island devices
- * when viewport-fit=cover is set. Use env() directly without inflating above it, with a
- * 44px fallback only if env() resolves to 0.
- */
-.pwa-ios-header {
-  padding-top: max(env(safe-area-inset-top), 44px);
-}
-
-@media (display-mode: standalone) {
-  @supports (-webkit-touch-callout: none) {
-    .mobile-app-header {
-      padding-top: max(env(safe-area-inset-top), 44px);
-    }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
 }

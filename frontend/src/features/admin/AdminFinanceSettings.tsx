@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Wallet, Send, RotateCcw, ShieldCheck, LogOut, MessageCircle } from 'lucide-react';
+import { RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, RiLogoutBoxRLine, RiMessage3Line } from '@remixicon/react';
 import {
   PAYMENT_METHOD_LABELS,
   REMINDER_TEMPLATE_KEYS,
@@ -176,17 +176,17 @@ export function AdminPaymentsPage() {
             setPayOpen(true);
           }}
         >
-          <Wallet className="h-4 w-4" /> Record Payment
+          <RiWallet3Line className="h-4 w-4" /> Record Payment
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 rounded-full bg-[var(--bg-cell)] p-1">
+      <div className="grid grid-cols-2 rounded-full bg-background-primary-default p-1">
         <button
           onClick={() => setTab('outstanding')}
           className={`h-10 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
             tab === 'outstanding'
-              ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
-              : 'text-[var(--label-2)]'
+              ? 'bg-text-primary text-background-primary-default'
+              : 'text-text-secondary'
           }`}
         >
           Outstanding ({outstanding.length})
@@ -195,8 +195,8 @@ export function AdminPaymentsPage() {
           onClick={() => setTab('payments')}
           className={`h-10 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
             tab === 'payments'
-              ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
-              : 'text-[var(--label-2)]'
+              ? 'bg-text-primary text-background-primary-default'
+              : 'text-text-secondary'
           }`}
         >
           Payment history
@@ -210,7 +210,7 @@ export function AdminPaymentsPage() {
               value={sort}
               onChange={(e) => setSort(e.target.value)}
               aria-label="Sort outstanding customers"
-              className="h-10 rounded-full bg-[var(--bg-cell)] px-4 text-[13px] font-medium text-[var(--label)] shadow-[var(--shadow-card)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="h-10 rounded-full bg-background-primary-default px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-[var(--accent)]"
             >
               <option value="highest">Highest Outstanding</option>
               <option value="lowest">Lowest Outstanding</option>
@@ -220,7 +220,7 @@ export function AdminPaymentsPage() {
           </div>
           {outstanding.length === 0 ? (
             <EmptyState
-              icon={<Wallet className="h-6 w-6" />}
+              icon={<RiWallet3Line className="h-6 w-6" />}
               title="No pending balances"
               description="No customers have an outstanding balance right now."
             />
@@ -230,11 +230,11 @@ export function AdminPaymentsPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-[15px] font-bold">{c.companyName}</p>
-                    <p className="text-[13px] text-[var(--label-2)]">
+                    <p className="text-[13px] text-text-secondary">
                       {c.name} · {c.mobile}
                     </p>
                   </div>
-                  <p className="text-[18px] font-bold text-[var(--status-red)]">
+                  <p className="text-[18px] font-bold text-status-rose-text">
                     <Money paise={c.cachedOutstandingPaise} />
                   </p>
                 </div>
@@ -253,7 +253,7 @@ export function AdminPaymentsPage() {
                     Record Payment
                   </Button>
                   <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
-                    <Send className="h-3.5 w-3.5" /> Send Reminder
+                    <RiSendPlaneLine className="h-3.5 w-3.5" /> RiSendPlaneLine Reminder
                   </Button>
                 </div>
               </Card>
@@ -265,7 +265,7 @@ export function AdminPaymentsPage() {
       {tab === 'payments' && (
         <div className="space-y-2.5">
           {payments.length === 0 ? (
-            <EmptyState icon={<Wallet className="h-6 w-6" />} title="No payments recorded yet" />
+            <EmptyState icon={<RiWallet3Line className="h-6 w-6" />} title="No payments recorded yet" />
           ) : (
             payments.map((p) => (
               <Card key={p._id} className="flex items-center justify-between gap-3">
@@ -276,18 +276,18 @@ export function AdminPaymentsPage() {
                       {p.isReversed ? 'REVERSED' : p.type}
                     </Badge>
                   </div>
-                  <p className="truncate text-[13px] text-[var(--label-2)]">
+                  <p className="truncate text-[13px] text-text-secondary">
                     {p.customerId?.companyName ?? 'Customer'} · {PAYMENT_METHOD_LABELS[p.method]}
                     {p.reference ? ` · ${p.reference}` : ''}
                   </p>
-                  <p className="text-[11px] text-[var(--label-2)]">
+                  <p className="text-[11px] text-text-secondary">
                     {new Date(p.paymentDate).toLocaleDateString('en-IN')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <p
                     className={`text-[15px] font-bold ${
-                      p.type === 'REVERSAL' ? 'text-[var(--status-red)]' : 'text-[var(--status-green)]'
+                      p.type === 'REVERSAL' ? 'text-status-rose-text' : 'text-status-lime-text'
                     }`}
                   >
                     <Money paise={p.amountPaise} />
@@ -296,10 +296,10 @@ export function AdminPaymentsPage() {
                     <button
                       onClick={() => reversePayment(p._id)}
                       aria-label={`Reverse payment ${p.paymentNumber}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--status-red-bg)] text-[var(--status-red)] transition-opacity hover:opacity-85 cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-rose-background text-status-rose-text transition-opacity hover:opacity-85 cursor-pointer"
                       title="Reverse payment"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      <RiArrowGoBackLine className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
@@ -371,7 +371,7 @@ export function AdminPaymentsPage() {
         </form>
       </Sheet>
 
-      {/* Send Reminder Sheet */}
+      {/* RiSendPlaneLine Reminder Sheet */}
       <Sheet
         open={Boolean(reminderTarget)}
         onClose={() => setReminderTarget(null)}
@@ -380,7 +380,7 @@ export function AdminPaymentsPage() {
         <div className="space-y-4">
           <p className="text-[14px]">
             Pending balance:{' '}
-            <strong className="text-[var(--status-red)]">
+            <strong className="text-status-rose-text">
               <Money paise={reminderTarget?.cachedOutstandingPaise ?? 0} />
             </strong>
           </p>
@@ -404,10 +404,10 @@ export function AdminPaymentsPage() {
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button loading={busy} onClick={() => sendReminder(false)}>
-              <Send className="h-4 w-4" /> Send In-App & Push
+              <RiSendPlaneLine className="h-4 w-4" /> RiSendPlaneLine In-App & Push
             </Button>
             <Button variant="secondary" loading={busy} onClick={() => sendReminder(true)}>
-              <MessageCircle className="h-4 w-4" /> WhatsApp + Log
+              <RiMessage3Line className="h-4 w-4" /> WhatsApp + Log
             </Button>
           </div>
         </div>
@@ -544,10 +544,10 @@ export function AdminSettingsPage() {
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-[var(--accent-text)]" />
+            <RiShieldCheckLine className="h-5 w-5 text-status-blue-text" />
             <div>
               <p className="text-[15px] font-semibold">Two-Factor Authentication (TOTP)</p>
-              <p className="text-[12px] text-[var(--label-2)]">
+              <p className="text-[12px] text-text-secondary">
                 {user?.twoFactorEnabled ? 'Enabled on your admin account' : 'Optional extra protection'}
               </p>
             </div>
@@ -559,7 +559,7 @@ export function AdminSettingsPage() {
           )}
         </div>
         {twoFaQr && (
-          <div className="space-y-3 border-t border-[var(--separator)] pt-3">
+          <div className="space-y-3 border-t border-separator-border pt-3">
             <img src={twoFaQr} alt="Scan with authenticator app" className="mx-auto h-40 w-40 rounded-[12px] bg-white p-2" />
             <Input
               label="Enter 6-digit code from app"
@@ -574,7 +574,7 @@ export function AdminSettingsPage() {
       </Card>
 
       <Button variant="danger" className="w-full lg:hidden" onClick={logout}>
-        <LogOut className="h-4 w-4" /> Sign Out
+        <RiLogoutBoxRLine className="h-4 w-4" /> Sign Out
       </Button>
     </div>
   );

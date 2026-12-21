@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, BellOff, Share } from 'lucide-react';
+import { RiNotification3Line, RiNotificationOffLine, RiShareLine } from '@remixicon/react';
 import { Button, Card } from './ui';
 import {
   isIosDevice,
@@ -7,8 +7,8 @@ import {
   isStandalonePwa,
   subscribeDeviceToPush,
   unsubscribeDeviceFromPush,
-} from '../lib/push';
-import { useApp } from '../contexts/AppContext';
+} from '@/lib/push';
+import { useApp } from '@/contexts/AppContext';
 
 export function PushOptInCard() {
   const { toast } = useApp();
@@ -42,14 +42,14 @@ export function PushOptInCard() {
 
   if (ios && !standalone) {
     return (
-      <Card className="px-4 py-3">
+      <Card className="p-3.5">
         <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-grouped)] text-[var(--label)]">
-            <Share className="h-4 w-4" strokeWidth={1.75} />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-background-secondary-default text-foreground-icon-primary">
+            <RiShareLine className="h-4.5 w-4.5" />
           </div>
           <div>
-            <p className="text-[14px] font-semibold leading-tight">Install for push alerts</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-[var(--label-2)]">
+            <p className="text-body-semibold text-text-primary">Install for push alerts</p>
+            <p className="mt-1 text-caption-1-regular text-text-secondary">
               Tap <strong>Share</strong> → <strong>Add to Home Screen</strong> in Safari, then open
               from your Home Screen to enable notifications.
             </p>
@@ -60,19 +60,19 @@ export function PushOptInCard() {
   }
 
   return (
-    <Card className="px-4 py-3">
+    <Card className="p-3.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-grouped)] text-[var(--label)]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-background-secondary-default text-foreground-icon-primary">
             {permission === 'granted' ? (
-              <Bell className="h-4 w-4" strokeWidth={1.75} />
+              <RiNotification3Line className="h-4.5 w-4.5" />
             ) : (
-              <BellOff className="h-4 w-4" strokeWidth={1.75} />
+              <RiNotificationOffLine className="h-4.5 w-4.5" />
             )}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-[14px] font-semibold leading-tight">Push notifications</p>
-            <p className="truncate text-[12px] text-[var(--label-2)]">
+            <p className="truncate text-body-semibold text-text-primary">Push notifications</p>
+            <p className="truncate text-caption-1-regular text-text-secondary">
               {permission === 'granted'
                 ? 'Active on this device'
                 : permission === 'denied'

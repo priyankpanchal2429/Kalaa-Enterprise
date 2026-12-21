@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  FileText,
-  Truck,
-  Download,
-  ChevronRight,
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Wallet,
-  ClipboardList,
-} from 'lucide-react';
+  RiFileTextLine,
+  RiTruckLine,
+  RiDownloadLine,
+  RiArrowRightSLine,
+  RiErrorWarningLine,
+  RiEyeLine,
+  RiEyeOffLine,
+  RiWallet3Line,
+  RiFileList3Line,
+} from '@remixicon/react';
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TRANSITIONS,
@@ -89,17 +89,17 @@ export function AdminDashboardPage() {
         <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.01em] lg:text-[24px]">Dashboard</h1>
         {stats.pendingApprovals > 0 && (
           <Button size="sm" variant="secondary" onClick={() => navigate('/admin/customers')}>
-            <AlertCircle className="h-4 w-4 text-[var(--status-orange)]" />
+            <RiErrorWarningLine className="h-4 w-4 text-status-orange-text" />
             {stats.pendingApprovals} Pending Approvals
           </Button>
         )}
       </div>
 
       {/* Jet-Black Hero Outstanding Card */}
-      <div className="rounded-[var(--radius-lg)] bg-[var(--hero-bg)] p-4 text-[var(--hero-fg)] shadow-[var(--shadow-card)] sm:rounded-[var(--radius-xl)] sm:p-6">
+      <div className="rounded-2xl bg-text-primary p-4 text-background-primary-default shadow-xs sm:rounded-3xl sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[12px] text-[var(--hero-fg-muted)] sm:text-[13px]">Total outstanding</p>
+            <p className="text-[12px] text-background-primary-default/75 sm:text-[13px]">Total outstanding</p>
             <div className="mt-1 flex items-center gap-2">
               <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[32px]">
                 {hideBalance ? '₹ ••••••' : <Money paise={stats.totalOutstandingPaise} compact />}
@@ -108,12 +108,12 @@ export function AdminDashboardPage() {
                 type="button"
                 onClick={() => setHideBalance((v) => !v)}
                 aria-label={hideBalance ? 'Show amounts' : 'Hide amounts'}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-background-primary-default/75 transition-opacity hover:opacity-100 cursor-pointer"
               >
-                {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1.5 text-[12px] text-[var(--hero-fg-muted)] tabular-nums">
+            <p className="mt-1.5 text-[12px] text-background-primary-default/75 tabular-nums">
               Sales: {hideBalance ? '••••' : <Money paise={stats.totalSalesPaise} compact />} · Received:{' '}
               {hideBalance ? '••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact />}
             </p>
@@ -129,7 +129,7 @@ export function AdminDashboardPage() {
             className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
             onClick={() => navigate('/admin/payments')}
           >
-            <Wallet className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+            <RiWallet3Line className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             Add payment
           </Button>
           <Button
@@ -137,7 +137,7 @@ export function AdminDashboardPage() {
             className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
             onClick={() => navigate('/admin/orders')}
           >
-            <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+            <RiFileList3Line className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             View orders
           </Button>
         </div>
@@ -146,22 +146,22 @@ export function AdminDashboardPage() {
       {/* Operational Counters */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <Card className="px-4 py-3" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[22px] font-semibold leading-none text-[var(--status-blue)] tabular-nums">
+          <p className="text-[22px] font-semibold leading-none text-status-blue-text tabular-nums">
             {stats.newOrders}
           </p>
-          <p className="mt-1.5 text-[12px] text-[var(--label-2)]">New orders</p>
+          <p className="mt-1.5 text-[12px] text-text-secondary">New orders</p>
         </Card>
         <Card className="px-4 py-3" onClick={() => navigate('/admin/orders')}>
           <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.processingOrders}</p>
-          <p className="mt-1.5 text-[12px] text-[var(--label-2)]">In progress</p>
+          <p className="mt-1.5 text-[12px] text-text-secondary">In progress</p>
         </Card>
         <Card className="px-4 py-3" onClick={() => navigate('/admin/customers')}>
           <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalCustomers}</p>
-          <p className="mt-1.5 text-[12px] text-[var(--label-2)]">Customers</p>
+          <p className="mt-1.5 text-[12px] text-text-secondary">Customers</p>
         </Card>
         <Card className="px-4 py-3" onClick={() => navigate('/admin/products')}>
           <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalProducts}</p>
-          <p className="mt-1.5 text-[12px] text-[var(--label-2)]">Active products</p>
+          <p className="mt-1.5 text-[12px] text-text-secondary">Active products</p>
         </Card>
       </div>
 
@@ -173,7 +173,7 @@ export function AdminDashboardPage() {
           <h2 className="text-[17px] font-semibold lg:text-[18px]">Recent Orders</h2>
           <button
             onClick={() => navigate('/admin/orders')}
-            className="text-[14px] font-medium text-[var(--accent-text)] cursor-pointer"
+            className="text-[14px] font-medium text-status-blue-text cursor-pointer"
           >
             View All
           </button>
@@ -181,16 +181,16 @@ export function AdminDashboardPage() {
 
         {stats.recentOrders.length === 0 ? (
           <EmptyState
-            icon={<FileText className="h-6 w-6" />}
+            icon={<RiFileTextLine className="h-6 w-6" />}
             title="No orders yet"
             description="New customer orders will appear here live."
           />
         ) : (
           <>
             {/* Desktop aligned table */}
-            <div className="hidden overflow-hidden rounded-[var(--radius-lg)] bg-[var(--bg-cell)] shadow-[var(--shadow-card)] lg:block">
+            <div className="hidden overflow-hidden rounded-2xl bg-background-primary-default shadow-xs lg:block">
               <table className="w-full text-left text-[14px]">
-                <thead className="border-b border-[var(--separator)] text-[12px] font-medium text-[var(--label-2)]">
+                <thead className="border-b border-separator-border text-[12px] font-medium text-text-secondary">
                   <tr>
                     <th className="px-5 py-3.5">Order ID</th>
                     <th className="px-5 py-3.5">Customer</th>
@@ -199,23 +199,23 @@ export function AdminDashboardPage() {
                     <th className="px-5 py-3.5 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--separator)] bg-[var(--bg-grouped)]">
+                <tbody className="divide-y divide-separator-border bg-background-secondary-default">
                   {stats.recentOrders.map((order) => (
                     <tr
                       key={order._id}
                       onClick={() => navigate('/admin/orders')}
-                      className="cursor-pointer transition-colors hover:bg-[var(--bg-cell)]"
+                      className="cursor-pointer transition-colors hover:bg-background-primary-default"
                     >
                       <td className="px-5 py-3.5 doc-code font-semibold">{order.orderNumber}</td>
                       <td className="px-5 py-3.5">
-                        <p className="font-medium text-[var(--label)]">
+                        <p className="font-medium text-text-primary">
                           {order.customerSnapshot.companyName}
                         </p>
-                        <p className="text-[12px] text-[var(--label-2)]">
+                        <p className="text-[12px] text-text-secondary">
                           {order.customerSnapshot.name}
                         </p>
                       </td>
-                      <td className="px-5 py-3.5 text-[var(--label-2)] tabular-nums">
+                      <td className="px-5 py-3.5 text-text-secondary tabular-nums">
                         {new Date(order.createdAt).toLocaleDateString('en-IN')}
                       </td>
                       <td className="px-5 py-3.5 text-right font-semibold">
@@ -252,10 +252,10 @@ export function AdminDashboardPage() {
                         </span>
                         {order.status === 'NEW_ORDER' && <Badge tone="blue">NEW</Badge>}
                       </div>
-                      <p className="truncate text-[13px] text-[var(--label-2)]">
+                      <p className="truncate text-[13px] text-text-secondary">
                         {order.customerSnapshot.companyName} · {order.customerSnapshot.name}
                       </p>
-                      <p className="text-[11px] text-[var(--label-2)]">
+                      <p className="text-[11px] text-text-secondary">
                         {new Date(order.createdAt).toLocaleString('en-IN')}
                       </p>
                     </div>
@@ -416,8 +416,8 @@ export function AdminOrdersPage() {
             onClick={() => setStatusFilter(f)}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer ${
               statusFilter === f
-                ? 'bg-[var(--accent-fill)] text-white'
-                : 'bg-[var(--bg-cell)] text-[var(--label-2)]'
+                ? 'bg-text-primary text-white'
+                : 'bg-background-primary-default text-text-secondary'
             }`}
           >
             {f === 'ALL' ? 'All' : ORDER_STATUS_LABELS[f as OrderStatus]}
@@ -428,7 +428,7 @@ export function AdminOrdersPage() {
       {loading ? (
         <PageLoader />
       ) : orders.length === 0 ? (
-        <EmptyState icon={<FileText className="h-6 w-6" />} title="No orders in this filter" />
+        <EmptyState icon={<RiFileTextLine className="h-6 w-6" />} title="No orders in this filter" />
       ) : (
         <div className="space-y-2.5">
           {orders.map((o) => (
@@ -436,7 +436,7 @@ export function AdminOrdersPage() {
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-[15px] font-bold tabular-nums">{o.orderNumber}</p>
-                  <p className="truncate text-[13px] text-[var(--label-2)]">
+                  <p className="truncate text-[13px] text-text-secondary">
                     {o.customerSnapshot.companyName} · {o.customerSnapshot.mobile}
                   </p>
                 </div>
@@ -451,7 +451,7 @@ export function AdminOrdersPage() {
                       </Badge>
                     </div>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-[var(--label-2)]" />
+                  <RiArrowRightSLine className="h-4 w-4 text-text-secondary" />
                 </div>
               </div>
             </Card>
@@ -466,10 +466,10 @@ export function AdminOrdersPage() {
       >
         {detail && (
           <div className="space-y-4">
-            <div className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-4 space-y-3">
+            <div className="rounded-2xl bg-background-primary-default p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[12px] text-[var(--label-2)]">Order ID</p>
+                  <p className="text-[12px] text-text-secondary">Order ID</p>
                   <CopyCode code={detail.order.orderNumber} />
                 </div>
                 <Badge tone={orderStatusTone(detail.order.status)}>
@@ -479,22 +479,22 @@ export function AdminOrdersPage() {
               <OrderStepper status={detail.order.status} />
             </div>
 
-            <div className="rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-4 text-[13px] space-y-1.5">
+            <div className="rounded-2xl bg-background-primary-default p-4 text-[13px] space-y-1.5">
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--label-2)]">Company</span>
+                <span className="text-text-secondary">Company</span>
                 <span className="font-medium text-right">{detail.order.customerSnapshot.companyName}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--label-2)]">Customer</span>
+                <span className="text-text-secondary">Customer</span>
                 <span className="font-medium text-right">{detail.order.customerSnapshot.name}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--label-2)]">Mobile</span>
+                <span className="text-text-secondary">Mobile</span>
                 <span className="doc-code font-medium text-right">{detail.order.customerSnapshot.mobile}</span>
               </div>
               {detail.order.customerNotes && (
-                <div className="flex justify-between gap-2 pt-1 border-t border-[var(--separator)]">
-                  <span className="text-[var(--label-2)]">Note</span>
+                <div className="flex justify-between gap-2 pt-1 border-t border-separator-border">
+                  <span className="text-text-secondary">Note</span>
                   <span className="font-medium text-right">{detail.order.customerNotes}</span>
                 </div>
               )}
@@ -502,7 +502,7 @@ export function AdminOrdersPage() {
 
             {/* Status Transitions */}
             <div>
-              <p className="mb-2 text-[12px] font-medium text-[var(--label-2)]">
+              <p className="mb-2 text-[12px] font-medium text-text-secondary">
                 Current: {ORDER_STATUS_LABELS[detail.order.status]} ·{' '}
                 {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
               </p>
@@ -524,10 +524,10 @@ export function AdminOrdersPage() {
             {/* Items & Partial Delivery */}
             <div className="space-y-2.5">
               <p className="flex items-center gap-1.5 text-[14px] font-semibold">
-                <Truck className="h-4 w-4" /> Items & Partial Delivery
+                <RiTruckLine className="h-4 w-4" /> Items & Partial Delivery
               </p>
               {detail.items.map((item) => (
-                <div key={item._id} className="rounded-[12px] border border-[var(--separator)] p-3">
+                <div key={item._id} className="rounded-[12px] border border-separator-border p-3">
                   <div className="flex justify-between gap-2 text-[14px] font-semibold">
                     <span>
                       {item.productSnapshot.name}
@@ -537,7 +537,7 @@ export function AdminOrdersPage() {
                     </span>
                     <Money paise={item.lineTotalPaise} />
                   </div>
-                  <p className="mt-0.5 text-[12px] text-[var(--label-2)] tabular-nums">
+                  <p className="mt-0.5 text-[12px] text-text-secondary tabular-nums">
                     Ordered: {item.orderedQty} · Dispatched: {item.dispatchedQty} · Delivered:{' '}
                     {item.deliveredQty} · Remaining: {item.remainingQty}{' '}
                     {item.productSnapshot.unit}
@@ -595,7 +595,7 @@ export function AdminOrdersPage() {
             </div>
 
             {/* Invoice */}
-            <div className="border-t border-[var(--separator)] pt-3">
+            <div className="border-t border-separator-border pt-3">
               {detail.invoice ? (
                 <Button
                   variant="secondary"
@@ -607,12 +607,12 @@ export function AdminOrdersPage() {
                     )
                   }
                 >
-                  <Download className="h-4 w-4" /> Download Invoice ({detail.invoice.invoiceNumber})
+                  <RiDownloadLine className="h-4 w-4" /> RiDownloadLine Invoice ({detail.invoice.invoiceNumber})
                 </Button>
               ) : (
                 detail.order.status !== 'CANCELLED' && (
                   <Button className="w-full" loading={busy} onClick={generateInvoice}>
-                    <FileText className="h-4 w-4" /> Generate Invoice (Add to Ledger)
+                    <RiFileTextLine className="h-4 w-4" /> Generate Invoice (Add to Ledger)
                   </Button>
                 )
               )}

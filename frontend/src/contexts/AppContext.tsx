@@ -67,7 +67,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const saved = localStorage.getItem('ke-theme');
+    const saved = localStorage.getItem('boardui:theme') || localStorage.getItem('ke-theme');
     return saved === 'dark' ? 'dark' : 'light';
   });
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -80,9 +80,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [lastLiveEvent, setLastLiveEvent] = useState<{ type: string; data: unknown } | null>(null);
 
   useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('ke-theme', theme);
+    localStorage.setItem('boardui:theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    const onThemeEvent = () => {
+      const next = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+      setTheme((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('boardui:theme-change', onThemeEvent);
+    return () => window.removeEventListener('boardui:theme-change', onThemeEvent);
+  }, []);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -284,7 +295,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {!isOnline && (
-        <div className="fixed top-0 inset-x-0 z-[100] bg-[var(--status-red)] px-4 py-2 text-center text-[13px] font-semibold text-white">
+        <div className="fixed top-0 inset-x-0 z-[100] bg-status-rose-text px-4 py-2 text-center text-body-medium text-white">
           You are offline — live balances and orders cannot update.
         </div>
       )}
@@ -293,12 +304,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto rounded-[14px] px-4 py-3 text-[14px] font-medium shadow-lg text-center ${
+            className={`pointer-events-auto rounded-xl px-4 py-3 text-body-medium shadow-lg text-center border ${
               t.type === 'error'
-                ? 'bg-[var(--status-red)] text-white'
+                ? 'bg-status-rose-background text-status-rose-text border-status-rose-text/20'
                 : t.type === 'success'
-                  ? 'bg-[var(--status-green)] text-white'
-                  : 'bg-[var(--label)] text-[var(--bg-grouped)]'
+                  ? 'bg-status-lime-background text-status-lime-text border-status-lime-text/20'
+                  : 'bg-background-primary-default text-text-primary border-border-default'
             }`}
           >
             {t.message}

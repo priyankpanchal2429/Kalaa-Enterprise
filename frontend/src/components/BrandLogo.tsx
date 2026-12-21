@@ -1,7 +1,9 @@
-import { useApp } from '../contexts/AppContext';
+import { useApp } from '@/contexts/AppContext';
+import { Chip } from '@/components/base/badges/chip';
+import { cx } from '@/utils/cx';
 
 export function BrandLogo({
-  className = 'h-10 w-10 rounded-[10px]',
+  className = 'h-9 w-9 rounded-lg',
 }: {
   className?: string;
 }) {
@@ -11,7 +13,10 @@ export function BrandLogo({
     <img
       src={src}
       alt="Kalaa Enterprise"
-      className={`shrink-0 border border-[var(--separator)] bg-[var(--bg-grouped)] object-cover ${className}`}
+      className={cx(
+        'shrink-0 border border-border-default bg-background-primary-default object-cover',
+        className,
+      )}
     />
   );
 }
@@ -29,53 +34,53 @@ export function BrandLockup({
   badge,
 }: BrandLockupProps) {
   const logoClass = {
-    sm: 'h-10 w-10 rounded-[10px]',
-    md: 'h-10 w-10 rounded-[10px]',
-    lg: 'h-14 w-14 rounded-[14px]',
+    sm: 'h-8 w-8 rounded-lg',
+    md: 'h-9 w-9 rounded-lg',
+    lg: 'h-12 w-12 rounded-xl',
   }[size];
 
   const titleClass = {
-    sm: 'text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[var(--label)]',
-    md: 'text-[16px] font-semibold leading-tight tracking-[-0.01em] text-[var(--label)]',
-    lg: 'text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[var(--label)]',
+    sm: 'text-body-semibold text-text-primary',
+    md: 'text-headline-semibold text-text-primary',
+    lg: 'text-title-2-semibold text-text-primary',
   }[size];
 
   const subtitleClass = {
-    sm: 'text-[11px] font-medium leading-tight text-[var(--label-2)]',
-    md: 'text-[12px] font-medium leading-tight text-[var(--label-2)]',
-    lg: 'text-[13px] font-medium leading-tight text-[var(--label-2)]',
+    sm: 'text-caption-2-medium text-text-tertiary',
+    md: 'text-caption-1-medium text-text-tertiary',
+    lg: 'text-footnote-medium text-text-tertiary',
   }[size];
 
   if (align === 'center') {
     return (
       <div className="flex flex-col items-center text-center">
-        <BrandLogo className={`${logoClass} mb-3`} />
+        <BrandLogo className={cx(logoClass, 'mb-3')} />
         <div className="flex items-center gap-2">
           <h1 className={titleClass}>Kalaa Enterprise</h1>
           {badge && (
-            <span className="rounded-full bg-[var(--bg-cell)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--label-2)]">
+            <Chip variant="caption" color="soft">
               {badge}
-            </span>
+            </Chip>
           )}
         </div>
-        <p className={`${subtitleClass} mt-1`}>By Bhairav Khatri</p>
+        <p className={cx(subtitleClass, 'mt-1')}>By Bhairav Khatri</p>
       </div>
     );
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 items-center gap-2.5">
       <BrandLogo className={logoClass} />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <p className={`${titleClass} truncate`}>Kalaa Enterprise</p>
+          <p className={cx(titleClass, 'truncate')}>Kalaa Enterprise</p>
           {badge && (
-            <span className="shrink-0 rounded-full bg-[var(--bg-cell)] px-2 py-0.5 text-[11px] font-medium text-[var(--label-2)]">
+            <Chip variant="caption" color="soft" className="shrink-0">
               {badge}
-            </span>
+            </Chip>
           )}
         </div>
-        <p className={`${subtitleClass} mt-0.5 truncate`}>By Bhairav Khatri</p>
+        <p className={cx(subtitleClass, 'mt-0.5 truncate')}>By Bhairav Khatri</p>
       </div>
     </div>
   );

@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, Sun, Moon } from 'lucide-react';
-import { Button, Card, Input } from '../../components/ui';
-import { BrandLockup } from '../../components/BrandLogo';
-import { apiRequest, ApiError } from '../../lib/api';
-import { useApp, type AuthUser } from '../../contexts/AppContext';
-import { useAppManifest } from '../../lib/useAppManifest';
+import { RiShieldCheckLine } from '@remixicon/react';
+import { Button, Card, Input } from '@/components/ui';
+import { BrandLockup } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/application/theme/theme-toggle';
+import { apiRequest, ApiError } from '@/lib/api';
+import { useApp, type AuthUser } from '@/contexts/AppContext';
+import { useAppManifest } from '@/lib/useAppManifest';
 
 export function AdminLoginPage() {
   useAppManifest('admin');
-  const { setSession, theme, toggleTheme } = useApp();
+  const { setSession } = useApp();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
@@ -46,19 +47,9 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="app-gutter flex min-h-dvh flex-col bg-[var(--bg-grouped)] py-6 pt-safe pb-safe">
+    <div className="app-gutter flex min-h-dvh flex-col bg-background-full py-6 pt-safe pb-safe">
       <div className="mx-auto flex w-full max-w-sm justify-end">
-        <button
-          onClick={toggleTheme}
-          className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--bg-cell)] text-[var(--label-2)] shadow-[var(--shadow-card)] transition-colors hover:bg-[var(--fill-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
-          aria-label="Toggle color theme"
-        >
-          {theme === 'light' ? (
-            <Moon className="h-[18px] w-[18px]" strokeWidth={1.6} />
-          ) : (
-            <Sun className="h-[18px] w-[18px]" strokeWidth={1.6} />
-          )}
-        </button>
+        <ThemeToggle />
       </div>
 
       <div className="mx-auto my-auto w-full max-w-sm py-8">
@@ -67,15 +58,15 @@ export function AdminLoginPage() {
         </div>
 
         <Card className="p-6">
-          <div className="mb-5 flex items-center gap-2 text-[13px] font-medium text-[var(--label-2)]">
-            <ShieldCheck className="h-4 w-4 text-[var(--accent-text)]" strokeWidth={1.6} />
+          <div className="mb-5 flex items-center gap-2 text-footnote-medium text-text-secondary">
+            <RiShieldCheckLine className="h-4 w-4 text-status-blue-text" />
             <span>Authorized access only</span>
           </div>
 
           {error && (
             <div
               role="alert"
-              className="mb-4 rounded-[var(--radius-sm)] bg-[var(--status-red-bg)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--status-red)]"
+              className="mb-4 rounded-xl bg-status-rose-background px-3.5 py-2.5 text-footnote-medium text-status-rose-text"
             >
               {error}
             </div>

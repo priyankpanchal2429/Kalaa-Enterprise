@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Package,
-  Search,
-  ShoppingCart,
-  Plus,
-  Minus,
-  Trash2,
-  Download,
-  ClipboardList,
-  LogOut,
-  Moon,
-  Sun,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  SlidersHorizontal,
-  Wallet,
-} from 'lucide-react';
+  RiBox3Line,
+  RiSearchLine,
+  RiShoppingCart2Line,
+  RiAddLine,
+  RiSubtractLine,
+  RiDeleteBinLine,
+  RiDownloadLine,
+  RiFileList3Line,
+  RiLogoutBoxRLine,
+  RiMoonLine,
+  RiSunLine,
+  RiArrowRightSLine,
+  RiEyeLine,
+  RiEyeOffLine,
+  RiEqualizerLine,
+  RiWallet3Line,
+} from '@remixicon/react';
 import {
   ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
@@ -136,10 +136,10 @@ export function CustomerHomePage() {
   return (
     <div className="space-y-3.5 lg:space-y-5">
       {/* Jet-Black Hero Balance Card */}
-      <div className="rounded-[var(--radius-lg)] bg-[var(--hero-bg)] p-4 text-[var(--hero-fg)] shadow-[var(--shadow-card)] sm:rounded-[var(--radius-xl)] sm:p-6">
+      <div className="rounded-2xl bg-text-primary p-4 text-background-primary-default shadow-xs sm:rounded-3xl sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[12px] text-[var(--hero-fg-muted)] sm:text-[13px]">Outstanding balance</p>
+            <p className="text-[12px] text-background-primary-default/75 sm:text-[13px]">Outstanding balance</p>
             <div className="mt-1 flex items-center gap-2">
               <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums sm:text-[32px]">
                 {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} />}
@@ -148,12 +148,12 @@ export function CustomerHomePage() {
                 type="button"
                 onClick={() => setHideBalance((v) => !v)}
                 aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--hero-fg-muted)] transition-opacity hover:opacity-100 cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-background-primary-default/75 transition-opacity hover:opacity-100 cursor-pointer"
               >
-                {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1.5 text-[12px] text-[var(--hero-fg-muted)] tabular-nums">
+            <p className="mt-1.5 text-[12px] text-background-primary-default/75 tabular-nums">
               Paid: {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact />} · Billed:{' '}
               {hideBalance ? '••••' : <Money paise={data.totalBilledPaise} compact />}
             </p>
@@ -173,7 +173,7 @@ export function CustomerHomePage() {
             className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
             onClick={() => navigate('/customer/products')}
           >
-            <Package className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+            <RiBox3Line className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             New order
           </Button>
           <Button
@@ -181,13 +181,13 @@ export function CustomerHomePage() {
             className="min-h-[40px] w-full whitespace-nowrap px-3 text-[13px] sm:min-h-[44px] sm:text-[14px]"
             onClick={() => navigate('/customer/orders')}
           >
-            <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+            <RiFileList3Line className="h-4 w-4 shrink-0" strokeWidth={1.8} />
             Track orders
           </Button>
         </div>
       </div>
 
-      {/* Pill Search Bar */}
+      {/* Pill RiSearchLine Bar */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -197,21 +197,21 @@ export function CustomerHomePage() {
               : '/customer/products',
           );
         }}
-        className="flex items-center gap-2 rounded-full bg-[var(--bg-cell)] p-1.5 pl-4 shadow-[var(--shadow-card)]"
+        className="flex items-center gap-2 rounded-full bg-background-primary-default p-1.5 pl-4 shadow-xs"
       >
-        <Search className="h-4 w-4 shrink-0 text-[var(--label-muted)]" />
+        <RiSearchLine className="h-4 w-4 shrink-0 text-text-tertiary" />
         <input
           value={quickSearch}
           onChange={(e) => setQuickSearch(e.target.value)}
-          placeholder="Search products or SKU"
-          className="h-9 flex-1 bg-transparent text-[14px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none"
+          placeholder="RiSearchLine products or SKU"
+          className="h-9 flex-1 bg-transparent text-[14px] text-text-primary placeholder:text-text-placeholder outline-none"
         />
         <button
           type="submit"
           aria-label="Browse and filter products"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-fill)] text-[var(--accent-fg)] transition-opacity hover:opacity-90 cursor-pointer"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-text-primary text-background-primary-default transition-opacity hover:opacity-90 cursor-pointer"
         >
-          <SlidersHorizontal className="h-4 w-4" />
+          <RiEqualizerLine className="h-4 w-4" />
         </button>
       </form>
 
@@ -222,7 +222,7 @@ export function CustomerHomePage() {
           <Card onClick={() => navigate('/customer/orders')} className="space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-[12px] text-[var(--label-2)]">Order ID</p>
+                <p className="text-[12px] text-text-secondary">Order ID</p>
                 <div className="mt-0.5">
                   <CopyCode code={activeOrder.orderNumber} />
                 </div>
@@ -232,14 +232,14 @@ export function CustomerHomePage() {
               </Badge>
             </div>
             <div className="flex items-center justify-between text-[13px]">
-              <span className="text-[var(--label-2)]">
+              <span className="text-text-secondary">
                 {new Date(activeOrder.createdAt).toLocaleDateString('en-IN', {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
                 })}
               </span>
-              <span className="font-semibold text-[var(--label)]">
+              <span className="font-semibold text-text-primary">
                 <Money paise={activeOrder.totalPaise} />
               </span>
             </div>
@@ -252,19 +252,19 @@ export function CustomerHomePage() {
       <div className="grid grid-cols-3 gap-3">
         <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
           <p className="text-[22px] font-semibold tabular-nums">{data.totalOrders}</p>
-          <p className="mt-0.5 text-[12px] text-[var(--label-2)]">Total orders</p>
+          <p className="mt-0.5 text-[12px] text-text-secondary">Total orders</p>
         </Card>
         <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
-          <p className="text-[24px] font-semibold tabular-nums text-[var(--status-blue)]">
+          <p className="text-[24px] font-semibold tabular-nums text-status-blue-text">
             {data.pendingOrders}
           </p>
-          <p className="mt-1 text-[12px] text-[var(--label-2)]">Pending</p>
+          <p className="mt-1 text-[12px] text-text-secondary">Pending</p>
         </Card>
         <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
-          <p className="text-[24px] font-semibold tabular-nums text-[var(--status-green)]">
+          <p className="text-[24px] font-semibold tabular-nums text-status-lime-text">
             {data.completedOrders}
           </p>
-          <p className="mt-1 text-[12px] text-[var(--label-2)]">Completed</p>
+          <p className="mt-1 text-[12px] text-text-secondary">Completed</p>
         </Card>
       </div>
 
@@ -276,14 +276,14 @@ export function CustomerHomePage() {
           <h2 className="text-[17px] font-semibold">Recent Orders</h2>
           <button
             onClick={() => navigate('/customer/orders')}
-            className="text-[14px] font-medium text-[var(--accent-text)] cursor-pointer"
+            className="text-[14px] font-medium text-status-blue-text cursor-pointer"
           >
             See All
           </button>
         </div>
         {data.recentOrders.length === 0 ? (
           <EmptyState
-            icon={<Package className="h-6 w-6" />}
+            icon={<RiBox3Line className="h-6 w-6" />}
             title="No orders yet"
             description="Browse the product catalogue to place your first wholesale order."
             action={<Button onClick={() => navigate('/customer/products')}>Browse Products</Button>}
@@ -294,7 +294,7 @@ export function CustomerHomePage() {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-[15px] font-semibold doc-code">{order.orderNumber}</p>
-                  <p className="text-[12px] text-[var(--label-2)]">
+                  <p className="text-[12px] text-text-secondary">
                     {new Date(order.createdAt).toLocaleDateString('en-IN')}
                   </p>
                 </div>
@@ -439,19 +439,19 @@ export function CustomerProductsPage() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--label-2)]" />
+          <RiSearchLine className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search products or SKU"
-            className="h-11 w-full rounded-full bg-[var(--bg-cell)] pl-10 pr-4 text-[14px] text-[var(--label)] placeholder:text-[var(--placeholder)] shadow-[var(--shadow-card)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+            placeholder="RiSearchLine products or SKU"
+            className="h-11 w-full rounded-full bg-background-primary-default pl-10 pr-4 text-[14px] text-text-primary placeholder:text-text-placeholder shadow-xs outline-none focus:ring-2 focus:ring-[var(--accent)]"
           />
         </div>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
           aria-label="Sort products"
-          className="h-11 rounded-full bg-[var(--bg-cell)] px-4 text-[13px] font-medium text-[var(--label)] shadow-[var(--shadow-card)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+          className="h-11 rounded-full bg-background-primary-default px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-[var(--accent)]"
         >
           <option value="name_asc">A–Z</option>
           <option value="price_asc">Price ↑</option>
@@ -465,8 +465,8 @@ export function CustomerProductsPage() {
           onClick={() => setCategoryId('')}
           className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
             categoryId === ''
-              ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
-              : 'bg-[var(--bg-cell)] text-[var(--label-2)]'
+              ? 'bg-text-primary text-background-primary-default'
+              : 'bg-background-primary-default text-text-secondary'
           }`}
         >
           All
@@ -477,8 +477,8 @@ export function CustomerProductsPage() {
             onClick={() => setCategoryId(c._id)}
             className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
               categoryId === c._id
-                ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
-                : 'bg-[var(--bg-cell)] text-[var(--label-2)]'
+                ? 'bg-text-primary text-background-primary-default'
+                : 'bg-background-primary-default text-text-secondary'
             }`}
           >
             {c.name}
@@ -490,7 +490,7 @@ export function CustomerProductsPage() {
         <PageLoader />
       ) : products.length === 0 ? (
         <EmptyState
-          icon={<Package className="h-6 w-6" />}
+          icon={<RiBox3Line className="h-6 w-6" />}
           title="No products found"
           description="Try a different search term or category."
         />
@@ -500,7 +500,7 @@ export function CustomerProductsPage() {
             const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
             return (
               <Card key={p._id} onClick={() => openProduct(p)} className="flex gap-4 p-4">
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[var(--fill-2)]">
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-background-secondary-default">
                   {p.images[0]?.url ? (
                     <img
                       src={p.images[0].url}
@@ -508,18 +508,18 @@ export function CustomerProductsPage() {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <Package className="h-7 w-7 text-[var(--label-2)]" />
+                    <RiBox3Line className="h-7 w-7 text-text-secondary" />
                   )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col justify-between">
                   <div>
                     <p className="truncate text-[15px] font-semibold">{p.name}</p>
-                    <p className="text-[12px] text-[var(--label-2)]">
+                    <p className="text-[12px] text-text-secondary">
                       {p.brand ? `${p.brand} · ` : ''}
                       MOQ {p.minOrderQty} {p.unit}
                     </p>
                     {p.variants.length > 0 && (
-                      <p className="mt-0.5 text-[11px] font-medium text-[var(--accent-text)]">
+                      <p className="mt-0.5 text-[11px] font-medium text-status-blue-text">
                         {p.variants.filter((v) => v.isActive).length} variants
                       </p>
                     )}
@@ -527,7 +527,7 @@ export function CustomerProductsPage() {
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-[15px] font-bold">
                       <Money paise={displayPrice} />
-                      <span className="text-[11px] font-normal text-[var(--label-2)]">
+                      <span className="text-[11px] font-normal text-text-secondary">
                         /{p.unit}
                       </span>
                     </span>
@@ -547,10 +547,10 @@ export function CustomerProductsPage() {
         <div className="fixed bottom-20 left-1/2 z-20 w-[92%] max-w-md -translate-x-1/2">
           <button
             onClick={() => setCartOpen(true)}
-            className="flex min-h-[52px] w-full items-center justify-between rounded-[16px] bg-[var(--accent-fill)] px-5 text-white shadow-lg cursor-pointer"
+            className="flex min-h-[52px] w-full items-center justify-between rounded-[16px] bg-text-primary px-5 text-white shadow-lg cursor-pointer"
           >
             <span className="flex items-center gap-2 text-[15px] font-semibold">
-              <ShoppingCart className="h-4 w-4" />
+              <RiShoppingCart2Line className="h-4 w-4" />
               {cart.length} {cart.length === 1 ? 'item' : 'items'}
             </span>
             <span className="text-[15px] font-bold">
@@ -575,10 +575,10 @@ export function CustomerProductsPage() {
                 className="h-48 w-full rounded-[14px] object-cover"
               />
             )}
-            <p className="text-[14px] text-[var(--label-2)]">
+            <p className="text-[14px] text-text-secondary">
               {selectedProduct.description || 'Wholesale supply item from Kalaa Enterprise.'}
             </p>
-            <p className="text-[12px] text-[var(--label-2)]">
+            <p className="text-[12px] text-text-secondary">
               SKU: {selectedProduct.sku} · Unit: {selectedProduct.unit}
             </p>
 
@@ -597,12 +597,12 @@ export function CustomerProductsPage() {
                         }}
                         className={`rounded-[12px] border p-2.5 text-left cursor-pointer ${
                           selectedVariantId === v._id
-                            ? 'border-[var(--accent-fill)] bg-[var(--accent-soft)]'
-                            : 'border-[var(--separator)] bg-[var(--bg-cell)]'
+                            ? 'border-[var(--accent-fill)] bg-status-blue-background'
+                            : 'border-separator-border bg-background-primary-default'
                         }`}
                       >
                         <p className="text-[13px] font-semibold">{v.label}</p>
-                        <p className="text-[12px] text-[var(--label-2)]">
+                        <p className="text-[12px] text-text-secondary">
                           <Money paise={v.wholesalePricePaise || v.sellingPricePaise} />
                         </p>
                       </button>
@@ -611,27 +611,27 @@ export function CustomerProductsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-between rounded-[14px] bg-[var(--fill-2)] p-3">
+            <div className="flex items-center justify-between rounded-[14px] bg-background-secondary-default p-3">
               <span className="text-[14px] font-medium">Quantity ({selectedProduct.unit})</span>
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setQty((n) => Math.max(1, n - 1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-cell)] cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-background-primary-default cursor-pointer"
                 >
-                  <Minus className="h-4 w-4" />
+                  <RiSubtractLine className="h-4 w-4" />
                 </button>
                 <input
                   type="number"
                   min={1}
                   value={qty}
                   onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-16 rounded-[8px] bg-[var(--bg-cell)] py-1 text-center text-[15px] font-semibold tabular-nums"
+                  className="w-16 rounded-[8px] bg-background-primary-default py-1 text-center text-[15px] font-semibold tabular-nums"
                 />
                 <button
                   onClick={() => setQty((n) => n + 1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-cell)] cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-background-primary-default cursor-pointer"
                 >
-                  <Plus className="h-4 w-4" />
+                  <RiAddLine className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -651,10 +651,10 @@ export function CustomerProductsPage() {
       {/* Cart & Checkout Sheet */}
       <Sheet open={cartOpen} onClose={() => setCartOpen(false)} title="Your Order Cart">
         {cart.length === 0 ? (
-          <p className="py-8 text-center text-[14px] text-[var(--label-2)]">Your cart is empty.</p>
+          <p className="py-8 text-center text-[14px] text-text-secondary">Your cart is empty.</p>
         ) : (
           <div className="space-y-4">
-            <div className="divide-y divide-[var(--separator)]">
+            <div className="divide-y divide-separator-border">
               {cart.map((item) => (
                 <div key={item.key} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0 flex-1">
@@ -662,7 +662,7 @@ export function CustomerProductsPage() {
                       {item.name}
                       {item.variantLabel ? ` · ${item.variantLabel}` : ''}
                     </p>
-                    <p className="text-[12px] text-[var(--label-2)]">
+                    <p className="text-[12px] text-text-secondary">
                       <Money paise={item.unitPricePaise} /> / {item.unit}
                     </p>
                   </div>
@@ -670,9 +670,9 @@ export function CustomerProductsPage() {
                     <button
                       onClick={() => updateCartQty(item.key, item.quantity - 1)}
                       aria-label={`Decrease quantity of ${item.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--fill-2)] transition-colors hover:bg-[var(--fill-hover)] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default transition-colors hover:bg-background-secondary-hover cursor-pointer"
                     >
-                      <Minus className="h-3.5 w-3.5" />
+                      <RiSubtractLine className="h-3.5 w-3.5" />
                     </button>
                     <span className="w-8 text-center text-[14px] font-medium tabular-nums">
                       {item.quantity}
@@ -680,16 +680,16 @@ export function CustomerProductsPage() {
                     <button
                       onClick={() => updateCartQty(item.key, item.quantity + 1)}
                       aria-label={`Increase quantity of ${item.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--fill-2)] transition-colors hover:bg-[var(--fill-hover)] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default transition-colors hover:bg-background-secondary-hover cursor-pointer"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <RiAddLine className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => removeFromCart(item.key)}
                       aria-label={`Remove ${item.name} from cart`}
-                      className="ml-1 rounded-[var(--radius-sm)] p-1.5 text-[var(--status-red)] transition-colors hover:bg-[var(--status-red-bg)] cursor-pointer"
+                      className="ml-1 rounded-lg p-1.5 text-status-rose-text transition-colors hover:bg-status-rose-background cursor-pointer"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <RiDeleteBinLine className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -703,12 +703,12 @@ export function CustomerProductsPage() {
               onChange={(e) => setOrderNotes(e.target.value)}
             />
 
-            <div className="rounded-[14px] bg-[var(--fill-2)] p-3.5">
+            <div className="rounded-[14px] bg-background-secondary-default p-3.5">
               <div className="flex items-center justify-between text-[16px] font-bold">
                 <span>Order Total</span>
                 <Money paise={cartTotalPaise} />
               </div>
-              <p className="mt-1 text-[12px] text-[var(--label-2)]">
+              <p className="mt-1 text-[12px] text-text-secondary">
                 Prices are subject to final confirmation by Kalaa Enterprise.
               </p>
             </div>
@@ -785,7 +785,7 @@ export function CustomerOrdersPage() {
       <h1 className="px-1 text-[22px] font-bold">My Orders</h1>
       {orders.length === 0 ? (
         <EmptyState
-          icon={<ClipboardList className="h-6 w-6" />}
+          icon={<RiFileList3Line className="h-6 w-6" />}
           title="No orders yet"
           description="Your order history will appear here once you place an order."
         />
@@ -795,7 +795,7 @@ export function CustomerOrdersPage() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-[15px] font-semibold tabular-nums">{o.orderNumber}</p>
-                <p className="text-[12px] text-[var(--label-2)]">
+                <p className="text-[12px] text-text-secondary">
                   {new Date(o.createdAt).toLocaleString('en-IN')}
                 </p>
               </div>
@@ -814,7 +814,7 @@ export function CustomerOrdersPage() {
                   {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
                 </Badge>
               </div>
-              <ChevronRight className="h-4 w-4 text-[var(--label-2)]" />
+              <RiArrowRightSLine className="h-4 w-4 text-text-secondary" />
             </div>
           </Card>
         ))
@@ -835,7 +835,7 @@ export function CustomerOrdersPage() {
                 {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
               </Badge>
             </div>
-            <div className="divide-y divide-[var(--separator)] rounded-[14px] bg-[var(--fill-2)] px-3.5">
+            <div className="divide-y divide-separator-border rounded-[14px] bg-background-secondary-default px-3.5">
               {detail.items.map((item) => (
                 <div key={item._id} className="py-3">
                   <div className="flex justify-between gap-2">
@@ -849,7 +849,7 @@ export function CustomerOrdersPage() {
                       <Money paise={item.lineTotalPaise} />
                     </p>
                   </div>
-                  <p className="mt-1 text-[12px] text-[var(--label-2)] tabular-nums">
+                  <p className="mt-1 text-[12px] text-text-secondary tabular-nums">
                     Ordered: {item.orderedQty} · Delivered: {item.deliveredQty} · Remaining:{' '}
                     {item.remainingQty} {item.productSnapshot.unit}
                   </p>
@@ -871,7 +871,7 @@ export function CustomerOrdersPage() {
                   )
                 }
               >
-                <Download className="h-4 w-4" /> Download Invoice ({detail.invoice.invoiceNumber})
+                <RiDownloadLine className="h-4 w-4" /> RiDownloadLine Invoice ({detail.invoice.invoiceNumber})
               </Button>
             )}
             {detail.order.status === 'NEW_ORDER' && (
@@ -945,25 +945,25 @@ export function CustomerPaymentsPage() {
       <Card className="p-5">
         <div className="grid grid-cols-3 gap-3 text-center">
           <div>
-            <p className="text-[11px] text-[var(--label-2)]">Total Billing</p>
+            <p className="text-[11px] text-text-secondary">Total Billing</p>
             <p className="mt-1 text-[14px] font-bold">
               <Money paise={data.summary.totalBilledPaise} compact />
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-[var(--label-2)]">Total Paid</p>
-            <p className="mt-1 text-[14px] font-bold text-[var(--status-green)]">
+            <p className="text-[11px] text-text-secondary">Total Paid</p>
+            <p className="mt-1 text-[14px] font-bold text-status-lime-text">
               <Money paise={data.summary.totalPaidPaise} compact />
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-[var(--label-2)]">Outstanding</p>
-            <p className="mt-1 text-[14px] font-bold text-[var(--status-red)]">
+            <p className="text-[11px] text-text-secondary">Outstanding</p>
+            <p className="mt-1 text-[14px] font-bold text-status-rose-text">
               <Money paise={Math.max(0, data.summary.outstandingPaise)} compact />
             </p>
           </div>
         </div>
-        <p className="mt-3 text-center text-[11px] text-[var(--label-2)]">
+        <p className="mt-3 text-center text-[11px] text-text-secondary">
           Read-only financial statement maintained by Kalaa Enterprise.
         </p>
       </Card>
@@ -973,7 +973,7 @@ export function CustomerPaymentsPage() {
         <h2 className="px-1 text-[17px] font-semibold">Invoices</h2>
         {data.invoices.length === 0 ? (
           <Card>
-            <p className="text-center text-[14px] text-[var(--label-2)]">No invoices issued yet.</p>
+            <p className="text-center text-[14px] text-text-secondary">No invoices issued yet.</p>
           </Card>
         ) : (
           data.invoices.map((inv) => (
@@ -981,7 +981,7 @@ export function CustomerPaymentsPage() {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-[15px] font-semibold tabular-nums">{inv.invoiceNumber}</p>
-                  <p className="text-[12px] text-[var(--label-2)]">
+                  <p className="text-[12px] text-text-secondary">
                     {new Date(inv.issuedAt).toLocaleDateString('en-IN')}
                   </p>
                 </div>
@@ -989,22 +989,22 @@ export function CustomerPaymentsPage() {
                   <Badge tone={orderStatusTone(inv.status)}>{inv.status}</Badge>
                 </div>
               </div>
-              <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-[var(--separator)] pt-2.5 text-[12px]">
+              <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-separator-border pt-2.5 text-[12px]">
                 <div>
-                  <span className="text-[var(--label-2)]">Amount</span>
+                  <span className="text-text-secondary">Amount</span>
                   <p className="font-semibold">
                     <Money paise={inv.grandTotalPaise} />
                   </p>
                 </div>
                 <div>
-                  <span className="text-[var(--label-2)]">Paid</span>
-                  <p className="font-semibold text-[var(--status-green)]">
+                  <span className="text-text-secondary">Paid</span>
+                  <p className="font-semibold text-status-lime-text">
                     <Money paise={inv.amountPaidPaise} />
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-[var(--label-2)]">Balance</span>
-                  <p className="font-semibold text-[var(--status-red)]">
+                  <span className="text-text-secondary">Balance</span>
+                  <p className="font-semibold text-status-rose-text">
                     <Money paise={inv.outstandingPaise} />
                   </p>
                 </div>
@@ -1020,7 +1020,7 @@ export function CustomerPaymentsPage() {
                   )
                 }
               >
-                <Download className="h-3.5 w-3.5" /> Download PDF
+                <RiDownloadLine className="h-3.5 w-3.5" /> RiDownloadLine PDF
               </Button>
             </Card>
           ))
@@ -1032,30 +1032,30 @@ export function CustomerPaymentsPage() {
         <h2 className="px-1 text-[17px] font-semibold">Transaction History</h2>
         {data.ledger.length === 0 ? (
           <Card>
-            <p className="text-center text-[14px] text-[var(--label-2)]">No transactions yet.</p>
+            <p className="text-center text-[14px] text-text-secondary">No transactions yet.</p>
           </Card>
         ) : (
-          <Card className="divide-y divide-[var(--separator)] p-0">
+          <Card className="divide-y divide-separator-border p-0">
             {data.ledger.map((e) => (
               <div key={e._id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-[14px] font-semibold">{e.description}</p>
-                  <p className="text-[12px] text-[var(--label-2)]">
+                  <p className="text-[12px] text-text-secondary">
                     {e.refNumber} · {new Date(e.entryDate).toLocaleDateString('en-IN')}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
                   {e.debitPaise > 0 && (
-                    <p className="text-[14px] font-semibold text-[var(--status-red)]">
+                    <p className="text-[14px] font-semibold text-status-rose-text">
                       +<Money paise={e.debitPaise} />
                     </p>
                   )}
                   {e.creditPaise > 0 && (
-                    <p className="text-[14px] font-semibold text-[var(--status-green)]">
+                    <p className="text-[14px] font-semibold text-status-lime-text">
                       -<Money paise={e.creditPaise} />
                     </p>
                   )}
-                  <p className="text-[11px] text-[var(--label-2)]">
+                  <p className="text-[11px] text-text-secondary">
                     Bal: <Money paise={e.runningBalancePaise} />
                   </p>
                 </div>
@@ -1109,15 +1109,15 @@ export function CustomerProfilePage() {
       <h1 className="px-1 text-[20px] font-semibold tracking-[-0.01em] lg:text-[24px]">Account</h1>
 
       <Card className="space-y-2">
-        <p className="text-[12px] font-medium text-[var(--label-2)]">
+        <p className="text-[12px] font-medium text-text-secondary">
           Business account (read-only)
         </p>
         <p className="text-[18px] font-semibold">{user?.companyName}</p>
         <p className="text-[15px]">{user?.name}</p>
-        <p className="text-[14px] text-[var(--label-2)]">
+        <p className="text-[14px] text-text-secondary">
           ID: {user?.customerCode} · Mobile: {user?.mobile}
         </p>
-        <p className="pt-1 text-[12px] text-[var(--label-2)]">
+        <p className="pt-1 text-[12px] text-text-secondary">
           To change registered details, please contact Kalaa Enterprise.
         </p>
       </Card>
@@ -1125,15 +1125,15 @@ export function CustomerProfilePage() {
       <Card onClick={() => navigate('/customer/payments')} className="p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-grouped)] text-[var(--label)]">
-              <Wallet className="h-4 w-4" strokeWidth={1.75} />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-background-secondary-default text-text-primary">
+              <RiWallet3Line className="h-4 w-4" strokeWidth={1.75} />
             </div>
             <div>
               <p className="text-[14px] font-semibold leading-tight">Payment ledger</p>
-              <p className="text-[12px] text-[var(--label-2)]">Invoices, payments, and balance history</p>
+              <p className="text-[12px] text-text-secondary">Invoices, payments, and balance history</p>
             </div>
           </div>
-          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--label-2)]" />
+          <RiArrowRightSLine className="h-4 w-4 shrink-0 text-text-secondary" />
         </div>
       </Card>
 
@@ -1145,12 +1145,12 @@ export function CustomerProfilePage() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[15px] font-semibold">Appearance</p>
-            <p className="text-[13px] text-[var(--label-2)]">
+            <p className="text-[13px] text-text-secondary">
               {theme === 'light' ? 'Light theme' : 'Dark theme'}
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={toggleTheme}>
-            {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            {theme === 'light' ? <RiMoonLine className="h-4 w-4" /> : <RiSunLine className="h-4 w-4" />}
             {theme === 'light' ? 'Dark' : 'Light'}
           </Button>
         </div>
@@ -1183,15 +1183,15 @@ export function CustomerProfilePage() {
         <h2 className="px-1 text-[17px] font-semibold">Recent Notifications</h2>
         {notifs.length === 0 ? (
           <Card>
-            <p className="text-center text-[14px] text-[var(--label-2)]">No notifications yet.</p>
+            <p className="text-center text-[14px] text-text-secondary">No notifications yet.</p>
           </Card>
         ) : (
-          <Card className="divide-y divide-[var(--separator)] p-0">
+          <Card className="divide-y divide-separator-border p-0">
             {notifs.slice(0, 15).map((n) => (
               <div key={n._id} className="px-4 py-3">
                 <p className="text-[14px] font-semibold">{n.title}</p>
-                <p className="mt-0.5 text-[13px] text-[var(--label-2)]">{n.body}</p>
-                <p className="mt-1 text-[11px] text-[var(--label-2)]">
+                <p className="mt-0.5 text-[13px] text-text-secondary">{n.body}</p>
+                <p className="mt-1 text-[11px] text-text-secondary">
                   {new Date(n.createdAt).toLocaleString('en-IN')}
                 </p>
               </div>
@@ -1201,7 +1201,7 @@ export function CustomerProfilePage() {
       </div>
 
       <Button variant="danger" className="w-full" onClick={logout}>
-        <LogOut className="h-4 w-4" /> Sign Out
+        <RiLogoutBoxRLine className="h-4 w-4" /> Sign Out
       </Button>
     </div>
   );

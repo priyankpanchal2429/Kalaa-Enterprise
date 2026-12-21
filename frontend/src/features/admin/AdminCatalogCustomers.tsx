@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Package, Users, Upload, KeyRound, Archive, Check, X, MonitorSmartphone } from 'lucide-react';
+import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine } from '@remixicon/react';
 import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
@@ -222,17 +222,17 @@ export function AdminProductsPage() {
         <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Products ({products.length})</h1>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
-            <Plus className="h-4 w-4" /> Category
+            <RiAddLine className="h-4 w-4" /> Category
           </Button>
           <Button size="sm" onClick={openNewProduct}>
-            <Plus className="h-4 w-4" /> Product
+            <RiAddLine className="h-4 w-4" /> Product
           </Button>
         </div>
       </div>
 
       {products.length === 0 ? (
         <EmptyState
-          icon={<Package className="h-6 w-6" />}
+          icon={<RiBox3Line className="h-6 w-6" />}
           title="No products yet"
           description="Add a category and product to start building your catalogue."
         />
@@ -242,21 +242,21 @@ export function AdminProductsPage() {
             <Card key={p._id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 gap-3">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[var(--fill-2)]">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-background-secondary-default">
                     {p.images[0]?.url ? (
                       <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
                     ) : (
-                      <Package className="h-6 w-6 text-[var(--label-2)]" />
+                      <RiBox3Line className="h-6 w-6 text-text-secondary" />
                     )}
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-[15px] font-bold">{p.name}</p>
-                    <p className="text-[12px] text-[var(--label-2)]">
+                    <p className="text-[12px] text-text-secondary">
                       SKU: {p.sku} · Stock: {p.stockQty} {p.unit}
                     </p>
                     <p className="mt-0.5 text-[14px] font-semibold">
                       <Money paise={p.wholesalePricePaise} />
-                      <span className="text-[11px] font-normal text-[var(--label-2)]"> wholesale</span>
+                      <span className="text-[11px] font-normal text-text-secondary"> wholesale</span>
                     </p>
                   </div>
                 </div>
@@ -268,8 +268,8 @@ export function AdminProductsPage() {
                 <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
                   Edit
                 </Button>
-                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-[var(--fill-2)] px-3 text-[13px] font-semibold">
-                  <Upload className="h-3.5 w-3.5" /> Photo
+                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-background-secondary-default px-3 text-[13px] font-semibold">
+                  <RiUpload2Line className="h-3.5 w-3.5" /> Photo
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -280,7 +280,7 @@ export function AdminProductsPage() {
                 </label>
                 {p.isActive && (
                   <Button size="sm" variant="danger" onClick={() => archiveProduct(p._id)}>
-                    <Archive className="h-3.5 w-3.5" />
+                    <RiArchiveLine className="h-3.5 w-3.5" />
                   </Button>
                 )}
               </div>
@@ -496,7 +496,7 @@ export function AdminCustomersPage() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Customers</h1>
         <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" /> Add Customer
+          <RiAddLine className="h-4 w-4" /> Add Customer
         </Button>
       </div>
 
@@ -507,8 +507,8 @@ export function AdminCustomersPage() {
             onClick={() => setStatusFilter(s)}
             className={`shrink-0 rounded-full px-4 py-2 text-[12px] font-medium transition-colors cursor-pointer ${
               statusFilter === s
-                ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
-                : 'bg-[var(--bg-cell)] text-[var(--label-2)]'
+                ? 'bg-text-primary text-background-primary-default'
+                : 'bg-background-primary-default text-text-secondary'
             }`}
           >
             {s || 'All'}
@@ -519,7 +519,7 @@ export function AdminCustomersPage() {
       {loading ? (
         <PageLoader />
       ) : customers.length === 0 ? (
-        <EmptyState icon={<Users className="h-6 w-6" />} title="No customers found" />
+        <EmptyState icon={<RiGroupLine className="h-6 w-6" />} title="No customers found" />
       ) : (
         <div className="space-y-2.5">
           {customers.map((c) => (
@@ -527,34 +527,34 @@ export function AdminCustomersPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[15px] font-bold">{c.companyName}</p>
-                  <p className="text-[13px] text-[var(--label-2)]">
+                  <p className="text-[13px] text-text-secondary">
                     {c.name} · {c.mobile} · {c.customerCode}
                   </p>
                 </div>
                 <Badge tone={orderStatusTone(c.status)}>{c.status}</Badge>
               </div>
-              <div className="grid grid-cols-3 gap-2 rounded-[12px] bg-[var(--bg-grouped)] p-3 text-[12px]">
+              <div className="grid grid-cols-3 gap-2 rounded-[12px] bg-background-secondary-default p-3 text-[12px]">
                 <div>
-                  <span className="text-[var(--label-2)]">Billed</span>
+                  <span className="text-text-secondary">Billed</span>
                   <p className="font-semibold"><Money paise={c.cachedTotalBilledPaise} compact /></p>
                 </div>
                 <div>
-                  <span className="text-[var(--label-2)]">Paid</span>
-                  <p className="font-semibold text-[var(--status-green)]"><Money paise={c.cachedTotalPaidPaise} compact /></p>
+                  <span className="text-text-secondary">Paid</span>
+                  <p className="font-semibold text-status-lime-text"><Money paise={c.cachedTotalPaidPaise} compact /></p>
                 </div>
                 <div className="text-right">
-                  <span className="text-[var(--label-2)]">Due</span>
-                  <p className="font-semibold text-[var(--status-red)]"><Money paise={Math.max(0, c.cachedOutstandingPaise)} compact /></p>
+                  <span className="text-text-secondary">Due</span>
+                  <p className="font-semibold text-status-rose-text"><Money paise={Math.max(0, c.cachedOutstandingPaise)} compact /></p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 {c.status === 'PENDING' && (
                   <>
                     <Button size="sm" onClick={() => updateStatus(c._id, 'APPROVED')}>
-                      <Check className="h-3.5 w-3.5" /> Approve
+                      <RiCheckLine className="h-3.5 w-3.5" /> Approve
                     </Button>
                     <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'REJECTED')}>
-                      <X className="h-3.5 w-3.5" /> Reject
+                      <RiCloseLine className="h-3.5 w-3.5" /> Reject
                     </Button>
                   </>
                 )}
@@ -569,10 +569,10 @@ export function AdminCustomersPage() {
                   </Button>
                 )}
                 <Button size="sm" variant="secondary" onClick={() => setResetTarget(c)}>
-                  <KeyRound className="h-3.5 w-3.5" /> Reset Password
+                  <RiKey2Line className="h-3.5 w-3.5" /> Reset Password
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => openSessions(c)}>
-                  <MonitorSmartphone className="h-3.5 w-3.5" /> Sessions
+                  <RiComputerLine className="h-3.5 w-3.5" /> Sessions
                 </Button>
               </div>
             </Card>
@@ -606,16 +606,16 @@ export function AdminCustomersPage() {
       >
         <div className="space-y-3">
           {customerSessions.length === 0 ? (
-            <p className="py-4 text-center text-[14px] text-[var(--label-2)]">
+            <p className="py-4 text-center text-[14px] text-text-secondary">
               No active device sessions.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--separator)] rounded-[var(--radius-md)] bg-[var(--bg-cell)] px-4">
+            <div className="divide-y divide-separator-border rounded-xl bg-background-primary-default px-4">
               {customerSessions.map((s) => (
                 <div key={s.sessionId} className="flex items-center justify-between gap-3 py-3">
                   <div>
                     <p className="text-[14px] font-medium">{s.deviceLabel}</p>
-                    <p className="text-[12px] text-[var(--label-2)] tabular-nums">
+                    <p className="text-[12px] text-text-secondary tabular-nums">
                       Last active {new Date(s.lastActiveAt).toLocaleString('en-IN')}
                     </p>
                   </div>

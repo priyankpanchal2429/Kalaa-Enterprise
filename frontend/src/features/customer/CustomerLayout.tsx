@@ -1,25 +1,29 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-  Home,
-  Package,
-  ClipboardList,
-  User,
-  ShoppingCart,
-  Bell,
-  LogOut,
-  Moon,
-  Sun,
-} from 'lucide-react';
-import { useApp } from '../../contexts/AppContext';
-import { BrandLockup } from '../../components/BrandLogo';
-import { useAppManifest } from '../../lib/useAppManifest';
-import { isIosDevice, isStandalonePwa } from '../../lib/push';
+  RiBox3Line,
+  RiFileList3Line,
+  RiHome4Line,
+  RiLogoutBoxRLine,
+  RiMoonLine,
+  RiNotification3Line,
+  RiShoppingCart2Line,
+  RiSunLine,
+  RiUser3Line,
+  RiWallet3Line,
+} from '@remixicon/react';
+import { useApp } from '@/contexts/AppContext';
+import { BrandLockup } from '@/components/BrandLogo';
+import { Counter } from '@/components/base/badges/counter';
+import { ThemeToggle } from '@/components/application/theme/theme-toggle';
+import { useAppManifest } from '@/lib/useAppManifest';
+import { cx } from '@/utils/cx';
 
 const navItems = [
-  { to: '/customer', label: 'Home', icon: Home, end: true },
-  { to: '/customer/products', label: 'Products', icon: Package },
-  { to: '/customer/orders', label: 'Orders', icon: ClipboardList },
-  { to: '/customer/profile', label: 'Account', icon: User },
+  { to: '/customer', label: 'Home', icon: RiHome4Line, end: true },
+  { to: '/customer/products', label: 'Products', icon: RiBox3Line },
+  { to: '/customer/orders', label: 'Orders', icon: RiFileList3Line },
+  { to: '/customer/payments', label: 'Ledger', icon: RiWallet3Line },
+  { to: '/customer/profile', label: 'Account', icon: RiUser3Line },
 ];
 
 export function CustomerLayout() {
@@ -27,13 +31,12 @@ export function CustomerLayout() {
   const { user, cart, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const cartCount = cart.length;
-  const isIosStandalone = isIosDevice() && isStandalonePwa();
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-grouped)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col sticky top-0 h-dvh border-r border-[var(--separator)] bg-[var(--bg-grouped)] px-4 py-6">
-        <div className="mb-8 px-1">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background-full lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
+      {/* Desktop BoardUI Sidebar */}
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-separator-border bg-background-primary-default px-3.5 py-5 lg:flex">
+        <div className="mb-6 px-1.5">
           <BrandLockup size="md" />
         </div>
 
@@ -44,86 +47,89 @@ export function CustomerLayout() {
               to={to}
               end={end}
               className={({ isActive }) =>
-                `flex h-11 items-center gap-3 rounded-full px-4 text-[14px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                cx(
+                  'flex h-10 items-center justify-between rounded-xl px-3 text-body-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
                   isActive
-                    ? 'bg-[var(--accent-fill)] text-[var(--accent-fg)]'
-                    : 'text-[var(--label-2)] hover:bg-[var(--bg-cell)] hover:text-[var(--label)]'
-                }`
+                    ? 'bg-background-secondary-default text-text-primary font-semibold'
+                    : 'text-text-secondary hover:bg-background-primary-hover hover:text-text-primary',
+                )
               }
             >
-              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.7} />
-              <span>{label}</span>
+              <span className="flex items-center gap-2.5">
+                <Icon className="h-[18px] w-[18px] shrink-0" />
+                <span>{label}</span>
+              </span>
             </NavLink>
           ))}
         </nav>
 
-        <div className="space-y-2 border-t border-[var(--separator)] pt-4">
+        <div className="space-y-2 border-t border-separator-border pt-4">
           <button
             onClick={() => navigate('/customer/products?cart=open')}
-            className="flex h-11 w-full items-center justify-between rounded-full bg-[var(--bg-cell)] px-4 text-[13px] font-medium text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] cursor-pointer"
+            className="flex h-10 w-full items-center justify-between rounded-xl border border-border-default bg-background-secondary-default px-3 text-body-medium text-text-primary transition-colors hover:bg-background-secondary-hover cursor-pointer"
           >
-            <span className="flex items-center gap-2.5">
-              <ShoppingCart className="h-4 w-4 text-[var(--label-2)]" strokeWidth={1.7} />
+            <span className="flex items-center gap-2">
+              <RiShoppingCart2Line className="h-4 w-4 text-foreground-icon-secondary" />
               Cart
             </span>
-            <span className="doc-code text-[12px] text-[var(--label-2)]">{cartCount}</span>
+            <Counter color="neutral">{cartCount}</Counter>
           </button>
 
-          <button
-            onClick={toggleTheme}
-            className="flex h-10 w-full items-center gap-3 rounded-full px-4 text-[13px] font-medium text-[var(--label-2)] transition-colors hover:bg-[var(--bg-cell)] hover:text-[var(--label)] cursor-pointer"
-          >
-            {theme === 'light' ? (
-              <Moon className="h-4 w-4" strokeWidth={1.7} />
-            ) : (
-              <Sun className="h-4 w-4" strokeWidth={1.7} />
-            )}
-            <span>{theme === 'light' ? 'Dark theme' : 'Light theme'}</span>
-          </button>
+          <div className="flex items-center justify-between px-3 py-1">
+            <span className="text-footnote-medium text-text-secondary">Appearance</span>
+            <ThemeToggle />
+          </div>
 
-          <div className="px-4 pt-2">
-            <p className="truncate text-[13px] font-semibold text-[var(--label)]">
+          <div className="rounded-xl bg-background-secondary-default px-3 py-2.5">
+            <p className="truncate text-footnote-semibold text-text-primary">
               {user?.companyName || user?.name}
             </p>
-            <p className="doc-code truncate text-[12px] text-[var(--label-muted)]">
+            <p className="doc-code truncate text-caption-1-regular text-text-tertiary">
               {user?.customerCode || user?.mobile}
             </p>
           </div>
 
           <button
             onClick={logout}
-            className="flex h-10 w-full items-center gap-3 rounded-full px-4 text-[13px] font-medium text-[var(--status-red)] transition-colors hover:bg-[var(--status-red-bg)] cursor-pointer"
+            className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-footnote-medium text-status-rose-text transition-colors hover:bg-status-rose-background cursor-pointer"
           >
-            <LogOut className="h-4 w-4" strokeWidth={1.7} />
+            <RiLogoutBoxRLine className="h-4 w-4" />
             <span>Sign out</span>
           </button>
         </div>
       </aside>
 
-      {/* Mobile PWA Header — fixed flex sibling so iOS never scrolls it under the Dynamic Island */}
-      <header
-        className={`mobile-app-header z-30 shrink-0 border-b border-[var(--separator)] bg-[var(--bg-grouped)] lg:hidden ${
-          isIosStandalone ? 'pwa-ios-header' : 'pt-safe'
-        }`}
-      >
+      {/* Mobile PWA Header */}
+      <header className="pt-safe z-30 shrink-0 border-b border-separator-border bg-background-primary-default lg:hidden">
         <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 py-2">
           <BrandLockup size="sm" />
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              onClick={toggleTheme}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-background-secondary-default text-text-primary transition-colors hover:bg-background-secondary-hover cursor-pointer"
+              aria-label="Toggle theme"
+            >
+              {theme === 'light' ? (
+                <RiMoonLine className="h-4 w-4" />
+              ) : (
+                <RiSunLine className="h-4 w-4" />
+              )}
+            </button>
             <button
               onClick={() => navigate('/customer/profile?tab=notifications')}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-background-secondary-default text-text-primary transition-colors hover:bg-background-secondary-hover cursor-pointer"
               aria-label="Open notifications"
             >
-              <Bell className="h-[17px] w-[17px]" strokeWidth={1.75} />
+              <RiNotification3Line className="h-4 w-4" />
             </button>
             <button
               onClick={() => navigate('/customer/products?cart=open')}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-cell)] text-[var(--label)] transition-colors hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-background-secondary-default text-text-primary transition-colors hover:bg-background-secondary-hover cursor-pointer"
               aria-label={`Open cart (${cartCount} items)`}
             >
-              <ShoppingCart className="h-[17px] w-[17px]" strokeWidth={1.75} />
+              <RiShoppingCart2Line className="h-4 w-4" />
               {cartCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--status-red)] px-1 text-[11px] font-semibold text-white tabular-nums">
+                <span className="absolute -right-1 -top-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-status-rose-text px-1 text-[10px] font-semibold text-white tabular-nums">
                   {cartCount}
                 </span>
               )}
@@ -137,35 +143,39 @@ export function CustomerLayout() {
         <Outlet />
       </main>
 
-      {/* Floating Pill Mobile Bottom Navigation with clean bottom fade veil */}
-      <div className="pwa-dock-veil pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center pb-safe lg:hidden">
-        <nav
-          aria-label="Mobile navigation"
-          className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--separator)] bg-[var(--bg-grouped)] p-1 shadow-[var(--shadow-dock)]"
-        >
-          {navItems.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `flex h-10 items-center justify-center gap-1.5 rounded-full text-[12px] font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'bg-[var(--accent-fill)] px-4 text-[var(--accent-fg)]'
-                    : 'w-10 text-[var(--label-2)] hover:text-[var(--label)]'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
-                  {isActive && <span>{label}</span>}
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-      </div>
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-separator-border bg-background-primary-default/95 px-2 pt-1.5 backdrop-blur-md lg:hidden"
+      >
+        {navItems.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              cx(
+                'flex flex-col items-center justify-center gap-0.5 py-1 text-[10.5px] font-medium transition-colors',
+                isActive ? 'text-text-primary font-semibold' : 'text-text-tertiary',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span
+                  className={cx(
+                    'flex h-7 w-11 items-center justify-center rounded-full transition-colors',
+                    isActive && 'bg-background-secondary-default',
+                  )}
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                </span>
+                <span>{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }

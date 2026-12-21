@@ -1,11 +1,18 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sun, Moon, CheckCircle2, Package, Wallet, ClipboardList } from 'lucide-react';
-import { Button, Card, Input } from '../../components/ui';
-import { BrandLockup } from '../../components/BrandLogo';
-import { apiRequest } from '../../lib/api';
-import { useApp, type AuthUser } from '../../contexts/AppContext';
-import { useAppManifest } from '../../lib/useAppManifest';
+import {
+  RiBox3Line,
+  RiCheckboxCircleLine,
+  RiFileList3Line,
+  RiWallet3Line,
+} from '@remixicon/react';
+import { Button, Card, Input } from '@/components/ui';
+import { BrandLockup } from '@/components/BrandLogo';
+import { ThemeToggle } from '@/components/application/theme/theme-toggle';
+import { apiRequest } from '@/lib/api';
+import { useApp, type AuthUser } from '@/contexts/AppContext';
+import { useAppManifest } from '@/lib/useAppManifest';
+import { cx } from '@/utils/cx';
 
 export function WelcomeAuthPage({
   defaultMode = 'customer-login',
@@ -14,7 +21,7 @@ export function WelcomeAuthPage({
 }) {
   useAppManifest('customer');
   const [mode, setMode] = useState<'customer-login' | 'register' | 'registered'>(defaultMode);
-  const { setSession, toast, theme, toggleTheme } = useApp();
+  const { setSession, toast } = useApp();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
@@ -67,78 +74,78 @@ export function WelcomeAuthPage({
   };
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-grouped)] lg:grid lg:grid-cols-2">
+    <div className="min-h-dvh bg-background-full lg:grid lg:grid-cols-2">
       {/* Desktop Brand Column */}
-      <aside className="hidden lg:flex lg:flex-col lg:justify-between border-r border-[var(--separator)] bg-[var(--bg-cell)] p-12">
+      <aside className="hidden border-r border-separator-border bg-background-primary-default p-12 lg:flex lg:flex-col lg:justify-between">
         <BrandLockup size="md" />
 
         <div className="max-w-md space-y-8">
           <div className="space-y-3">
-            <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-[var(--label)]">
+            <h1 className="text-title-1-semibold text-text-primary">
               Wholesale ordering and account ledger in one place
             </h1>
-            <p className="text-[15px] leading-relaxed text-[var(--label-2)]">
+            <p className="text-body-regular text-text-secondary">
               Browse active stock, place repeat orders, track partial deliveries, and view verified
               invoices and balances in Indian rupees.
             </p>
           </div>
 
-          <div className="space-y-4 border-t border-[var(--separator)] pt-6">
+          <div className="space-y-4 border-t border-separator-border pt-6">
             <div className="flex items-start gap-3">
-              <Package className="mt-0.5 h-5 w-5 shrink-0 text-[var(--label-2)]" strokeWidth={1.6} />
+              <RiBox3Line className="mt-0.5 h-5 w-5 shrink-0 text-foreground-icon-secondary" />
               <div>
-                <p className="text-[14px] font-medium text-[var(--label)]">Live wholesale catalogue</p>
-                <p className="text-[13px] text-[var(--label-2)]">Variants, minimum quantities, and admin-controlled rates</p>
+                <p className="text-body-medium text-text-primary">Live wholesale catalogue</p>
+                <p className="text-footnote-regular text-text-secondary">
+                  Variants, minimum quantities, and admin-controlled rates
+                </p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <ClipboardList className="mt-0.5 h-5 w-5 shrink-0 text-[var(--label-2)]" strokeWidth={1.6} />
+              <RiFileList3Line className="mt-0.5 h-5 w-5 shrink-0 text-foreground-icon-secondary" />
               <div>
-                <p className="text-[14px] font-medium text-[var(--label)]">Order and delivery tracking</p>
-                <p className="text-[13px] text-[var(--label-2)]">Real-time status updates and partial dispatch records</p>
+                <p className="text-body-medium text-text-primary">Order and delivery tracking</p>
+                <p className="text-footnote-regular text-text-secondary">
+                  Real-time status updates and partial dispatch records
+                </p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <Wallet className="mt-0.5 h-5 w-5 shrink-0 text-[var(--label-2)]" strokeWidth={1.6} />
+              <RiWallet3Line className="mt-0.5 h-5 w-5 shrink-0 text-foreground-icon-secondary" />
               <div>
-                <p className="text-[14px] font-medium text-[var(--label)]">Read-only payment ledger</p>
-                <p className="text-[13px] text-[var(--label-2)]">Downloadable GST invoices and auditable balance history</p>
+                <p className="text-body-medium text-text-primary">Read-only payment ledger</p>
+                <p className="text-footnote-regular text-text-secondary">
+                  Downloadable GST invoices and auditable balance history
+                </p>
               </div>
             </div>
           </div>
         </div>
 
-        <p className="doc-code text-[12px] text-[var(--label-muted)]">INR · Kalaa Enterprise</p>
+        <p className="doc-code text-caption-1-medium text-text-tertiary">INR · Kalaa Enterprise</p>
       </aside>
 
       {/* Auth Form Column */}
       <div className="app-gutter flex min-h-dvh flex-col py-6 pt-safe pb-safe">
         <div className="mx-auto flex w-full max-w-md justify-end">
-          <button
-            onClick={toggleTheme}
-            className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--bg-cell)] text-[var(--label-2)] shadow-[var(--shadow-card)] transition-colors hover:bg-[var(--fill-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
-            aria-label="Toggle color theme"
-          >
-            {theme === 'light' ? (
-              <Moon className="h-[18px] w-[18px]" strokeWidth={1.6} />
-            ) : (
-              <Sun className="h-[18px] w-[18px]" strokeWidth={1.6} />
-            )}
-          </button>
+          <ThemeToggle />
         </div>
 
         <div className="mx-auto my-auto w-full max-w-md py-6">
-          {/* Mobile Brand Header */}
           <div className="mb-8 lg:hidden">
             <BrandLockup size="lg" align="center" />
           </div>
 
           {mode === 'registered' ? (
             <Card className="p-6 text-center">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-[var(--status-green)]" strokeWidth={1.6} />
-              <h2 className="mt-3 text-[18px] font-semibold">Registration submitted</h2>
-              <p className="mt-2 text-[14px] leading-relaxed text-[var(--label-2)]">
-                Your account for <strong className="font-medium text-[var(--label)]">{companyName}</strong> is pending approval by Kalaa Enterprise. Once approved, sign in with your mobile number and password.
+              <RiCheckboxCircleLine className="mx-auto h-10 w-10 text-status-lime-text" />
+              <h2 className="mt-3 text-title-3-semibold text-text-primary">
+                Registration submitted
+              </h2>
+              <p className="mt-2 text-body-regular text-text-secondary">
+                Your account for{' '}
+                <strong className="font-semibold text-text-primary">{companyName}</strong> is
+                pending approval by Kalaa Enterprise. Once approved, sign in with your mobile
+                number and password.
               </p>
               <Button
                 className="mt-6 w-full"
@@ -153,18 +160,19 @@ export function WelcomeAuthPage({
             </Card>
           ) : (
             <Card className="p-6">
-              <div className="mb-6 grid grid-cols-2 rounded-[var(--radius-md)] bg-[var(--fill-2)] p-1">
+              <div className="mb-6 grid grid-cols-2 rounded-xl border border-border-default bg-background-secondary-default p-1">
                 <button
                   type="button"
                   onClick={() => {
                     setError('');
                     setMode('customer-login');
                   }}
-                  className={`h-9 rounded-[var(--radius-sm)] text-[14px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer ${
+                  className={cx(
+                    'h-9 rounded-lg text-body-medium transition-colors duration-150 cursor-pointer',
                     mode === 'customer-login'
-                      ? 'bg-[var(--bg-cell)] text-[var(--label)] shadow-sm'
-                      : 'text-[var(--label-2)] hover:text-[var(--label)]'
-                  }`}
+                      ? 'bg-background-primary-default text-text-primary shadow-xs'
+                      : 'text-text-secondary hover:text-text-primary',
+                  )}
                 >
                   Sign in
                 </button>
@@ -174,11 +182,12 @@ export function WelcomeAuthPage({
                     setError('');
                     setMode('register');
                   }}
-                  className={`h-9 rounded-[var(--radius-sm)] text-[14px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer ${
+                  className={cx(
+                    'h-9 rounded-lg text-body-medium transition-colors duration-150 cursor-pointer',
                     mode === 'register'
-                      ? 'bg-[var(--bg-cell)] text-[var(--label)] shadow-sm'
-                      : 'text-[var(--label-2)] hover:text-[var(--label)]'
-                  }`}
+                      ? 'bg-background-primary-default text-text-primary shadow-xs'
+                      : 'text-text-secondary hover:text-text-primary',
+                  )}
                 >
                   Register
                 </button>
@@ -187,7 +196,7 @@ export function WelcomeAuthPage({
               {error && (
                 <div
                   role="alert"
-                  className="mb-4 rounded-[var(--radius-sm)] bg-[var(--status-red-bg)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--status-red)]"
+                  className="mb-4 rounded-xl bg-status-rose-background px-3.5 py-2.5 text-footnote-medium text-status-rose-text"
                 >
                   {error}
                 </div>
@@ -266,7 +275,7 @@ export function WelcomeAuthPage({
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
                   />
-                  <p className="text-[12px] leading-relaxed text-[var(--label-2)]">
+                  <p className="text-caption-1-regular text-text-secondary">
                     Admin approval is required before sign in is enabled. Profile details can only be
                     updated by Kalaa Enterprise after registration.
                   </p>
@@ -275,7 +284,6 @@ export function WelcomeAuthPage({
                   </Button>
                 </form>
               )}
-
             </Card>
           )}
         </div>
