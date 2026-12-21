@@ -271,7 +271,7 @@ export function AdminDashboardPage() {
               />
             ) : (
               <>
-                <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-background-primary-default shadow-xs lg:block">
+                <div className="hidden overflow-hidden rounded-[20px] bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
                   <table className="w-full text-left text-[14px]">
                     <thead className="border-b border-separator-border text-[12px] font-medium text-text-secondary">
                       <tr>
@@ -282,7 +282,7 @@ export function AdminDashboardPage() {
                         <th className="px-5 py-3.5 text-right">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-separator-border bg-background-primary-default">
+                    <tbody className="divide-y divide-separator-border">
                       {stats.recentOrders.map((order) => (
                         <tr
                           key={order._id}

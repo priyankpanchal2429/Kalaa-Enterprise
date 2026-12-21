@@ -682,7 +682,7 @@ export function CustomerProductsPage() {
 
       {/* Floating Cart Bar */}
       {cart.length > 0 && (
-        <div className="fixed bottom-20 left-1/2 z-20 w-[92%] max-w-md -translate-x-1/2">
+        <div className="fixed bottom-24 left-1/2 z-20 w-[92%] max-w-md -translate-x-1/2 lg:bottom-6">
           <button
             onClick={() => setCartOpen(true)}
             className="flex min-h-[52px] w-full items-center justify-between rounded-[16px] bg-text-primary px-5 text-white shadow-lg cursor-pointer"

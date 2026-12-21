@@ -139,12 +139,12 @@ export function CustomerOrderDetailPage() {
   timeline.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="w-full space-y-4">
       <div className="flex items-center justify-between">
         <button
           onClick={() => navigate('/customer/orders')}
           aria-label="Back to orders"
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-background-primary-default text-text-primary transition-colors hover:bg-background-primary-hover cursor-pointer"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--fintech-surface)] text-text-primary shadow-[var(--fintech-card-shadow)] transition-transform active:scale-95 cursor-pointer"
         >
           <RiArrowLeftLine className="h-4 w-4" />
         </button>

@@ -405,7 +405,7 @@ export function InfoSection({
         {icon}
         <span>{title}</span>
       </div>
-      <div className="divide-y divide-separator-border rounded-xl border border-border-default bg-background-secondary-default px-4">
+      <div className="divide-y divide-separator-border rounded-xl bg-[var(--fintech-surface-soft)] px-4">
         {rows.map((row) => (
           <div
             key={row.label}

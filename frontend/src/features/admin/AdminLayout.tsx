@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   RiAddLine,
   RiBox3Line,
@@ -16,6 +16,7 @@ import { useApp } from '@/contexts/AppContext';
 import { BrandLockup } from '@/components/BrandLogo';
 import { Avatar } from '@/components/base/avatar/avatar';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
+import { MobileDock } from '@/components/MobileDock';
 import { useAppManifest } from '@/lib/useAppManifest';
 import { cx } from '@/utils/cx';
 
@@ -32,6 +33,7 @@ export function AdminLayout() {
   useAppManifest('admin');
   const { user, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--fintech-canvas)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
@@ -138,44 +140,14 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main className="app-gutter pwa-main-scroll smooth-scroll mx-auto w-full max-w-7xl flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible">
-          <Outlet />
+        <main className="app-gutter pwa-main-scroll smooth-scroll w-full flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible">
+          <div key={location.pathname} className="animate-page w-full">
+            <Outlet />
+          </div>
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Admin mobile navigation"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border-default bg-[var(--fintech-surface)] px-1 pt-1.5 lg:hidden"
-      >
-        {navItems.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              cx(
-                'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors',
-                isActive ? 'text-text-primary font-semibold' : 'text-text-tertiary',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={cx(
-                    'flex h-7 w-10 items-center justify-center rounded-full transition-colors',
-                    isActive && 'bg-[var(--fintech-surface-soft)]',
-                  )}
-                >
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
-                <span className="truncate">{label}</span>
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
+      <MobileDock items={navItems} ariaLabel="Admin mobile navigation" />
     </div>
   );
 }
