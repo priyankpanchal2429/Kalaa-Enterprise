@@ -15,6 +15,7 @@ import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TRANSITIONS,
   PAYMENT_STATUS_LABELS,
+  calculateRatioPercent,
   type OrderStatus,
   type PaymentStatus,
 } from '@kalaa/shared';
@@ -83,10 +84,10 @@ export function AdminDashboardPage() {
   if (loading) return <PageLoader />;
   if (!stats) return null;
 
-  const collectionPct =
-    stats.totalSalesPaise > 0
-      ? Math.min(100, Math.round((stats.totalPaymentsReceivedPaise / stats.totalSalesPaise) * 100))
-      : 0;
+  const collectionPct = calculateRatioPercent(
+    stats.totalPaymentsReceivedPaise,
+    stats.totalSalesPaise,
+  );
 
   return (
     <div className="space-y-4 lg:space-y-5">

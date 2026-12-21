@@ -4,6 +4,7 @@ import {
   paiseToRupees,
   calcLineTotalPaise,
   calcGstPaise,
+  calculateRatioPercent,
   formatINR,
   mobileSchema,
   passwordSchema,
@@ -29,6 +30,14 @@ describe('Financial integer paise utilities', () => {
   it('formats Indian Rupee numbering properly', () => {
     expect(formatINR(12500000)).toBe('₹1,25,000.00');
     expect(formatINR(2500000, { compact: true })).toBe('₹25,000');
+  });
+
+  it('calculates bounded percentages without returning 100% for zero billing', () => {
+    expect(calculateRatioPercent(0, 0)).toBe(0);
+    expect(calculateRatioPercent(0, 1000)).toBe(0);
+    expect(calculateRatioPercent(500, 1000)).toBe(50);
+    expect(calculateRatioPercent(1500, 1000)).toBe(100);
+    expect(calculateRatioPercent(-100, 1000)).toBe(0);
   });
 });
 

@@ -21,6 +21,7 @@ import {
 import {
   ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
+  calculateRatioPercent,
   type OrderStatus,
   type PaymentStatus,
 } from '@kalaa/shared';
@@ -133,10 +134,7 @@ export function CustomerHomePage() {
   const activeOrder = data.recentOrders.find(
     (o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED',
   );
-  const paidPct =
-    data.totalBilledPaise > 0
-      ? Math.min(100, Math.round((data.totalPaidPaise / data.totalBilledPaise) * 100))
-      : 100;
+  const paidPct = calculateRatioPercent(data.totalPaidPaise, data.totalBilledPaise);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">

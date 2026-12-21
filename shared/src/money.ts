@@ -62,3 +62,11 @@ export function calcGstPaise(subtotalPaise: number, gstRateBps: number): number 
   }
   return Math.round((subtotalPaise * gstRateBps) / 10000);
 }
+
+/** Calculate bounded percentage [0, 100]; returns 0 when total <= 0 so unbilled accounts never show 100%. */
+export function calculateRatioPercent(part: number, total: number): number {
+  if (!Number.isFinite(part) || !Number.isFinite(total) || total <= 0 || part <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.round((part / total) * 100));
+}
