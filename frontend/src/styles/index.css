@@ -71,11 +71,19 @@
   padding-top: env(safe-area-inset-top);
 }
 
-/* iOS standalone PWAs (Dynamic Island / iOS 26) can report 0px for env(safe-area-inset-top)
- * on flex headers; apply a safe floor strictly when running as an installed iOS PWA.
+/* iOS standalone PWAs (Dynamic Island / iOS 18-26) can report 0px for env(safe-area-inset-top)
+ * on flex headers; apply a safe floor on frame 0 when running as an installed iOS PWA.
  */
 .pwa-ios-header {
-  padding-top: max(env(safe-area-inset-top), 54px);
+  padding-top: max(env(safe-area-inset-top), 56px);
+}
+
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    .mobile-app-header {
+      padding-top: max(env(safe-area-inset-top), 56px);
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

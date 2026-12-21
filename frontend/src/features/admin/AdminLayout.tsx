@@ -87,7 +87,7 @@ export function AdminLayout() {
 
       {/* Mobile PWA Header — fixed flex sibling so iOS never scrolls it under the Dynamic Island */}
       <header
-        className={`z-30 shrink-0 border-b border-[var(--separator)] bg-[var(--bg-grouped)] lg:hidden ${
+        className={`mobile-app-header z-30 shrink-0 border-b border-[var(--separator)] bg-[var(--bg-grouped)] lg:hidden ${
           isIosStandalone ? 'pwa-ios-header' : 'pt-safe'
         }`}
       >
