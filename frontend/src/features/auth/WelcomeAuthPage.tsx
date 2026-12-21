@@ -1,32 +1,27 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, Sun, Moon, CheckCircle2, Package, Wallet, ClipboardList } from 'lucide-react';
+import { Sun, Moon, CheckCircle2, Package, Wallet, ClipboardList } from 'lucide-react';
 import { Button, Card, Input } from '../../components/ui';
-import { apiRequest, ApiError } from '../../lib/api';
+import { apiRequest } from '../../lib/api';
 import { useApp, type AuthUser } from '../../contexts/AppContext';
 
 export function WelcomeAuthPage({
   defaultMode = 'customer-login',
 }: {
-  defaultMode?: 'customer-login' | 'register' | 'admin-login';
+  defaultMode?: 'customer-login' | 'register';
 }) {
-  const [mode, setMode] = useState<'customer-login' | 'register' | 'admin-login' | 'registered'>(
-    defaultMode,
-  );
+  const [mode, setMode] = useState<'customer-login' | 'register' | 'registered'>(defaultMode);
   const { setSession, toast, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [needsTotp, setNeedsTotp] = useState(false);
 
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [mobile, setMobile] = useState('');
-  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [totpCode, setTotpCode] = useState('');
 
   const handleCustomerLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,40 +63,16 @@ export function WelcomeAuthPage({
     }
   };
 
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const data = await apiRequest<{ accessToken: string; user: AuthUser }>(
-        '/api/v1/auth/admin/login',
-        {
-          method: 'POST',
-          body: JSON.stringify({ username, password, ...(needsTotp ? { totpCode } : {}) }),
-        },
-      );
-      setSession(data.accessToken, data.user);
-      navigate('/admin', { replace: true });
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'TOTP_REQUIRED') {
-        setNeedsTotp(true);
-        setError('Enter the 6-digit code from your authenticator app');
-      } else {
-        setError((err as Error).message);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-dvh bg-[var(--bg-grouped)] lg:grid lg:grid-cols-2">
       {/* Desktop Brand Column */}
       <aside className="hidden lg:flex lg:flex-col lg:justify-between border-r border-[var(--separator)] bg-[var(--bg-cell)] p-12">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-fill)] text-[18px] font-semibold text-white">
-            K
-          </div>
+          <img
+            src="/icon-192.png"
+            alt="Kalaa Enterprise"
+            className="h-10 w-10 rounded-[var(--radius-md)] bg-white object-cover shadow-[var(--shadow-card)]"
+          />
           <span className="text-[16px] font-semibold text-[var(--label)]">Kalaa Enterprise</span>
         </div>
 
@@ -162,10 +133,12 @@ export function WelcomeAuthPage({
 
         <div className="mx-auto my-auto w-full max-w-md py-6">
           {/* Mobile Brand Header */}
-          <div className="mb-8 text-center lg:hidden">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-fill)] text-[22px] font-semibold text-white">
-              K
-            </div>
+          <div className="mb-8 flex flex-col items-center text-center lg:hidden">
+            <img
+              src="/icon-192.png"
+              alt="Kalaa Enterprise"
+              className="mb-3 h-16 w-16 rounded-[var(--radius-lg)] bg-white object-cover shadow-[var(--shadow-card)]"
+            />
             <h1 className="text-[22px] font-semibold text-[var(--label)]">Kalaa Enterprise</h1>
             <p className="mt-1 text-[14px] text-[var(--label-2)]">Wholesale supply and ordering</p>
           </div>
@@ -313,73 +286,7 @@ export function WelcomeAuthPage({
                 </form>
               )}
 
-              {mode === 'admin-login' && (
-                <form onSubmit={handleAdminLogin} className="space-y-4">
-                  <div className="flex items-center gap-2 text-[14px] font-medium text-[var(--accent-text)]">
-                    <ShieldCheck className="h-4 w-4" strokeWidth={1.6} />
-                    <span>Admin sign in</span>
-                  </div>
-                  <Input
-                    label="Admin username"
-                    type="text"
-                    autoComplete="username"
-                    placeholder="Enter username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    required
-                  />
-                  <Input
-                    label="Password"
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="Enter password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                  {needsTotp && (
-                    <Input
-                      label="Authenticator code"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="6-digit code"
-                      value={totpCode}
-                      onChange={(e) => setTotpCode(e.target.value)}
-                      required
-                    />
-                  )}
-                  <Button type="submit" loading={loading} className="w-full" size="lg">
-                    Sign in to admin
-                  </Button>
-                </form>
-              )}
             </Card>
-          )}
-
-          {mode !== 'registered' && (
-            <div className="mt-6 text-center">
-              {mode === 'admin-login' ? (
-                <button
-                  onClick={() => {
-                    setError('');
-                    setMode('customer-login');
-                  }}
-                  className="text-[13px] font-medium text-[var(--accent-text)] transition-opacity hover:opacity-80 cursor-pointer"
-                >
-                  Customer sign in
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    setError('');
-                    setMode('admin-login');
-                  }}
-                  className="text-[13px] font-medium text-[var(--label-2)] transition-colors hover:text-[var(--accent-text)] cursor-pointer"
-                >
-                  Admin sign in
-                </button>
-              )}
-            </div>
           )}
         </div>
       </div>

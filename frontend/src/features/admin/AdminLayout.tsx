@@ -29,9 +29,11 @@ export function AdminLayout() {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-60 lg:shrink-0 lg:flex-col sticky top-0 h-dvh border-r border-[var(--separator)] bg-[var(--bg-cell)] px-4 py-6">
         <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-fill)] text-[14px] font-semibold text-white">
-            K
-          </div>
+          <img
+            src="/icon-192.png"
+            alt="Kalaa Enterprise"
+            className="h-9 w-9 shrink-0 rounded-[var(--radius-sm)] bg-white object-cover shadow-[var(--shadow-card)]"
+          />
           <div className="min-w-0">
             <p className="truncate text-[14px] font-semibold leading-tight text-[var(--label)]">
               Kalaa Enterprise

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider, useApp } from './contexts/AppContext';
 import { WelcomeAuthPage } from './features/auth/WelcomeAuthPage';
+import { AdminLoginPage } from './features/auth/AdminLoginPage';
 import { CustomerLayout } from './features/customer/CustomerLayout';
 import {
   CustomerHomePage,
@@ -58,7 +59,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/register" element={<WelcomeAuthPage defaultMode="register" />} />
-          <Route path="/admin/login" element={<WelcomeAuthPage defaultMode="admin-login" />} />
+          <Route path="/admin/login" element={<AdminLoginPage />} />
 
           {/* Customer Panel */}
           <Route
