@@ -28,7 +28,8 @@ Keep **identical environment variable keys** across `local`, `staging`, and `pro
   - **Install Command:** `cd .. && npm install --workspace=shared --workspace=frontend`
   - **Build Command:** `cd .. && npm --workspace=shared run build && npm --workspace=frontend run build`
   - **Output Directory:** `dist`
-- Set `VITE_API_URL` to your Render HTTPS URL (no trailing slash).
+  - **Same-origin API Proxy:** `/api/(.*)` rewrites to `https://kalaa-enterprise.onrender.com/api/$1` so `HttpOnly` refresh cookies are first-party (fixes Safari/iOS PWA logout on refresh and avoids CORS).
+- Leave `VITE_API_URL` **empty / unset** in Vercel so requests use the same-origin proxy (and set `COOKIE_SAME_SITE=lax` in Render).
 - `frontend/vercel.json` also configures SPA rewrites, Service Worker no-cache headers, and security headers.
 
 ## 4. Database Bootstrap (CLI-only)
