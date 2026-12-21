@@ -28,6 +28,7 @@ function RequireRole({
   if (authLoading) {
     return (
       <PageLoader
+        fullScreen
         label={serverWarming ? 'Waking up server… this may take a few seconds.' : undefined}
       />
     );
@@ -44,6 +45,7 @@ function RootRedirect() {
   if (authLoading) {
     return (
       <PageLoader
+        fullScreen
         label={serverWarming ? 'Waking up server… this may take a few seconds.' : undefined}
       />
     );
@@ -58,6 +60,7 @@ function AdminLoginRoute() {
   if (authLoading) {
     return (
       <PageLoader
+        fullScreen
         label={serverWarming ? 'Waking up server… this may take a few seconds.' : undefined}
       />
     );

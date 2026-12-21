@@ -3,7 +3,9 @@ import { RiCheckLine, RiCloseLine, RiFileCopyLine } from '@remixicon/react';
 import { formatINR } from '@kalaa/shared';
 import { Button as BoardButton } from '@/components/base/buttons/button';
 import { Chip, type ChipColor } from '@/components/base/badges/chip';
+import { Skeleton } from '@/components/base/skeleton/skeleton';
 import { Spinner } from '@/components/base/spinner/spinner';
+import { BrandLogo } from '@/components/BrandLogo';
 import { cx } from '@/utils/cx';
 
 export function Card({
@@ -421,11 +423,59 @@ export function Sheet({
   );
 }
 
-export function PageLoader({ label }: { label?: string }) {
+export function PageLoader({
+  label,
+  fullScreen = false,
+}: {
+  label?: string;
+  fullScreen?: boolean;
+}) {
+  if (fullScreen) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--fintech-canvas)] px-6 py-10">
+        <div className="animate-page flex w-full max-w-sm flex-col items-center gap-6 text-center">
+          <div className="flex flex-col items-center">
+            <BrandLogo className="mb-3 h-14 w-14 rounded-2xl shadow-sm" />
+            <p className="text-title-3-semibold text-text-primary">Kalaa Enterprise</p>
+            <p className="mt-0.5 text-caption-1-medium text-text-tertiary">By Bhairav Khatri</p>
+          </div>
+
+          <div className="fintech-black-card inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-caption-1-semibold text-white shadow-md">
+            <Spinner size="sm" className="text-white" aria-hidden />
+            <span>{label || 'Syncing workspace...'}</span>
+          </div>
+
+          <div className="w-full space-y-3 opacity-80" aria-busy="true">
+            <Skeleton className="h-24 w-full rounded-[20px]" />
+            <div className="grid grid-cols-2 gap-3">
+              <Skeleton className="h-16 w-full rounded-[16px]" />
+              <Skeleton className="h-16 w-full rounded-[16px]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 px-4 text-center">
-      <Spinner size="lg" className="text-text-primary" />
-      {label && <p className="text-footnote-regular text-text-secondary">{label}</p>}
+    <div className="animate-page w-full space-y-4" aria-busy="true">
+      {label && (
+        <div className="flex items-center gap-2 px-1 text-caption-1-medium text-text-secondary">
+          <Spinner size="sm" className="text-text-primary" aria-hidden />
+          <span>{label}</span>
+        </div>
+      )}
+      <Skeleton className="h-40 w-full rounded-[22px]" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Skeleton className="h-20 w-full rounded-[18px]" />
+        <Skeleton className="h-20 w-full rounded-[18px]" />
+        <Skeleton className="h-20 w-full rounded-[18px]" />
+        <Skeleton className="h-20 w-full rounded-[18px]" />
+      </div>
+      <div className="space-y-2.5">
+        <Skeleton className="h-20 w-full rounded-[20px]" />
+        <Skeleton className="h-20 w-full rounded-[20px]" />
+      </div>
     </div>
   );
 }
