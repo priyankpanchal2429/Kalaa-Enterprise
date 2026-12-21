@@ -39,6 +39,7 @@ interface AppContextValue {
   toggleTheme: () => void;
   user: AuthUser | null;
   authLoading: boolean;
+  serverWarming: boolean;
   setSession: (token: string, user: AuthUser) => void;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -63,6 +64,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [serverWarming, setServerWarming] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -111,11 +113,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Restore session silently via HttpOnly refresh cookie
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const warmingTimer = setTimeout(() => {
+      if (active) setServerWarming(true);
+    }, 2500);
+    const abortTimer = setTimeout(() => controller.abort(), 45000);
+
     (async () => {
       try {
         const res = await fetch(getApiUrl('/api/v1/auth/refresh'), {
           method: 'POST',
           credentials: 'include',
+          signal: controller.signal,
         });
         if (res.ok && active) {
           const json = await res.json();
@@ -125,13 +134,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch {
-        // No session or offline
+        // No session, timeout, or offline
       } finally {
-        if (active) setAuthLoading(false);
+        clearTimeout(warmingTimer);
+        clearTimeout(abortTimer);
+        if (active) {
+          setServerWarming(false);
+          setAuthLoading(false);
+        }
       }
     })();
     return () => {
       active = false;
+      clearTimeout(warmingTimer);
+      clearTimeout(abortTimer);
+      controller.abort();
     };
   }, []);
 
@@ -210,6 +227,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleTheme: () => setTheme((t) => (t === 'light' ? 'dark' : 'light')),
         user,
         authLoading,
+        serverWarming,
         setSession,
         logout,
         refreshUser,

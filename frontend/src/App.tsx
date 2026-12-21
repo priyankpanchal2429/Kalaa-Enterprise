@@ -22,8 +22,14 @@ function RequireRole({
   role: 'SUPER_ADMIN' | 'CUSTOMER';
   children: React.ReactNode;
 }) {
-  const { user, authLoading } = useApp();
-  if (authLoading) return <PageLoader />;
+  const { user, authLoading, serverWarming } = useApp();
+  if (authLoading) {
+    return (
+      <PageLoader
+        label={serverWarming ? 'Waking up server… this may take a few seconds.' : undefined}
+      />
+    );
+  }
   if (!user) return <Navigate to={role === 'SUPER_ADMIN' ? '/admin/login' : '/'} replace />;
   if (user.role !== role) {
     return <Navigate to={user.role === 'SUPER_ADMIN' ? '/admin' : '/customer'} replace />;
@@ -32,8 +38,14 @@ function RequireRole({
 }
 
 function RootRedirect() {
-  const { user, authLoading } = useApp();
-  if (authLoading) return <PageLoader />;
+  const { user, authLoading, serverWarming } = useApp();
+  if (authLoading) {
+    return (
+      <PageLoader
+        label={serverWarming ? 'Waking up server… this may take a few seconds.' : undefined}
+      />
+    );
+  }
   if (user?.role === 'SUPER_ADMIN') return <Navigate to="/admin" replace />;
   if (user?.role === 'CUSTOMER') return <Navigate to="/customer" replace />;
   return <WelcomeAuthPage />;

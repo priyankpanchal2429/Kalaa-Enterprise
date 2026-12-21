@@ -253,10 +253,11 @@ export function Sheet({
   );
 }
 
-export function PageLoader() {
+export function PageLoader({ label }: { label?: string }) {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center">
+    <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 px-4 text-center">
       <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-text)]" />
+      {label && <p className="text-[14px] text-[var(--label-2)]">{label}</p>}
     </div>
   );
 }
