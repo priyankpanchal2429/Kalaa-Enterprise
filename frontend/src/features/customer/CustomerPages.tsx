@@ -197,18 +197,80 @@ export function CustomerHomePage() {
         </div>
 
         {/* Paid Ratio Progress Bar */}
-        <Card className="p-4">
+        <div className="space-y-2 px-0.5 lg:rounded-[20px] lg:bg-[var(--fintech-surface)] lg:p-5 lg:shadow-[var(--fintech-card-shadow)]">
           <div className="flex items-center justify-between text-[13px] font-semibold text-text-primary">
             <span>Paid Balance</span>
             <span className="tabular-nums">{paidPct}%</span>
           </div>
-          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-background-secondary-default">
+          <div className="h-2 w-full overflow-hidden rounded-full border border-border-default bg-[var(--fintech-surface)] lg:border-0 lg:bg-[var(--fintech-surface-soft)]">
             <div
               className="h-full rounded-full bg-text-primary transition-[width] duration-500"
               style={{ width: `${paidPct}%` }}
             />
           </div>
-        </Card>
+        </div>
+
+        {/* Mobile Account Overview Bento Card */}
+        <div className="space-y-3 rounded-[22px] bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)] lg:hidden">
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-[13px] font-semibold text-text-primary">Account Overview</span>
+            <span className="text-[11px] font-medium text-text-secondary">
+              {data.totalOrders} total orders
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-2.5">
+            <div
+              onClick={() => navigate('/customer/payments')}
+              role="button"
+              tabIndex={0}
+              className="fintech-black-card col-span-3 flex cursor-pointer items-center justify-between rounded-2xl p-3.5"
+            >
+              <div>
+                <div className="text-[22px] font-bold leading-none text-white tabular-nums">
+                  {paidPct}%
+                </div>
+                <div className="mt-1 text-[11px] text-white/75">Paid</div>
+              </div>
+              <RiWallet3Line className="h-7 w-7 text-white/80" />
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/customer/orders')}
+              className="col-span-2 flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--fintech-surface-soft)] p-3 text-center cursor-pointer"
+            >
+              <span className="text-[20px] font-bold leading-none text-text-primary tabular-nums">
+                {data.pendingOrders}
+              </span>
+              <span className="text-[11px] font-semibold text-text-secondary">Active</span>
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/customer/products')}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+            >
+              <RiBox3Line className="h-4.5 w-4.5" />
+              <span>Products</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/customer/orders')}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+            >
+              <RiFileList3Line className="h-4.5 w-4.5" />
+              <span>Orders</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/customer/payments')}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+            >
+              <RiWallet3Line className="h-4.5 w-4.5" />
+              <span>Ledger</span>
+            </button>
+          </div>
+        </div>
 
         {/* Pill Search Bar */}
         <form

@@ -31,9 +31,9 @@ export function Card({
           : undefined
       }
       className={cx(
-        'rounded-2xl border border-border-default bg-background-primary-default p-4 shadow-xs',
+        'rounded-[20px] bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]',
         onClick &&
-          'cursor-pointer transition-colors duration-150 hover:bg-background-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+          'cursor-pointer transition-transform duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
         className,
       )}
     >

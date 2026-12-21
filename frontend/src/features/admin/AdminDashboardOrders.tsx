@@ -91,14 +91,26 @@ export function AdminDashboardPage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.01em] lg:text-[24px]">Dashboard</h1>
-        {stats.pendingApprovals > 0 && (
-          <Button size="sm" variant="secondary" onClick={() => navigate('/admin/customers')}>
-            <RiErrorWarningLine className="h-4 w-4 text-status-orange-text" />
-            {stats.pendingApprovals} Pending Approvals
-          </Button>
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
+        <span className="text-[13px] font-semibold text-text-primary">Your account</span>
+        <div className="flex items-center gap-2">
+          {stats.pendingApprovals > 0 && (
+            <Button size="sm" variant="secondary" onClick={() => navigate('/admin/customers')}>
+              <RiErrorWarningLine className="h-4 w-4 text-status-orange-text" />
+              {stats.pendingApprovals} Pending
+            </Button>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate('/admin/payments')}
+            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-text-secondary cursor-pointer"
+          >
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-text-primary text-background-primary-default text-[13px] leading-none">
+              +
+            </span>
+            Add payment
+          </button>
+        </div>
       </div>
 
       {/* 12-Column Desktop Bento Grid (stacked cleanly on mobile) */}
@@ -106,7 +118,7 @@ export function AdminDashboardPage() {
         {/* Left 7 Columns: Glossy Account Card + Collection Rate + Recent Orders */}
         <div className="space-y-4 lg:col-span-7 lg:space-y-5">
           {/* Glossy Black Account Card */}
-          <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:rounded-3xl sm:p-6">
+          <div className="fintech-black-card rounded-[20px] p-4 shadow-md sm:rounded-[22px] sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold tracking-wider uppercase text-white/65">
@@ -159,46 +171,82 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Collection Rate Progress Bar */}
-          <Card className="p-4">
+          {/* Collection Rate Progress Bar (clean on canvas on mobile, card on desktop) */}
+          <div className="space-y-2 px-0.5 lg:rounded-[20px] lg:bg-[var(--fintech-surface)] lg:p-5 lg:shadow-[var(--fintech-card-shadow)]">
             <div className="flex items-center justify-between text-[13px] font-semibold text-text-primary">
               <span>Collection Rate</span>
               <span className="tabular-nums">{collectionPct}%</span>
             </div>
-            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-background-secondary-default">
+            <div className="h-2 w-full overflow-hidden rounded-full border border-border-default bg-[var(--fintech-surface)] lg:border-0 lg:bg-[var(--fintech-surface-soft)]">
               <div
                 className="h-full rounded-full bg-text-primary transition-[width] duration-500"
                 style={{ width: `${collectionPct}%` }}
               />
             </div>
-          </Card>
-
-          {/* Mobile Operational Counters + Push (shown inline on mobile, moved to right column on lg) */}
-          <div className="grid grid-cols-2 gap-2.5 lg:hidden">
-            <div
-              onClick={() => navigate('/admin/orders')}
-              role="button"
-              tabIndex={0}
-              className="fintech-black-card cursor-pointer rounded-2xl p-3.5 shadow-xs transition-opacity hover:opacity-95"
-            >
-              <p className="text-[22px] font-semibold leading-none text-white tabular-nums">
-                {stats.newOrders}
-              </p>
-              <p className="mt-1.5 text-[12px] text-white/75">New orders</p>
-            </div>
-            <Card className="px-4 py-3.5" onClick={() => navigate('/admin/orders')}>
-              <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.processingOrders}</p>
-              <p className="mt-1.5 text-[12px] text-text-secondary">In progress</p>
-            </Card>
-            <Card className="px-4 py-3.5" onClick={() => navigate('/admin/customers')}>
-              <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalCustomers}</p>
-              <p className="mt-1.5 text-[12px] text-text-secondary">Customers</p>
-            </Card>
-            <Card className="px-4 py-3.5" onClick={() => navigate('/admin/products')}>
-              <p className="text-[22px] font-semibold leading-none tabular-nums">{stats.totalProducts}</p>
-              <p className="mt-1.5 text-[12px] text-text-secondary">Active products</p>
-            </Card>
           </div>
+
+          {/* Mobile Business Overview Bento Card (exact match to preview Screen 1) */}
+          <div className="space-y-3 rounded-[22px] bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)] lg:hidden">
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-[13px] font-semibold text-text-primary">Business Overview</span>
+              <span className="text-[11px] font-medium text-text-secondary">
+                {stats.totalCustomers} clients · {stats.totalProducts} products
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-2.5">
+              <div
+                onClick={() => navigate('/admin/payments')}
+                role="button"
+                tabIndex={0}
+                className="fintech-black-card col-span-3 flex cursor-pointer items-center justify-between rounded-2xl p-3.5"
+              >
+                <div>
+                  <div className="text-[22px] font-bold leading-none text-white tabular-nums">
+                    {collectionPct}%
+                  </div>
+                  <div className="mt-1 text-[11px] text-white/75">Collected</div>
+                </div>
+                <RiWallet3Line className="h-7 w-7 text-white/80" />
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/orders')}
+                className="col-span-2 flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--fintech-surface-soft)] p-3 text-center cursor-pointer"
+              >
+                <span className="text-[20px] font-bold leading-none text-text-primary tabular-nums">
+                  {stats.newOrders}
+                </span>
+                <span className="text-[11px] font-semibold text-text-secondary">New Orders</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => navigate('/admin/orders')}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+              >
+                <RiFileList3Line className="h-4.5 w-4.5" />
+                <span>Orders</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/products')}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+              >
+                <RiFileTextLine className="h-4.5 w-4.5" />
+                <span>Products</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/payments')}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+              >
+                <RiWallet3Line className="h-4.5 w-4.5" />
+                <span>Ledger</span>
+              </button>
+            </div>
+          </div>
+
           <div className="lg:hidden">
             <PushOptInCard />
           </div>

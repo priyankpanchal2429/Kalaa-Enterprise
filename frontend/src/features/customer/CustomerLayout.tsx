@@ -1,11 +1,13 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  RiAddLine,
   RiBox3Line,
   RiFileList3Line,
   RiHome4Line,
   RiLogoutBoxRLine,
   RiMoonLine,
   RiNotification3Line,
+  RiSearchLine,
   RiShoppingCart2Line,
   RiSunLine,
   RiUser3Line,
@@ -33,9 +35,9 @@ export function CustomerLayout() {
   const cartCount = cart.length;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background-full lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
-      {/* Desktop BoardUI Sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-separator-border bg-background-primary-default px-3.5 py-5 lg:flex">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--fintech-canvas)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
+      {/* Desktop Sidebar */}
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border-default bg-[var(--fintech-surface)] px-3.5 py-5 lg:flex">
         <div className="mb-6 px-1.5">
           <BrandLockup size="md" />
         </div>
@@ -51,7 +53,7 @@ export function CustomerLayout() {
                   'flex h-10 items-center justify-between rounded-xl px-3 text-body-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
                   isActive
                     ? 'fintech-black-card text-white font-semibold shadow-xs'
-                    : 'text-text-secondary hover:bg-background-primary-hover hover:text-text-primary',
+                    : 'text-text-secondary hover:bg-background-secondary-default hover:text-text-primary',
                 )
               }
             >
@@ -66,7 +68,7 @@ export function CustomerLayout() {
         <div className="space-y-2 border-t border-separator-border pt-4">
           <button
             onClick={() => navigate('/customer/products?cart=open')}
-            className="flex h-10 w-full items-center justify-between rounded-xl border border-border-default bg-background-secondary-default px-3 text-body-medium text-text-primary transition-colors hover:bg-background-secondary-hover cursor-pointer"
+            className="flex h-10 w-full items-center justify-between rounded-xl bg-[var(--fintech-surface-soft)] px-3 text-body-medium text-text-primary transition-colors hover:opacity-90 cursor-pointer"
           >
             <span className="flex items-center gap-2">
               <RiShoppingCart2Line className="h-4 w-4 text-foreground-icon-secondary" />
@@ -80,7 +82,7 @@ export function CustomerLayout() {
             <ThemeToggle />
           </div>
 
-          <div className="rounded-xl bg-background-secondary-default px-3 py-2.5">
+          <div className="rounded-xl bg-[var(--fintech-surface-soft)] px-3 py-2.5">
             <p className="truncate text-footnote-semibold text-text-primary">
               {user?.companyName || user?.name}
             </p>
@@ -100,13 +102,13 @@ export function CustomerLayout() {
       </aside>
 
       {/* Mobile PWA Header */}
-      <header className="pt-safe z-30 shrink-0 border-b border-separator-border bg-background-primary-default lg:hidden">
-        <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 py-2">
+      <header className="pt-safe z-30 shrink-0 bg-[var(--fintech-canvas)] lg:hidden">
+        <div className="app-gutter flex min-h-[54px] items-center justify-between gap-3 py-2">
           <BrandLockup size="sm" />
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               onClick={toggleTheme}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-background-secondary-default text-text-primary transition-colors hover:bg-background-secondary-hover cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs cursor-pointer"
               aria-label="Toggle theme"
             >
               {theme === 'light' ? (
@@ -117,14 +119,14 @@ export function CustomerLayout() {
             </button>
             <button
               onClick={() => navigate('/customer/profile?tab=notifications')}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-background-secondary-default text-text-primary transition-colors hover:bg-background-secondary-hover cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs cursor-pointer"
               aria-label="Open notifications"
             >
               <RiNotification3Line className="h-4 w-4" />
             </button>
             <button
               onClick={() => navigate('/customer/products?cart=open')}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-background-secondary-default text-text-primary transition-colors hover:bg-background-secondary-hover cursor-pointer"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs cursor-pointer"
               aria-label={`Open cart (${cartCount} items)`}
             >
               <RiShoppingCart2Line className="h-4 w-4" />
@@ -138,15 +140,55 @@ export function CustomerLayout() {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="app-gutter pwa-main-scroll mx-auto w-full max-w-6xl flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible">
-        <Outlet />
-      </main>
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:overflow-visible">
+        {/* Desktop Topbar */}
+        <header className="hidden items-center justify-between gap-4 px-7 pt-5 pb-1 lg:flex">
+          <div>
+            <h1 className="text-[22px] font-bold tracking-[-0.02em] text-text-primary">
+              Hello, {user?.companyName || user?.name}
+            </h1>
+            <p className="text-[12.5px] text-text-secondary">
+              Your wholesale orders, deliveries, and payment ledger
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/customer/products')}
+              className="flex h-9 items-center gap-2 rounded-full border border-border-default bg-[var(--fintech-surface)] px-3.5 text-[12.5px] text-text-tertiary shadow-xs transition-colors hover:text-text-primary cursor-pointer"
+            >
+              <RiSearchLine className="h-3.5 w-3.5" />
+              <span>Search products or SKU...</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/customer/profile?tab=notifications')}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs cursor-pointer"
+              aria-label="Notifications"
+            >
+              <RiNotification3Line className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/customer/products')}
+              className="flex h-9 items-center gap-1.5 rounded-full bg-text-primary px-4 text-[12.5px] font-semibold text-background-primary-default transition-opacity hover:opacity-90 cursor-pointer"
+            >
+              <RiAddLine className="h-4 w-4" />
+              <span>New Order</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="app-gutter pwa-main-scroll smooth-scroll mx-auto w-full max-w-6xl flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible">
+          <Outlet />
+        </main>
+      </div>
 
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-separator-border bg-background-primary-default/95 px-2 pt-1.5 backdrop-blur-md lg:hidden"
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border-default bg-[var(--fintech-surface)] px-2 pt-1.5 lg:hidden"
       >
         {navItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink
@@ -165,7 +207,7 @@ export function CustomerLayout() {
                 <span
                   className={cx(
                     'flex h-7 w-11 items-center justify-center rounded-full transition-colors',
-                    isActive && 'bg-background-secondary-default',
+                    isActive && 'bg-[var(--fintech-surface-soft)]',
                   )}
                 >
                   <Icon className="h-[18px] w-[18px]" />
