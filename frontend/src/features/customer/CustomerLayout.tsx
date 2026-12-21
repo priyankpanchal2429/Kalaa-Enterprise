@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   RiAddLine,
@@ -7,6 +8,7 @@ import {
   RiLogoutBoxRLine,
   RiMoonLine,
   RiNotification3Line,
+  RiRefreshLine,
   RiSearchLine,
   RiShoppingCart2Line,
   RiSunLine,
@@ -18,6 +20,7 @@ import { BrandLockup } from '@/components/BrandLogo';
 import { Counter } from '@/components/base/badges/counter';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
 import { MobileDock } from '@/components/MobileDock';
+import { PullToRefresh } from '@/components/PullToRefresh';
 import { useAppManifest } from '@/lib/useAppManifest';
 import { cx } from '@/utils/cx';
 
@@ -31,9 +34,10 @@ const navItems = [
 
 export function CustomerLayout() {
   useAppManifest('customer');
-  const { user, cart, logout, theme, toggleTheme } = useApp();
+  const { user, cart, logout, theme, toggleTheme, refreshing, triggerRefresh } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
   const cartCount = cart.length;
 
   return (
@@ -104,7 +108,16 @@ export function CustomerLayout() {
       <header className="pt-safe z-30 shrink-0 bg-[var(--fintech-canvas)] lg:hidden">
         <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 pb-2">
           <BrandLockup size="sm" />
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void triggerRefresh()}
+              disabled={refreshing}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 disabled:opacity-70 cursor-pointer"
+              aria-label="Refresh page"
+            >
+              <RiRefreshLine className={cx('h-4.5 w-4.5', refreshing && 'animate-spin')} />
+            </button>
             <button
               onClick={toggleTheme}
               className="flex h-11 w-11 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
@@ -162,6 +175,16 @@ export function CustomerLayout() {
             </button>
             <button
               type="button"
+              onClick={() => void triggerRefresh()}
+              disabled={refreshing}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity hover:opacity-80 disabled:opacity-60 cursor-pointer"
+              aria-label="Refresh data"
+              title="Refresh"
+            >
+              <RiRefreshLine className={cx('h-4 w-4', refreshing && 'animate-spin')} />
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('/customer/profile?tab=notifications')}
               className="flex h-9 w-9 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs cursor-pointer"
               aria-label="Notifications"
@@ -179,10 +202,15 @@ export function CustomerLayout() {
           </div>
         </header>
 
-        <main className="app-gutter pwa-main-scroll smooth-scroll w-full flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible">
-          <div key={location.pathname} className="animate-page w-full">
-            <Outlet />
-          </div>
+        <main
+          ref={mainRef}
+          className="app-gutter pwa-main-scroll smooth-scroll w-full flex-1 overflow-y-auto overscroll-y-contain lg:overflow-visible"
+        >
+          <PullToRefresh scrollRef={mainRef}>
+            <div key={location.pathname} className="animate-page w-full">
+              <Outlet />
+            </div>
+          </PullToRefresh>
         </main>
       </div>
 

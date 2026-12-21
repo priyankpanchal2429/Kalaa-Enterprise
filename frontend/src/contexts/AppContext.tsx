@@ -61,6 +61,8 @@ interface AppContextValue {
   isOnline: boolean;
   liveTick: number;
   lastLiveEvent: { type: string; data: unknown } | null;
+  refreshing: boolean;
+  triggerRefresh: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -78,6 +80,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [liveTick, setLiveTick] = useState(0);
   const [lastLiveEvent, setLastLiveEvent] = useState<{ type: string; data: unknown } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -268,6 +271,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => setCart([]), []);
 
+  const triggerRefresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setLiveTick((t) => t + 1);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => reg?.update())
+        .catch(() => undefined);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    setRefreshing(false);
+    toast('Updated', 'info');
+  }, [refreshing, toast]);
+
   const cartTotalPaise = cart.reduce((sum, i) => sum + Math.round(i.unitPricePaise * i.quantity), 0);
 
   return (
@@ -292,6 +310,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isOnline,
         liveTick,
         lastLiveEvent,
+        refreshing,
+        triggerRefresh,
       }}
     >
       {!isOnline && (
