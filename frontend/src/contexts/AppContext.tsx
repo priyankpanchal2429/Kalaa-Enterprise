@@ -173,11 +173,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setLastLiveEvent({ type, data });
       setLiveTick((t) => t + 1);
       if (type === 'order:new') {
-        toast('New order received!', 'info');
+        toast('New order received', 'info');
       } else if (type === 'customer:registered') {
         toast('New customer registration pending approval', 'info');
       } else if (type === 'ledger:updated') {
-        toast('Your account balance has been updated', 'success');
+        toast('Account balance updated', 'success');
       }
     };
 

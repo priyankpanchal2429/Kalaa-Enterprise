@@ -79,7 +79,7 @@ export function AdminDashboardPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[24px] font-bold">Dashboard</h1>
+        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Dashboard</h1>
         {stats.pendingApprovals > 0 && (
           <Button size="sm" variant="secondary" onClick={() => navigate('/admin/customers')}>
             <AlertCircle className="h-4 w-4 text-[var(--status-orange)]" />
@@ -89,46 +89,46 @@ export function AdminDashboardPage() {
       </div>
 
       {/* Primary Financial Row */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="p-5">
-          <p className="text-[12px] font-medium text-[var(--label-2)]">Total Sales</p>
-          <p className="mt-1 text-[26px] font-bold">
+          <p className="text-[13px] text-[var(--label-2)]">Total sales</p>
+          <p className="mt-1 text-[28px] font-semibold tracking-[-0.02em]">
             <Money paise={stats.totalSalesPaise} compact />
           </p>
         </Card>
         <Card className="p-5">
-          <p className="text-[12px] font-medium text-[var(--label-2)]">Payments Received</p>
-          <p className="mt-1 text-[26px] font-bold text-[var(--status-green)]">
+          <p className="text-[13px] text-[var(--label-2)]">Payments received</p>
+          <p className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-[var(--status-green)]">
             <Money paise={stats.totalPaymentsReceivedPaise} compact />
           </p>
         </Card>
-        <Card className="p-5 cursor-pointer" onClick={() => navigate('/admin/payments')}>
-          <p className="text-[12px] font-medium text-[var(--label-2)]">Total Outstanding</p>
-          <p className="mt-1 text-[26px] font-bold text-[var(--status-red)]">
+        <Card className="p-5" onClick={() => navigate('/admin/payments')}>
+          <p className="text-[13px] text-[var(--label-2)]">Total outstanding</p>
+          <p className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-[var(--status-red)]">
             <Money paise={stats.totalOutstandingPaise} compact />
           </p>
         </Card>
       </div>
 
       {/* Operational Counters */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-3.5" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[22px] font-bold text-[var(--status-blue)] tabular-nums">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Card className="p-4" onClick={() => navigate('/admin/orders')}>
+          <p className="text-[24px] font-semibold text-[var(--status-blue)] tabular-nums">
             {stats.newOrders}
           </p>
-          <p className="text-[12px] text-[var(--label-2)]">New Orders</p>
+          <p className="text-[12px] text-[var(--label-2)]">New orders</p>
         </Card>
-        <Card className="p-3.5" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[22px] font-bold tabular-nums">{stats.processingOrders}</p>
-          <p className="text-[12px] text-[var(--label-2)]">In Progress</p>
+        <Card className="p-4" onClick={() => navigate('/admin/orders')}>
+          <p className="text-[24px] font-semibold tabular-nums">{stats.processingOrders}</p>
+          <p className="text-[12px] text-[var(--label-2)]">In progress</p>
         </Card>
-        <Card className="p-3.5" onClick={() => navigate('/admin/customers')}>
-          <p className="text-[22px] font-bold tabular-nums">{stats.totalCustomers}</p>
+        <Card className="p-4" onClick={() => navigate('/admin/customers')}>
+          <p className="text-[24px] font-semibold tabular-nums">{stats.totalCustomers}</p>
           <p className="text-[12px] text-[var(--label-2)]">Customers</p>
         </Card>
-        <Card className="p-3.5" onClick={() => navigate('/admin/products')}>
-          <p className="text-[22px] font-bold tabular-nums">{stats.totalProducts}</p>
-          <p className="text-[12px] text-[var(--label-2)]">Active Products</p>
+        <Card className="p-4" onClick={() => navigate('/admin/products')}>
+          <p className="text-[24px] font-semibold tabular-nums">{stats.totalProducts}</p>
+          <p className="text-[12px] text-[var(--label-2)]">Active products</p>
         </Card>
       </div>
 
@@ -167,7 +167,7 @@ export function AdminDashboardPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-[15px] font-bold tabular-nums">
+                      <span className="doc-code text-[15px] font-semibold">
                         {order.orderNumber}
                       </span>
                       {order.status === 'NEW_ORDER' && <Badge tone="blue">NEW</Badge>}
@@ -397,7 +397,7 @@ export function AdminOrdersPage() {
 
             {/* Status Transitions */}
             <div>
-              <p className="mb-2 text-[12px] font-semibold uppercase text-[var(--label-2)]">
+              <p className="mb-2 text-[12px] font-medium text-[var(--label-2)]">
                 Current: {ORDER_STATUS_LABELS[detail.order.status]} ·{' '}
                 {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
               </p>

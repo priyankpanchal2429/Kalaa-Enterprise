@@ -14,8 +14,22 @@ export function Card({
   return (
     <div
       onClick={onClick}
-      className={`rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-4 shadow-[var(--shadow-card)] ${
-        onClick ? 'cursor-pointer active:scale-[0.99] transition-transform' : ''
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`rounded-[var(--radius-lg)] bg-[var(--bg-cell)] p-5 shadow-[var(--shadow-card)] ${
+        onClick
+          ? 'cursor-pointer transition-colors duration-150 hover:bg-[var(--bg-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]'
+          : ''
       } ${className}`}
     >
       {children}
@@ -38,21 +52,21 @@ export function Button({
 }) {
   const styles = {
     primary: 'bg-[var(--accent-fill)] text-white hover:opacity-92',
-    secondary: 'bg-[var(--fill-2)] text-[var(--label)] hover:opacity-85',
+    secondary: 'bg-[var(--fill-2)] text-[var(--label)] hover:bg-[var(--fill-hover)]',
     danger: 'bg-[var(--status-red-bg)] text-[var(--status-red)] hover:opacity-90',
     ghost: 'bg-transparent text-[var(--accent-text)] hover:bg-[var(--accent-soft)]',
   }[variant];
 
   const sizes = {
-    sm: 'min-h-[36px] px-3 text-[13px] rounded-[10px]',
-    md: 'min-h-[44px] px-4 text-[15px] rounded-[14px]',
-    lg: 'min-h-[50px] px-5 text-[16px] rounded-[14px]',
+    sm: 'min-h-[36px] px-3 text-[13px] rounded-[var(--radius-sm)]',
+    md: 'min-h-[44px] px-4 text-[14px] rounded-[var(--radius-md)]',
+    lg: 'min-h-[48px] px-5 text-[15px] rounded-[var(--radius-md)]',
   }[size];
 
   return (
     <button
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${styles} ${sizes} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-medium transition-[background-color,opacity,transform] duration-150 ease-[var(--ease-standard)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-cell)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${styles} ${sizes} ${className}`}
       {...props}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -75,7 +89,7 @@ export function Input({
         </span>
       )}
       <input
-        className={`w-full min-h-[44px] rounded-[12px] bg-[var(--fill-2)] px-3.5 text-[15px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none ring-0 focus:ring-2 focus:ring-[var(--accent)] transition-shadow ${className}`}
+        className={`w-full min-h-[44px] rounded-[var(--radius-md)] bg-[var(--fill-2)] px-3.5 text-[15px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none border border-transparent focus:border-[var(--accent)] focus:bg-[var(--bg-cell)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25 transition-colors duration-150 ${className}`}
         {...props}
       />
       {error && <span className="mt-1 block text-[12px] text-[var(--status-red)]">{error}</span>}
@@ -97,7 +111,7 @@ export function Select({
         </span>
       )}
       <select
-        className={`w-full min-h-[44px] rounded-[12px] bg-[var(--fill-2)] px-3.5 text-[15px] text-[var(--label)] outline-none focus:ring-2 focus:ring-[var(--accent)] ${className}`}
+        className={`w-full min-h-[44px] rounded-[var(--radius-md)] bg-[var(--fill-2)] px-3.5 text-[15px] text-[var(--label)] outline-none border border-transparent focus:border-[var(--accent)] focus:bg-[var(--bg-cell)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25 transition-colors duration-150 ${className}`}
         {...props}
       >
         {children}
@@ -119,7 +133,7 @@ export function Textarea({
         </span>
       )}
       <textarea
-        className={`w-full min-h-[88px] rounded-[12px] bg-[var(--fill-2)] p-3.5 text-[15px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none focus:ring-2 focus:ring-[var(--accent)] ${className}`}
+        className={`w-full min-h-[88px] rounded-[var(--radius-md)] bg-[var(--fill-2)] p-3.5 text-[15px] text-[var(--label)] placeholder:text-[var(--placeholder)] outline-none border border-transparent focus:border-[var(--accent)] focus:bg-[var(--bg-cell)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25 transition-colors duration-150 ${className}`}
         {...props}
       />
     </label>
@@ -142,7 +156,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap ${map[tone]}`}
+      className={`inline-flex items-center rounded-[var(--radius-sm)] px-2 py-0.5 text-[12px] font-medium whitespace-nowrap ${map[tone]}`}
     >
       {children}
     </span>
@@ -200,7 +214,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] bg-[var(--bg-cell)] px-6 py-12 text-center shadow-[var(--shadow-card)]">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--fill-2)] text-[var(--label-2)]">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[var(--radius-md)] bg-[var(--fill-2)] text-[var(--label-2)]">
         {icon}
       </div>
       <h3 className="text-[16px] font-semibold text-[var(--label)]">{title}</h3>
@@ -232,19 +246,19 @@ export function Sheet({
         aria-hidden="true"
       />
       <div
-        className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-[24px] sm:rounded-[24px] bg-[var(--bg-cell)] shadow-[var(--shadow-sheet)] pb-safe"
+        className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)] bg-[var(--bg-cell)] shadow-[var(--shadow-sheet)] pb-safe"
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
         <div className="flex items-center justify-between border-b border-[var(--separator)] px-5 py-4">
-          <h2 className="text-[17px] font-semibold text-[var(--label)]">{title}</h2>
+          <h2 className="text-[16px] font-semibold text-[var(--label)]">{title}</h2>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--fill-2)] text-[var(--label-2)] cursor-pointer"
-            aria-label="Close"
+            className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--fill-2)] text-[var(--label-2)] transition-colors hover:bg-[var(--fill-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+            aria-label="Close dialog"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
@@ -256,7 +270,7 @@ export function Sheet({
 export function PageLoader({ label }: { label?: string }) {
   return (
     <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 px-4 text-center">
-      <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-text)]" />
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-text)]" />
       {label && <p className="text-[14px] text-[var(--label-2)]">{label}</p>}
     </div>
   );

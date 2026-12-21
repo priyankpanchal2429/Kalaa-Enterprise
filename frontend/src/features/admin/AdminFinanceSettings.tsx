@@ -167,7 +167,7 @@ export function AdminPaymentsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[24px] font-bold">Payments & Outstanding</h1>
+        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Payments & outstanding</h1>
         <Button
           size="sm"
           onClick={() => {
@@ -215,7 +215,7 @@ export function AdminPaymentsPage() {
           {outstanding.length === 0 ? (
             <EmptyState
               icon={<Wallet className="h-6 w-6" />}
-              title="All clear!"
+              title="No pending balances"
               description="No customers have an outstanding balance right now."
             />
           ) : (
@@ -289,7 +289,8 @@ export function AdminPaymentsPage() {
                   {p.type === 'PAYMENT' && !p.isReversed && (
                     <button
                       onClick={() => reversePayment(p._id)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--status-red-bg)] text-[var(--status-red)] cursor-pointer"
+                      aria-label={`Reverse payment ${p.paymentNumber}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--status-red-bg)] text-[var(--status-red)] transition-opacity hover:opacity-85 cursor-pointer"
                       title="Reverse payment"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -501,7 +502,7 @@ export function AdminSettingsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-[24px] font-bold">Settings</h1>
+      <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Settings</h1>
 
       <PushOptInCard />
 

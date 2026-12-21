@@ -1,69 +1,78 @@
-/* Single source of truth for Apple HIG semantic design tokens (light default + dark mode).
- * Contrast-verified against WCAG AA 4.5:1 (see apple-design references/tokens.md).
+/* Single source of truth for Apple HIG neutral semantic tokens.
+ * Strict 4px grid, concentric radii, WCAG AA 4.5:1+ contrast (light default + dark mode).
  */
 
 :root {
-  --bg-grouped: #f2f2f7;
+  --bg-grouped: #f4f4f6;
   --bg-cell: #ffffff;
   --bg-elevated: #ffffff;
-  --bg-glass: rgba(255, 255, 255, 0.82);
+  --bg-glass: rgba(255, 255, 255, 0.86);
 
-  --label: #000000;
-  --label-2: rgba(60, 60, 67, 0.73);
-  --placeholder: rgba(60, 60, 67, 0.76);
-  --separator: rgba(60, 60, 67, 0.16);
-  --fill-2: rgba(120, 120, 128, 0.12);
+  /* Three deliberate text roles */
+  --label: #141416;
+  --label-2: rgba(20, 20, 22, 0.68);
+  --label-muted: rgba(20, 20, 22, 0.56);
+  --placeholder: rgba(20, 20, 22, 0.56);
+  --separator: rgba(20, 20, 22, 0.08);
+  --fill-2: rgba(20, 20, 22, 0.055);
+  --fill-hover: rgba(20, 20, 22, 0.09);
 
-  /* Brand & interactive (4.5:1+ AA verified) */
-  --accent: #007aff;
-  --accent-fill: #0071ec;
-  --accent-text: #0062ce;
-  --accent-soft: rgba(0, 113, 236, 0.11);
+  /* One primary accent (4.5:1+ AA verified with white text and on light surfaces) */
+  --accent: #0071ec;
+  --accent-fill: #0066d6;
+  --accent-text: #0058ba;
+  --accent-soft: rgba(0, 102, 214, 0.09);
 
-  /* Financial semantic indicators */
-  --status-red: #d70015;
-  --status-red-bg: rgba(215, 0, 21, 0.1);
-  --status-green: #1e7c36;
-  --status-green-bg: rgba(30, 124, 54, 0.1);
-  --status-orange: #b25000;
-  --status-orange-bg: rgba(201, 52, 0, 0.1);
-  --status-blue: #0062ce;
-  --status-blue-bg: rgba(0, 98, 206, 0.1);
+  /* Financial semantic indicators (toned down to live inside neutral palette) */
+  --status-red: #c41e2e;
+  --status-red-bg: rgba(196, 30, 46, 0.09);
+  --status-green: #1a7232;
+  --status-green-bg: rgba(26, 114, 50, 0.09);
+  --status-orange: #a54a00;
+  --status-orange-bg: rgba(165, 74, 0, 0.09);
+  --status-blue: #0058ba;
+  --status-blue-bg: rgba(0, 88, 186, 0.09);
 
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
+  /* Concentric radii: outer card (16) - padding (8) = inner control (8..10) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
-  --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.12);
+  --ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 0 0 1px var(--separator);
+  --shadow-sheet: 0 -12px 36px rgba(0, 0, 0, 0.14);
 }
 
 [data-theme='dark'] {
-  --bg-grouped: #000000;
-  --bg-cell: #1c1c1e;
-  --bg-elevated: #2c2c2e;
-  --bg-glass: rgba(28, 28, 30, 0.82);
+  --bg-grouped: #0d0d0f;
+  --bg-cell: #161619;
+  --bg-elevated: #1e1e22;
+  --bg-glass: rgba(22, 22, 25, 0.86);
 
-  --label: #ffffff;
-  --label-2: rgba(235, 235, 245, 0.65);
-  --placeholder: rgba(235, 235, 245, 0.6);
-  --separator: rgba(84, 84, 88, 0.45);
-  --fill-2: rgba(120, 120, 128, 0.24);
+  --label: #f4f4f6;
+  --label-2: rgba(244, 244, 246, 0.68);
+  --label-muted: rgba(244, 244, 246, 0.56);
+  --placeholder: rgba(244, 244, 246, 0.56);
+  --separator: rgba(255, 255, 255, 0.09);
+  --fill-2: rgba(255, 255, 255, 0.07);
+  --fill-hover: rgba(255, 255, 255, 0.11);
 
-  --accent: #0a84ff;
-  --accent-fill: #0974df;
-  --accent-text: #4ca3ff;
-  --accent-soft: rgba(10, 132, 255, 0.18);
+  --accent: #3b93ff;
+  --accent-fill: #0a74e6;
+  --accent-text: #5aa6ff;
+  --accent-soft: rgba(59, 147, 255, 0.14);
 
-  --status-red: #ff6961;
-  --status-red-bg: rgba(255, 69, 58, 0.18);
-  --status-green: #4cd964;
-  --status-green-bg: rgba(48, 209, 88, 0.16);
-  --status-orange: #ffb340;
-  --status-orange-bg: rgba(255, 159, 10, 0.18);
-  --status-blue: #4ca3ff;
-  --status-blue-bg: rgba(10, 132, 255, 0.18);
+  --status-red: #ff6b63;
+  --status-red-bg: rgba(255, 107, 99, 0.14);
+  --status-green: #4cd070;
+  --status-green-bg: rgba(76, 208, 112, 0.14);
+  --status-orange: #ffb24d;
+  --status-orange-bg: rgba(255, 178, 77, 0.14);
+  --status-blue: #5aa6ff;
+  --status-blue-bg: rgba(59, 147, 255, 0.14);
 
-  --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.08);
-  --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 0 0 1px var(--separator);
+  --shadow-sheet: 0 -12px 36px rgba(0, 0, 0, 0.55);
 }

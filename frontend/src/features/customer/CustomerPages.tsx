@@ -136,7 +136,7 @@ export function CustomerHomePage() {
           Total Outstanding Balance
         </p>
         <div
-          className={`mt-1 text-[34px] font-bold tracking-tight ${
+          className={`mt-1 text-[32px] font-semibold tracking-[-0.02em] ${
             hasOutstanding ? 'text-[var(--status-red)]' : 'text-[var(--status-green)]'
           }`}
         >
@@ -167,22 +167,22 @@ export function CustomerHomePage() {
       </Card>
 
       {/* Order Counts */}
-      <div className="grid grid-cols-3 gap-3">
-        <Card className="p-3.5 text-center" onClick={() => navigate('/customer/orders')}>
-          <p className="text-[24px] font-bold tabular-nums">{data.totalOrders}</p>
-          <p className="mt-0.5 text-[12px] text-[var(--label-2)]">Total Orders</p>
+      <div className="grid grid-cols-3 gap-4">
+        <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
+          <p className="text-[24px] font-semibold tabular-nums">{data.totalOrders}</p>
+          <p className="mt-1 text-[12px] text-[var(--label-2)]">Total orders</p>
         </Card>
-        <Card className="p-3.5 text-center" onClick={() => navigate('/customer/orders')}>
-          <p className="text-[24px] font-bold tabular-nums text-[var(--status-blue)]">
+        <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
+          <p className="text-[24px] font-semibold tabular-nums text-[var(--status-blue)]">
             {data.pendingOrders}
           </p>
-          <p className="mt-0.5 text-[12px] text-[var(--label-2)]">Pending</p>
+          <p className="mt-1 text-[12px] text-[var(--label-2)]">Pending</p>
         </Card>
-        <Card className="p-3.5 text-center" onClick={() => navigate('/customer/orders')}>
-          <p className="text-[24px] font-bold tabular-nums text-[var(--status-green)]">
+        <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
+          <p className="text-[24px] font-semibold tabular-nums text-[var(--status-green)]">
             {data.completedOrders}
           </p>
-          <p className="mt-0.5 text-[12px] text-[var(--label-2)]">Completed</p>
+          <p className="mt-1 text-[12px] text-[var(--label-2)]">Completed</p>
         </Card>
       </div>
 
@@ -211,7 +211,7 @@ export function CustomerHomePage() {
             <Card key={order._id} onClick={() => navigate('/customer/orders')}>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-[15px] font-semibold tabular-nums">{order.orderNumber}</p>
+                  <p className="text-[15px] font-semibold doc-code">{order.orderNumber}</p>
                   <p className="text-[12px] text-[var(--label-2)]">
                     {new Date(order.createdAt).toLocaleDateString('en-IN')}
                   </p>
@@ -344,7 +344,7 @@ export function CustomerProductsPage() {
       clearCart();
       setOrderNotes('');
       setCartOpen(false);
-      toast('Order placed successfully!', 'success');
+      toast('Order placed', 'success');
       navigate('/customer/orders');
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -586,22 +586,25 @@ export function CustomerProductsPage() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => updateCartQty(item.key, item.quantity - 1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--fill-2)] cursor-pointer"
+                      aria-label={`Decrease quantity of ${item.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--fill-2)] transition-colors hover:bg-[var(--fill-hover)] cursor-pointer"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="w-8 text-center text-[14px] font-semibold tabular-nums">
+                    <span className="w-8 text-center text-[14px] font-medium tabular-nums">
                       {item.quantity}
                     </span>
                     <button
                       onClick={() => updateCartQty(item.key, item.quantity + 1)}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--fill-2)] cursor-pointer"
+                      aria-label={`Increase quantity of ${item.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--fill-2)] transition-colors hover:bg-[var(--fill-hover)] cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => removeFromCart(item.key)}
-                      className="ml-1 text-[var(--status-red)] cursor-pointer"
+                      aria-label={`Remove ${item.name} from cart`}
+                      className="ml-1 rounded-[var(--radius-sm)] p-1.5 text-[var(--status-red)] transition-colors hover:bg-[var(--status-red-bg)] cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1022,10 +1025,10 @@ export function CustomerProfilePage() {
       <h1 className="px-1 text-[22px] font-bold">Profile</h1>
 
       <Card className="space-y-2">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--label-2)]">
-          Business Account (Read-Only)
+        <p className="text-[12px] font-medium text-[var(--label-2)]">
+          Business account (read-only)
         </p>
-        <p className="text-[18px] font-bold">{user?.companyName}</p>
+        <p className="text-[18px] font-semibold">{user?.companyName}</p>
         <p className="text-[15px]">{user?.name}</p>
         <p className="text-[14px] text-[var(--label-2)]">
           ID: {user?.customerCode} · Mobile: {user?.mobile}

@@ -219,7 +219,7 @@ export function AdminProductsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[24px] font-bold">Products ({products.length})</h1>
+        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Products ({products.length})</h1>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
             <Plus className="h-4 w-4" /> Category
@@ -453,7 +453,7 @@ export function AdminCustomersPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[24px] font-bold">Customers</h1>
+        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Customers</h1>
         <Button size="sm" onClick={() => setCreateOpen(true)}>
           <Plus className="h-4 w-4" /> Add Customer
         </Button>

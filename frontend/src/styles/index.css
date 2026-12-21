@@ -7,6 +7,7 @@
   --color-elevated: var(--bg-elevated);
   --color-ink: var(--label);
   --color-ink-secondary: var(--label-2);
+  --color-ink-muted: var(--label-muted);
   --color-separator: var(--separator);
   --color-fill: var(--fill-2);
   --color-accent: var(--accent-fill);
@@ -26,6 +27,8 @@
     background-color: var(--bg-grouped);
     color: var(--label);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior-y: none;
@@ -48,10 +51,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.doc-code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
 .glass-bar {
   background-color: var(--bg-glass);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(160%) blur(18px);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
 }
 
 .pb-safe {
