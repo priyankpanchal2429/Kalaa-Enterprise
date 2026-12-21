@@ -180,12 +180,12 @@ export function AdminPaymentsPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 rounded-full bg-background-primary-default p-1">
+      <div className="grid grid-cols-2 rounded-full bg-[var(--fintech-surface)] p-1 shadow-xs">
         <button
           onClick={() => setTab('outstanding')}
           className={`h-10 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
             tab === 'outstanding'
-              ? 'bg-text-primary text-background-primary-default'
+              ? 'fintech-black-card text-white'
               : 'text-text-secondary'
           }`}
         >
@@ -195,7 +195,7 @@ export function AdminPaymentsPage() {
           onClick={() => setTab('payments')}
           className={`h-10 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
             tab === 'payments'
-              ? 'bg-text-primary text-background-primary-default'
+              ? 'fintech-black-card text-white'
               : 'text-text-secondary'
           }`}
         >
@@ -210,7 +210,7 @@ export function AdminPaymentsPage() {
               value={sort}
               onChange={(e) => setSort(e.target.value)}
               aria-label="Sort outstanding customers"
-              className="h-10 rounded-full bg-background-primary-default px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
+              className="h-10 rounded-full bg-[var(--fintech-surface)] px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
             >
               <option value="highest">Highest Outstanding</option>
               <option value="lowest">Lowest Outstanding</option>

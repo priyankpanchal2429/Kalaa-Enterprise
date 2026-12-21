@@ -579,14 +579,14 @@ export function CustomerProductsPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search products or SKU"
-            className="h-11 w-full rounded-full bg-background-primary-default pl-10 pr-4 text-[14px] text-text-primary placeholder:text-text-placeholder shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
+            className="h-11 w-full rounded-full bg-[var(--fintech-surface)] pl-10 pr-4 text-[14px] text-text-primary placeholder:text-text-placeholder shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
           />
         </div>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
           aria-label="Sort products"
-          className="h-11 rounded-full bg-background-primary-default px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
+          className="h-11 rounded-full bg-[var(--fintech-surface)] px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
         >
           <option value="name_asc">A–Z</option>
           <option value="price_asc">Price ↑</option>
@@ -600,8 +600,8 @@ export function CustomerProductsPage() {
           onClick={() => setCategoryId('')}
           className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
             categoryId === ''
-              ? 'bg-text-primary text-background-primary-default'
-              : 'bg-background-primary-default text-text-secondary'
+              ? 'fintech-black-card text-white shadow-xs'
+              : 'bg-[var(--fintech-surface)] text-text-secondary shadow-xs'
           }`}
         >
           All
@@ -612,8 +612,8 @@ export function CustomerProductsPage() {
             onClick={() => setCategoryId(c._id)}
             className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
               categoryId === c._id
-                ? 'bg-text-primary text-background-primary-default'
-                : 'bg-background-primary-default text-text-secondary'
+                ? 'fintech-black-card text-white shadow-xs'
+                : 'bg-[var(--fintech-surface)] text-text-secondary shadow-xs'
             }`}
           >
             {c.name}

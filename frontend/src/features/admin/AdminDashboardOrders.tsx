@@ -526,8 +526,8 @@ export function AdminOrdersPage() {
             onClick={() => setStatusFilter(f)}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer ${
               statusFilter === f
-                ? 'bg-text-primary text-white'
-                : 'bg-background-primary-default text-text-secondary'
+                ? 'fintech-black-card text-white shadow-xs'
+                : 'bg-[var(--fintech-surface)] text-text-secondary shadow-xs'
             }`}
           >
             {f === 'ALL' ? 'All' : ORDER_STATUS_LABELS[f as OrderStatus]}

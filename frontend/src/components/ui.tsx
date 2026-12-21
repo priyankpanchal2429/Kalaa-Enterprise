@@ -110,7 +110,7 @@ export function Input({
       )}
       <input
         className={cx(
-          'w-full min-h-[40px] rounded-xl border bg-background-primary-default px-3.5 text-body-regular text-text-primary placeholder:text-text-placeholder outline-none transition-colors duration-150',
+          'w-full min-h-[40px] rounded-xl border bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular text-text-primary placeholder:text-text-placeholder outline-none transition-colors duration-150',
           error
             ? 'border-status-rose-text focus:border-status-rose-text'
             : 'border-border-default focus:border-border-focus',
@@ -136,7 +136,7 @@ export function Select({
       )}
       <select
         className={cx(
-          'w-full min-h-[40px] rounded-xl border border-border-default bg-background-primary-default px-3.5 text-body-regular text-text-primary outline-none transition-colors duration-150 focus:border-border-focus',
+          'w-full min-h-[40px] rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular text-text-primary outline-none transition-colors duration-150 focus:border-border-focus',
           className,
         )}
         {...props}
@@ -159,7 +159,7 @@ export function Textarea({
       )}
       <textarea
         className={cx(
-          'w-full min-h-[88px] rounded-xl border border-border-default bg-background-primary-default p-3.5 text-body-regular text-text-primary placeholder:text-text-placeholder outline-none transition-colors duration-150 focus:border-border-focus',
+          'w-full min-h-[88px] rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5 text-body-regular text-text-primary placeholder:text-text-placeholder outline-none transition-colors duration-150 focus:border-border-focus',
           className,
         )}
         {...props}
@@ -398,7 +398,7 @@ export function Sheet({
         aria-hidden="true"
       />
       <div
-        className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl sm:rounded-3xl border border-border-default bg-background-primary-default shadow-2xl pb-safe"
+        className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl sm:rounded-3xl border border-border-default bg-[var(--fintech-surface)] shadow-2xl pb-safe"
         role="dialog"
         aria-modal="true"
         aria-label={title}

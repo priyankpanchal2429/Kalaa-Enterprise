@@ -507,8 +507,8 @@ export function AdminCustomersPage() {
             onClick={() => setStatusFilter(s)}
             className={`shrink-0 rounded-full px-4 py-2 text-[12px] font-medium transition-colors cursor-pointer ${
               statusFilter === s
-                ? 'bg-text-primary text-background-primary-default'
-                : 'bg-background-primary-default text-text-secondary'
+                ? 'fintech-black-card text-white shadow-xs'
+                : 'bg-[var(--fintech-surface)] text-text-secondary shadow-xs'
             }`}
           >
             {s || 'All'}
