@@ -84,9 +84,9 @@ export function AdminDashboardPage() {
   if (!stats) return null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Dashboard</h1>
+        <h1 className="text-[20px] font-semibold tracking-[-0.01em] lg:text-[24px]">Dashboard</h1>
         {stats.pendingApprovals > 0 && (
           <Button size="sm" variant="secondary" onClick={() => navigate('/admin/customers')}>
             <AlertCircle className="h-4 w-4 text-[var(--status-orange)]" />
@@ -136,24 +136,24 @@ export function AdminDashboardPage() {
       </div>
 
       {/* Operational Counters */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card className="p-4" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[24px] font-semibold text-[var(--status-blue)] tabular-nums">
+          <p className="text-[24px] font-semibold leading-tight text-[var(--status-blue)] tabular-nums">
             {stats.newOrders}
           </p>
-          <p className="text-[12px] text-[var(--label-2)]">New orders</p>
+          <p className="mt-1 text-[12px] text-[var(--label-2)]">New orders</p>
         </Card>
         <Card className="p-4" onClick={() => navigate('/admin/orders')}>
-          <p className="text-[24px] font-semibold tabular-nums">{stats.processingOrders}</p>
-          <p className="text-[12px] text-[var(--label-2)]">In progress</p>
+          <p className="text-[24px] font-semibold leading-tight tabular-nums">{stats.processingOrders}</p>
+          <p className="mt-1 text-[12px] text-[var(--label-2)]">In progress</p>
         </Card>
         <Card className="p-4" onClick={() => navigate('/admin/customers')}>
-          <p className="text-[24px] font-semibold tabular-nums">{stats.totalCustomers}</p>
-          <p className="text-[12px] text-[var(--label-2)]">Customers</p>
+          <p className="text-[24px] font-semibold leading-tight tabular-nums">{stats.totalCustomers}</p>
+          <p className="mt-1 text-[12px] text-[var(--label-2)]">Customers</p>
         </Card>
         <Card className="p-4" onClick={() => navigate('/admin/products')}>
-          <p className="text-[24px] font-semibold tabular-nums">{stats.totalProducts}</p>
-          <p className="text-[12px] text-[var(--label-2)]">Active products</p>
+          <p className="text-[24px] font-semibold leading-tight tabular-nums">{stats.totalProducts}</p>
+          <p className="mt-1 text-[12px] text-[var(--label-2)]">Active products</p>
         </Card>
       </div>
 

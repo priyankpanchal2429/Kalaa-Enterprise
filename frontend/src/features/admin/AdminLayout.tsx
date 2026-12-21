@@ -28,7 +28,7 @@ export function AdminLayout() {
   const { user, logout, theme, toggleTheme } = useApp();
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-grouped)] lg:flex">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg-grouped)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col sticky top-0 h-dvh border-r border-[var(--separator)] bg-[var(--bg-grouped)] px-4 py-6">
         <div className="mb-8 px-1">
@@ -83,8 +83,11 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      {/* Mobile PWA Header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--separator)] bg-[var(--bg-grouped)]/95 backdrop-blur-md pt-safe lg:hidden">
+      {/* Mobile PWA Header — fixed flex sibling so iOS never scrolls it under the Dynamic Island */}
+      <header
+        className="z-30 shrink-0 border-b border-[var(--separator)] bg-[var(--bg-grouped)] lg:hidden"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
         <div className="flex h-16 items-center justify-between gap-3 px-4">
           <BrandLockup size="sm" badge="Admin" />
           <button
@@ -102,15 +105,15 @@ export function AdminLayout() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-3 pb-28 lg:px-8 lg:py-8 lg:pb-10">
+      <main className="mx-auto w-full max-w-7xl flex-1 overflow-y-auto overscroll-y-contain px-4 pt-4 pb-28 lg:overflow-visible lg:px-8 lg:py-8 lg:pb-10">
         <Outlet />
       </main>
 
-      {/* Floating Pill Mobile Bottom Navigation */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-safe lg:hidden">
+      {/* Floating Pill Mobile Bottom Navigation with soft bottom fade veil */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center bg-gradient-to-t from-[var(--bg-grouped)] via-[var(--bg-grouped)]/90 to-transparent px-3 pt-6 pb-safe lg:hidden">
         <nav
           aria-label="Admin mobile navigation"
-          className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-[var(--bg-glass)] p-1.5 backdrop-blur-xl shadow-[var(--shadow-dock)]"
+          className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--separator)] bg-[var(--bg-grouped)] p-1.5 shadow-[var(--shadow-dock)]"
         >
           {navItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink

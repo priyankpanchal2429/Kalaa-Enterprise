@@ -42,17 +42,16 @@ export function PushOptInCard() {
 
   if (ios && !standalone) {
     return (
-      <Card className="border border-[var(--separator)]">
+      <Card className="p-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]">
-            <Share className="h-5 w-5" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-grouped)] text-[var(--label)]">
+            <Share className="h-4 w-4" strokeWidth={1.75} />
           </div>
           <div>
-            <p className="text-[15px] font-semibold">Install on iPhone/iPad for Push Alerts</p>
-            <p className="mt-1 text-[13px] text-[var(--label-2)] leading-relaxed">
-              Tap the <strong>Share</strong> button in Safari, then choose{' '}
-              <strong>Add to Home Screen</strong>. Open Kalaa Enterprise from your Home Screen to
-              enable mobile push notifications.
+            <p className="text-[14px] font-semibold leading-tight">Install for push alerts</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-[var(--label-2)]">
+              Tap <strong>Share</strong> → <strong>Add to Home Screen</strong> in Safari, then open
+              from your Home Screen to enable notifications.
             </p>
           </div>
         </div>
@@ -61,20 +60,24 @@ export function PushOptInCard() {
   }
 
   return (
-    <Card>
+    <Card className="p-4">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]">
-            {permission === 'granted' ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-grouped)] text-[var(--label)]">
+            {permission === 'granted' ? (
+              <Bell className="h-4 w-4" strokeWidth={1.75} />
+            ) : (
+              <BellOff className="h-4 w-4" strokeWidth={1.75} />
+            )}
           </div>
-          <div>
-            <p className="text-[15px] font-semibold">Push Notifications</p>
-            <p className="text-[13px] text-[var(--label-2)]">
+          <div className="min-w-0">
+            <p className="truncate text-[14px] font-semibold leading-tight">Push notifications</p>
+            <p className="truncate text-[12px] text-[var(--label-2)]">
               {permission === 'granted'
                 ? 'Active on this device'
                 : permission === 'denied'
                   ? 'Blocked in browser settings'
-                  : 'Get instant order & payment alerts'}
+                  : 'Order and payment alerts'}
             </p>
           </div>
         </div>
