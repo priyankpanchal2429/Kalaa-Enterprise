@@ -52,6 +52,7 @@ import {
   orderStatusTone,
 } from '../../components/ui';
 import { InstallAppBanner } from '../../components/AppInstallCard';
+import { LedgerStatementSheet } from '../../components/LedgerStatementSheet';
 import { PushPreferenceRow } from '../../components/PushCard';
 import { SessionsCard, type SessionRow } from '../../components/SessionsCard';
 import { DesktopAnalyticsChart } from '../../components/DesktopAnalyticsChart';
@@ -1371,8 +1372,9 @@ interface CustomerLedgerData {
 }
 
 export function CustomerPaymentsPage() {
-  const { liveTick, toast } = useApp();
+  const { user, liveTick, toast } = useApp();
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [statementOpen, setStatementOpen] = useState(false);
   const { data, loading } = useCachedQuery<CustomerLedgerData>(
     'customer:ledger',
     () => apiRequest<CustomerLedgerData>('/api/v1/finance/customer/ledger'),
@@ -1405,16 +1407,9 @@ export function CustomerPaymentsPage() {
           size="sm"
           variant="secondary"
           className="shrink-0"
-          loading={downloadingKey === 'statement'}
-          onClick={() =>
-            void handleDownload(
-              'statement',
-              '/api/v1/finance/customer/ledger/pdf',
-              'Kalaa-Ledger-Statement.pdf',
-            )
-          }
+          onClick={() => setStatementOpen(true)}
         >
-          <RiDownloadLine className="h-3.5 w-3.5" /> Statement PDF
+          <RiFileList3Line className="h-3.5 w-3.5" /> Statement
         </Button>
       </div>
       <Card className="p-5 lg:hidden">
@@ -1545,16 +1540,9 @@ export function CustomerPaymentsPage() {
               size="sm"
               variant="secondary"
               className="hidden lg:inline-flex"
-              loading={downloadingKey === 'statement'}
-              onClick={() =>
-                void handleDownload(
-                  'statement',
-                  '/api/v1/finance/customer/ledger/pdf',
-                  'Kalaa-Ledger-Statement.pdf',
-                )
-              }
+              onClick={() => setStatementOpen(true)}
             >
-              <RiDownloadLine className="h-3.5 w-3.5" /> Statement PDF
+              <RiFileList3Line className="h-3.5 w-3.5" /> View Statement
             </Button>
           </div>
           {data.ledger.length === 0 ? (
@@ -1631,6 +1619,23 @@ export function CustomerPaymentsPage() {
           )}
         </div>
       </div>
+
+      <LedgerStatementSheet
+        open={statementOpen}
+        onClose={() => setStatementOpen(false)}
+        customer={{
+          customerCode: user?.customerCode ?? 'ACCOUNT',
+          name: user?.name ?? 'Customer',
+          companyName: user?.companyName ?? user?.name ?? 'Customer Account',
+          mobile: user?.mobile ?? '',
+          cachedTotalBilledPaise: data.summary.totalBilledPaise,
+          cachedTotalPaidPaise: data.summary.totalPaidPaise,
+          cachedOutstandingPaise: data.summary.outstandingPaise,
+        }}
+        entries={data.ledger}
+        pdfEndpoint="/api/v1/finance/customer/ledger/pdf"
+        filename="Kalaa-Ledger-Statement.pdf"
+      />
     </div>
   );
 }

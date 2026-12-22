@@ -1,8 +1,18 @@
 import { useState } from 'react';
-import { RiDownloadLine, RiMessage3Line, RiSendPlaneLine } from '@remixicon/react';
-import { apiRequest, downloadAuthorizedFile } from '@/lib/api';
+import {
+  RiDownloadLine,
+  RiFileList3Line,
+  RiMessage3Line,
+  RiSendPlaneLine,
+} from '@remixicon/react';
+import { apiRequest, downloadAuthorizedFile, saveBlobAsFile } from '@/lib/api';
+import { buildLedgerStatementPdfBlob } from '@/lib/pdfFallback';
 import { useApp } from '@/contexts/AppContext';
 import { Button, Input, Money, Sheet, Textarea } from './ui';
+import {
+  LedgerStatementSheet,
+  type LedgerStatementEntry,
+} from './LedgerStatementSheet';
 
 export interface LedgerCustomerTarget {
   _id: string;
@@ -16,7 +26,7 @@ export interface LedgerCustomerTarget {
 }
 
 /**
- * Reusable Admin modal sheet to send a customer's account ledger via In-App/Push alert,
+ * Reusable Admin modal sheet to preview or send a customer's account ledger via In-App/Push alert,
  * pre-formatted WhatsApp summary, or downloadable PDF statement.
  */
 export function SendLedgerSheet({
@@ -30,12 +40,16 @@ export function SendLedgerSheet({
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [note, setNote] = useState('');
-  const [busyChannel, setBusyChannel] = useState<'IN_APP' | 'WHATSAPP' | 'PDF' | null>(null);
+  const [busyAction, setBusyAction] = useState<'IN_APP' | 'WHATSAPP' | 'PDF' | 'VIEW' | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewEntries, setPreviewEntries] = useState<LedgerStatementEntry[]>([]);
 
   const handleClose = () => {
     setFromDate('');
     setToDate('');
     setNote('');
+    setPreviewOpen(false);
+    setPreviewEntries([]);
     onClose();
   };
 
@@ -48,8 +62,8 @@ export function SendLedgerSheet({
   };
 
   const sendStatement = async (channel: 'IN_APP' | 'WHATSAPP') => {
-    if (!target || busyChannel) return;
-    setBusyChannel(channel);
+    if (!target || busyAction) return;
+    setBusyAction(channel);
     try {
       const resp = await apiRequest<{ whatsappUrl: string }>(
         `/api/v1/finance/customers/${target._id}/ledger/send`,
@@ -73,113 +87,179 @@ export function SendLedgerSheet({
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
-      setBusyChannel(null);
+      setBusyAction(null);
+    }
+  };
+
+  const openStatementPreview = async () => {
+    if (!target || busyAction) return;
+    setBusyAction('VIEW');
+    try {
+      const resp = await apiRequest<{ entries: LedgerStatementEntry[] }>(
+        `/api/v1/finance/customers/${target._id}/ledger${buildDateQuery()}`,
+      );
+      setPreviewEntries(resp.entries ?? []);
+      setPreviewOpen(true);
+    } catch {
+      setPreviewEntries([]);
+      setPreviewOpen(true);
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const downloadPdf = async () => {
-    if (!target || busyChannel) return;
-    setBusyChannel('PDF');
+    if (!target || busyAction) return;
+    setBusyAction('PDF');
+    const safeCode = target.customerCode.replace(/[^a-zA-Z0-9_-]/g, '');
+    const filename = `Ledger-${safeCode}.pdf`;
     try {
-      const safeCode = target.customerCode.replace(/[^a-zA-Z0-9_-]/g, '');
-      await downloadAuthorizedFile(
-        `/api/v1/finance/customers/${target._id}/ledger/pdf${buildDateQuery()}`,
-        `Ledger-${safeCode}.pdf`,
-      );
-      toast('Ledger statement PDF downloaded', 'success');
+      try {
+        await downloadAuthorizedFile(
+          `/api/v1/finance/customers/${target._id}/ledger/pdf${buildDateQuery()}`,
+          filename,
+        );
+        toast('Ledger statement PDF downloaded', 'success');
+        return;
+      } catch {
+        const entries =
+          previewEntries.length > 0
+            ? previewEntries
+            : await apiRequest<{ entries: LedgerStatementEntry[] }>(
+                `/api/v1/finance/customers/${target._id}/ledger${buildDateQuery()}`,
+              )
+                .then((r) => r.entries ?? [])
+                .catch(() => [] as LedgerStatementEntry[]);
+
+        const blob = buildLedgerStatementPdfBlob({
+          customerCode: target.customerCode,
+          customerName: target.name,
+          companyName: target.companyName,
+          mobile: target.mobile,
+          totalBilledPaise: target.cachedTotalBilledPaise,
+          totalPaidPaise: target.cachedTotalPaidPaise,
+          outstandingPaise: target.cachedOutstandingPaise,
+          entries,
+          periodLabel:
+            fromDate || toDate ? `${fromDate || 'Start'} to ${toDate || 'Today'}` : 'All transactions',
+        });
+        await saveBlobAsFile(blob, filename);
+        toast('Ledger statement PDF downloaded', 'success');
+      }
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
-      setBusyChannel(null);
+      setBusyAction(null);
     }
   };
 
   return (
-    <Sheet
-      open={Boolean(target)}
-      onClose={handleClose}
-      title={target ? `Send Ledger — ${target.companyName}` : 'Send Ledger'}
-    >
-      {target && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--fintech-surface-soft)] p-3.5 text-[12px]">
-            <div>
-              <span className="text-text-secondary">Billed</span>
-              <p className="mt-0.5 font-semibold text-text-primary">
-                <Money paise={target.cachedTotalBilledPaise} compact />
-              </p>
+    <>
+      <Sheet
+        open={Boolean(target) && !previewOpen}
+        onClose={handleClose}
+        title={target ? `Send Ledger — ${target.companyName}` : 'Send Ledger'}
+      >
+        {target && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--fintech-surface-soft)] p-3.5 text-[12px]">
+              <div>
+                <span className="text-text-secondary">Billed</span>
+                <p className="mt-0.5 font-semibold text-text-primary">
+                  <Money paise={target.cachedTotalBilledPaise} compact />
+                </p>
+              </div>
+              <div>
+                <span className="text-text-secondary">Paid</span>
+                <p className="mt-0.5 font-semibold text-text-primary">
+                  <Money paise={target.cachedTotalPaidPaise} compact />
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="text-text-secondary">Due</span>
+                <p
+                  className={`mt-0.5 font-semibold ${
+                    target.cachedOutstandingPaise > 0
+                      ? 'text-[#dc2626] dark:text-[#f87171]'
+                      : 'text-text-primary'
+                  }`}
+                >
+                  <Money paise={Math.max(0, target.cachedOutstandingPaise)} compact />
+                </p>
+              </div>
             </div>
-            <div>
-              <span className="text-text-secondary">Paid</span>
-              <p className="mt-0.5 font-semibold text-text-primary">
-                <Money paise={target.cachedTotalPaidPaise} compact />
-              </p>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="From Date (optional)"
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+              <Input
+                label="To Date (optional)"
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
             </div>
-            <div className="text-right">
-              <span className="text-text-secondary">Due</span>
-              <p
-                className={`mt-0.5 font-semibold ${
-                  target.cachedOutstandingPaise > 0
-                    ? 'text-[#dc2626] dark:text-[#f87171]'
-                    : 'text-text-primary'
-                }`}
+
+            <Textarea
+              label="Message Note (optional)"
+              placeholder="e.g. Monthly statement for reconciliation"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                loading={busyAction === 'IN_APP'}
+                disabled={Boolean(busyAction)}
+                onClick={() => void sendStatement('IN_APP')}
               >
-                <Money paise={Math.max(0, target.cachedOutstandingPaise)} compact />
-              </p>
+                <RiSendPlaneLine className="h-4 w-4" /> Send App Alert
+              </Button>
+              <Button
+                variant="secondary"
+                loading={busyAction === 'WHATSAPP'}
+                disabled={Boolean(busyAction)}
+                onClick={() => void sendStatement('WHATSAPP')}
+              >
+                <RiMessage3Line className="h-4 w-4" /> WhatsApp + Log
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Button
+                variant="secondary"
+                loading={busyAction === 'VIEW'}
+                disabled={Boolean(busyAction)}
+                onClick={() => void openStatementPreview()}
+              >
+                <RiFileList3Line className="h-4 w-4" /> View Statement
+              </Button>
+              <Button
+                variant="secondary"
+                loading={busyAction === 'PDF'}
+                disabled={Boolean(busyAction)}
+                onClick={() => void downloadPdf()}
+              >
+                <RiDownloadLine className="h-4 w-4" /> Download PDF
+              </Button>
             </div>
           </div>
+        )}
+      </Sheet>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="From Date (optional)"
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-            />
-            <Input
-              label="To Date (optional)"
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-            />
-          </div>
-
-          <Textarea
-            label="Message Note (optional)"
-            placeholder="e.g. Monthly statement for reconciliation"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Button
-              loading={busyChannel === 'IN_APP'}
-              disabled={Boolean(busyChannel)}
-              onClick={() => void sendStatement('IN_APP')}
-            >
-              <RiSendPlaneLine className="h-4 w-4" /> Send App Alert
-            </Button>
-            <Button
-              variant="secondary"
-              loading={busyChannel === 'WHATSAPP'}
-              disabled={Boolean(busyChannel)}
-              onClick={() => void sendStatement('WHATSAPP')}
-            >
-              <RiMessage3Line className="h-4 w-4" /> WhatsApp + Log
-            </Button>
-          </div>
-
-          <Button
-            variant="secondary"
-            className="w-full"
-            loading={busyChannel === 'PDF'}
-            disabled={Boolean(busyChannel)}
-            onClick={() => void downloadPdf()}
-          >
-            <RiDownloadLine className="h-4 w-4" /> Download Ledger PDF
-          </Button>
-        </div>
-      )}
-    </Sheet>
+      <LedgerStatementSheet
+        open={previewOpen && Boolean(target)}
+        onClose={() => setPreviewOpen(false)}
+        customer={target}
+        entries={previewEntries}
+        pdfEndpoint={target ? `/api/v1/finance/customers/${target._id}/ledger/pdf` : undefined}
+        initialFromDate={fromDate}
+        initialToDate={toDate}
+      />
+    </>
   );
 }

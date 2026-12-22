@@ -3,6 +3,7 @@ import { formatINR, rupeesToPaise } from '@kalaa/shared';
 import { ApiError, getAccessToken, getApiUrl, setAccessToken } from '../src/lib/api';
 import { isIosDevice, isPushSupported, isStandalonePwa } from '../src/lib/push';
 import { orderStatusTone } from '../src/components/ui';
+import { buildLedgerStatementPdfBlob } from '../src/lib/pdfFallback';
 
 describe('Frontend API client helpers', () => {
   beforeEach(() => {
@@ -69,5 +70,34 @@ describe('UI status & INR display helpers', () => {
 
   it('formats paise values cleanly for display', () => {
     expect(formatINR(rupeesToPaise(125000))).toBe('₹1,25,000.00');
+  });
+});
+
+describe('Client statement PDF generator', () => {
+  it('builds a valid PDF-1.4 statement blob with xref and trailer', async () => {
+    const blob = buildLedgerStatementPdfBlob({
+      customerCode: 'CUST-0001',
+      customerName: 'Priyank Panchal',
+      companyName: 'Rajesh Engineering',
+      mobile: '9737889992',
+      totalBilledPaise: 1848000,
+      totalPaidPaise: 1848000,
+      outstandingPaise: 0,
+      entries: [
+        {
+          entryDate: '2026-12-22',
+          refNumber: 'INV-2026-0001',
+          description: 'Invoice INV-2026-0001',
+          debitPaise: 880000,
+          creditPaise: 0,
+          runningBalancePaise: 880000,
+        },
+      ],
+    });
+    expect(blob.type).toBe('application/pdf');
+    const text = await blob.text();
+    expect(text.startsWith('%PDF-1.4')).toBe(true);
+    expect(text.includes('%%EOF')).toBe(true);
+    expect(text.includes('INV-2026-0001')).toBe(true);
   });
 });

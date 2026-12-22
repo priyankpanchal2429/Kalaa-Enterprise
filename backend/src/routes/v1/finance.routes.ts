@@ -228,6 +228,17 @@ financeRouter.get(
 );
 
 financeRouter.get(
+  '/customers/:id/ledger',
+  requireRole(ROLES.SUPER_ADMIN),
+  asyncHandler(async (req, res) => {
+    const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
+    const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
+    const stmt = await LedgerService.getStatement(String(req.params.id), { fromDate, toDate });
+    res.json({ success: true, data: stmt });
+  }),
+);
+
+financeRouter.get(
   '/customers/:id/ledger/pdf',
   requireRole(ROLES.SUPER_ADMIN),
   asyncHandler(async (req, res) => {

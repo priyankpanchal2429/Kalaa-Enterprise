@@ -175,7 +175,12 @@ export async function downloadAuthorizedFile(path: string, filename: string): Pr
   const rawBlob = await res.blob();
   const mimeType = rawBlob.type || 'application/pdf';
   const blob = new Blob([rawBlob], { type: mimeType });
+  await saveBlobAsFile(blob, filename);
+}
 
+/** Saves or shares a Blob safely across desktop, Android Chrome, and standalone iOS PWAs. */
+export async function saveBlobAsFile(blob: Blob, filename: string): Promise<void> {
+  const mimeType = blob.type || 'application/pdf';
   const isIos = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
   const isStandalone =
     typeof window !== 'undefined' &&
