@@ -47,9 +47,11 @@ import {
   PageLoader,
   Select,
   Sheet,
+  StepProgress,
   Textarea,
   orderStatusTone,
 } from '../../components/ui';
+import { InstallAppBanner } from '../../components/AppInstallCard';
 import { PushPreferenceRow } from '../../components/PushCard';
 import { SessionsCard, type SessionRow } from '../../components/SessionsCard';
 import { DesktopAnalyticsChart } from '../../components/DesktopAnalyticsChart';
@@ -115,8 +117,14 @@ interface CustomerHomeData {
   recentOrders: OrderRow[];
 }
 
+function getTimeGreeting(hour = new Date().getHours()): string {
+  if (hour < 12) return 'Good Morning';
+  if (hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
 export function CustomerHomePage() {
-  const { liveTick, toast } = useApp();
+  const { user, liveTick, toast } = useApp();
   const navigate = useNavigate();
   const [hideBalance, setHideBalance] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
@@ -137,11 +145,28 @@ export function CustomerHomePage() {
     (o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED',
   );
   const paidPct = calculateRatioPercent(data.totalPaidPaise, data.totalBilledPaise);
+  const greeting = getTimeGreeting();
+  const displayName = user?.name?.trim() || user?.companyName?.trim() || 'Partner';
+  const companyLine =
+    user?.companyName && user.companyName.trim() !== displayName
+      ? user.companyName.trim()
+      : 'Welcome back to Kalaa Enterprise';
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      {/* MOBILE CUSTOMER HOME (preserved intact) */}
+      {/* MOBILE CUSTOMER HOME */}
       <div className="space-y-4 lg:hidden">
+        {/* Personal Greeting */}
+        <div className="px-0.5 pt-0.5">
+          <p className="text-[12px] font-medium text-text-secondary">{greeting}</p>
+          <h1 className="mt-0.5 truncate text-[21px] font-semibold tracking-tight text-text-primary">
+            {displayName}
+          </h1>
+          <p className="truncate text-[12.5px] text-text-secondary">{companyLine}</p>
+        </div>
+
+        <InstallAppBanner compact />
+
         {/* Top Pill Search Bar */}
         <form
           onSubmit={(e) => {
@@ -401,6 +426,23 @@ export function CustomerHomePage() {
 
       {/* DESKTOP EDITORIAL PORTAL */}
       <div className="hidden space-y-5 lg:block">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[12.5px] font-medium text-text-secondary">{greeting}</p>
+            <h1 className="truncate text-[22px] font-semibold tracking-tight text-text-primary">
+              {displayName}
+              {user?.companyName && user.companyName.trim() !== displayName ? (
+                <span className="ml-2 text-[14px] font-normal text-text-secondary">
+                  · {user.companyName.trim()}
+                </span>
+              ) : null}
+            </h1>
+          </div>
+          <div className="w-full max-w-sm">
+            <InstallAppBanner compact />
+          </div>
+        </div>
+
         {/* Row 1: 4-Column KPI Strip */}
         <section className="grid grid-cols-4 gap-4">
           <div className="fintech-black-card rounded-2xl p-5 shadow-md">
@@ -652,11 +694,13 @@ export function CustomerProductsPage() {
   const [qty, setQty] = useState(1);
 
   const [cartOpen, setCartOpen] = useState(searchParams.get('cart') === 'open');
+  const [cartStep, setCartStep] = useState(0);
   const [orderNotes, setOrderNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('cart') === 'open') {
+      setCartStep(0);
       setCartOpen(true);
       setSearchParams({}, { replace: true });
     }
@@ -969,73 +1013,119 @@ export function CustomerProductsPage() {
       </Sheet>
 
       {/* Cart & Checkout Sheet */}
-      <Sheet open={cartOpen} onClose={() => setCartOpen(false)} title="Your Order Cart">
+      <Sheet
+        open={cartOpen}
+        onClose={() => {
+          setCartOpen(false);
+          setCartStep(0);
+        }}
+        title="Your Order Cart"
+        footer={
+          cart.length > 0 ? (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                className="flex-1"
+                onClick={() => (cartStep === 0 ? setCartOpen(false) : setCartStep(0))}
+              >
+                {cartStep === 0 ? 'Continue Shopping' : 'Back'}
+              </Button>
+              {cartStep === 0 ? (
+                <Button type="button" className="flex-1" onClick={() => setCartStep(1)}>
+                  Next: Review
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  className="flex-1"
+                  loading={submitting}
+                  onClick={handlePlaceOrder}
+                >
+                  Confirm & Place Order
+                </Button>
+              )}
+            </div>
+          ) : undefined
+        }
+      >
         {cart.length === 0 ? (
           <p className="py-8 text-center text-[14px] text-text-secondary">Your cart is empty.</p>
         ) : (
           <div className="space-y-4">
-            <div className="divide-y divide-separator-border">
-              {cart.map((item) => (
-                <div key={item.key} className="flex items-center justify-between gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold">
-                      {item.name}
-                      {item.variantLabel ? ` · ${item.variantLabel}` : ''}
-                    </p>
-                    <p className="text-[12px] text-text-secondary">
-                      <Money paise={item.unitPricePaise} /> / {item.unit}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => updateCartQty(item.key, item.quantity - 1)}
-                      aria-label={`Decrease quantity of ${item.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default transition-colors hover:bg-background-secondary-hover cursor-pointer"
-                    >
-                      <RiSubtractLine className="h-3.5 w-3.5" />
-                    </button>
-                    <span className="w-8 text-center text-[14px] font-medium tabular-nums">
-                      {item.quantity}
-                    </span>
-                    <button
-                      onClick={() => updateCartQty(item.key, item.quantity + 1)}
-                      aria-label={`Increase quantity of ${item.name}`}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default transition-colors hover:bg-background-secondary-hover cursor-pointer"
-                    >
-                      <RiAddLine className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => removeFromCart(item.key)}
-                      aria-label={`Remove ${item.name} from cart`}
-                      className="ml-1 rounded-lg p-1.5 text-status-rose-text transition-colors hover:bg-status-rose-background cursor-pointer"
-                    >
-                      <RiDeleteBinLine className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <Textarea
-              label="Order Notes (optional)"
-              placeholder="Delivery instructions, urgent items, etc."
-              value={orderNotes}
-              onChange={(e) => setOrderNotes(e.target.value)}
+            <StepProgress
+              steps={['Items', 'Notes & Confirm']}
+              currentStep={cartStep}
+              onSelectStep={setCartStep}
+              allowJump
             />
 
-            <div className="rounded-[14px] bg-background-secondary-default p-3.5">
-              <div className="flex items-center justify-between text-[16px] font-bold">
-                <span>Order Total</span>
-                <Money paise={cartTotalPaise} />
+            {cartStep === 0 ? (
+              <div className="divide-y divide-separator-border">
+                {cart.map((item) => (
+                  <div key={item.key} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold">
+                        {item.name}
+                        {item.variantLabel ? ` · ${item.variantLabel}` : ''}
+                      </p>
+                      <p className="text-[12px] text-text-secondary">
+                        <Money paise={item.unitPricePaise} /> / {item.unit}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => updateCartQty(item.key, item.quantity - 1)}
+                        aria-label={`Decrease quantity of ${item.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default transition-colors hover:bg-background-secondary-hover cursor-pointer"
+                      >
+                        <RiSubtractLine className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="w-8 text-center text-[14px] font-medium tabular-nums">
+                        {item.quantity}
+                      </span>
+                      <button
+                        onClick={() => updateCartQty(item.key, item.quantity + 1)}
+                        aria-label={`Increase quantity of ${item.name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default transition-colors hover:bg-background-secondary-hover cursor-pointer"
+                      >
+                        <RiAddLine className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => removeFromCart(item.key)}
+                        aria-label={`Remove ${item.name} from cart`}
+                        className="ml-1 rounded-lg p-1.5 text-status-rose-text transition-colors hover:bg-status-rose-background cursor-pointer"
+                      >
+                        <RiDeleteBinLine className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <p className="mt-1 text-[12px] text-text-secondary">
-                Prices are subject to final confirmation by Kalaa Enterprise.
-              </p>
-            </div>
+            ) : (
+              <div className="space-y-4">
+                <Textarea
+                  label="Order Notes (optional)"
+                  placeholder="Delivery instructions, urgent items, etc."
+                  value={orderNotes}
+                  onChange={(e) => setOrderNotes(e.target.value)}
+                />
 
-            <Button size="lg" className="w-full" loading={submitting} onClick={handlePlaceOrder}>
-              Confirm & Place Order
-            </Button>
+                <div className="rounded-[14px] bg-background-secondary-default p-3.5">
+                  <div className="flex items-center justify-between text-[13px] text-text-secondary">
+                    <span>Items</span>
+                    <span>{cart.reduce((acc, i) => acc + i.quantity, 0)} units</span>
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between text-[16px] font-bold">
+                    <span>Order Total</span>
+                    <Money paise={cartTotalPaise} />
+                  </div>
+                  <p className="mt-1 text-[12px] text-text-secondary">
+                    Prices are subject to final confirmation by Kalaa Enterprise.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </Sheet>

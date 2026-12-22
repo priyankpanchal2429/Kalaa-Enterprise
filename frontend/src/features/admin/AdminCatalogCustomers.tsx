@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine, RiDeleteBinLine } from '@remixicon/react';
+import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine, RiDeleteBinLine, RiQrCodeLine } from '@remixicon/react';
 import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
+import { CustomerQrShareCard } from '@/components/AppInstallCard';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -15,6 +16,7 @@ import {
   PageLoader,
   Select,
   Sheet,
+  StepProgress,
   Textarea,
   ToggleSwitch,
   orderStatusTone,
@@ -82,6 +84,7 @@ export function AdminProductsPage() {
   const [catFilter, setCatFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [prodOpen, setProdOpen] = useState(false);
+  const [prodStep, setProdStep] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingImages, setEditingImages] = useState<Array<{ url: string; publicId: string }>>([]);
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
@@ -129,6 +132,7 @@ export function AdminProductsPage() {
 
   const openNewProduct = () => {
     setEditingId(null);
+    setProdStep(0);
     setEditingImages([]);
     setQueuedFiles([]);
     setFormError('');
@@ -154,6 +158,7 @@ export function AdminProductsPage() {
 
   const openEditProduct = (p: Product) => {
     setEditingId(p._id);
+    setProdStep(0);
     setEditingImages(p.images ?? []);
     setQueuedFiles([]);
     setFormError('');
@@ -275,6 +280,40 @@ export function AdminProductsPage() {
     }
   };
 
+  const handleProductNext = () => {
+    setFormError('');
+    if (prodStep === 0) {
+      if (form.name.trim().length < 2) {
+        setFormError('Product name must be at least 2 characters');
+        return;
+      }
+      if (!form.categoryId) {
+        setFormError('Select or create a category first');
+        return;
+      }
+      if (form.sku.trim().length < 2) {
+        setFormError('SKU / Code must be at least 2 characters');
+        return;
+      }
+      setProdStep(1);
+      return;
+    }
+    if (prodStep === 1) {
+      const wholesaleVal = Number(form.wholesaleRupees || 0);
+      const sellingVal = Number(form.sellingRupees || 0);
+      if (
+        !Number.isFinite(wholesaleVal) ||
+        wholesaleVal < 0 ||
+        !Number.isFinite(sellingVal) ||
+        sellingVal < 0
+      ) {
+        setFormError('Enter valid non-negative prices');
+        return;
+      }
+      setProdStep(2);
+    }
+  };
+
   const saveProduct = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (saving) return;
@@ -283,20 +322,24 @@ export function AdminProductsPage() {
     const trimmedName = form.name.trim();
     const trimmedSku = form.sku.trim();
     if (trimmedName.length < 2) {
+      setProdStep(0);
       setFormError('Product name must be at least 2 characters');
       return;
     }
     if (!form.categoryId) {
+      setProdStep(0);
       setFormError('Select or create a category first');
       return;
     }
     if (trimmedSku.length < 2) {
+      setProdStep(0);
       setFormError('SKU / Code must be at least 2 characters');
       return;
     }
     const wholesaleVal = Number(form.wholesaleRupees || 0);
     const sellingVal = Number(form.sellingRupees || 0);
     if (!Number.isFinite(wholesaleVal) || wholesaleVal < 0 || !Number.isFinite(sellingVal) || sellingVal < 0) {
+      setProdStep(1);
       setFormError('Enter valid non-negative wholesale and selling prices');
       return;
     }
@@ -535,27 +578,69 @@ export function AdminProductsPage() {
         title={editingId ? 'Edit Product' : 'Add Product'}
         size="lg"
         footer={
-          <div className="flex items-center justify-end gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setProdOpen(false)}
-              disabled={saving}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void saveProduct()}
-              loading={saving}
-              className="flex-1 sm:flex-none sm:min-w-[160px]"
-            >
-              {editingId ? 'Save Changes' : 'Create Product'}
-            </Button>
+          <div className="flex items-center justify-between gap-2.5">
+            {prodStep > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setFormError('');
+                  setProdStep((s) => Math.max(0, s - 1));
+                }}
+                disabled={saving}
+              >
+                Back
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setProdOpen(false)}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+            )}
+            {prodStep < 2 ? (
+              <Button
+                type="button"
+                onClick={handleProductNext}
+                className="flex-1 sm:flex-none sm:min-w-[140px]"
+              >
+                Continue
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => void saveProduct()}
+                loading={saving}
+                className="flex-1 sm:flex-none sm:min-w-[160px]"
+              >
+                {editingId ? 'Save Changes' : 'Create Product'}
+              </Button>
+            )}
           </div>
         }
       >
-        <form onSubmit={(e) => void saveProduct(e)} noValidate className="space-y-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (prodStep < 2) handleProductNext();
+            else void saveProduct();
+          }}
+          noValidate
+          className="space-y-4"
+        >
+          <StepProgress
+            steps={['Basics', 'Pricing & Stock', 'Photos & Publish']}
+            currentStep={prodStep}
+            allowJump={Boolean(editingId)}
+            onSelectStep={(idx) => {
+              setFormError('');
+              setProdStep(idx);
+            }}
+          />
+
           {formError && (
             <div
               role="alert"
@@ -565,246 +650,260 @@ export function AdminProductsPage() {
             </div>
           )}
 
-          <Input
-            label="Product Name"
-            placeholder="e.g. Heavy Duty Brass Valve 2 inch"
-            value={form.name}
-            onChange={(e) => {
-              setForm({ ...form, name: e.target.value });
-              if (formError) setFormError('');
-            }}
-            required
-          />
+          {prodStep === 0 && (
+            <>
+              <Input
+                label="Product Name"
+                placeholder="e.g. Heavy Duty Brass Valve 2 inch"
+                value={form.name}
+                onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                  if (formError) setFormError('');
+                }}
+                required
+              />
 
-          <div className="space-y-2">
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <Select
-                  label="Category"
-                  value={form.categoryId}
+              <div className="space-y-2">
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <Select
+                      label="Category"
+                      value={form.categoryId}
+                      onChange={(e) => {
+                        setForm({ ...form, categoryId: e.target.value });
+                        if (formError) setFormError('');
+                      }}
+                      required
+                    >
+                      <option value="">
+                        {categories.length === 0 ? 'No categories yet — add one' : 'Select category'}
+                      </option>
+                      {categories.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-[40px] shrink-0"
+                    onClick={() => setInlineCatOpen((v) => !v)}
+                  >
+                    <RiAddLine className="h-4 w-4" /> New
+                  </Button>
+                </div>
+
+                {inlineCatOpen && (
+                  <div className="flex items-center gap-2 rounded-xl bg-[var(--fintech-surface-soft)] p-2.5">
+                    <input
+                      type="text"
+                      placeholder="Enter new category name..."
+                      value={inlineCatName}
+                      onChange={(e) => setInlineCatName(e.target.value)}
+                      className="h-9 flex-1 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] text-text-primary outline-none focus:border-border-focus"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      loading={creatingCat}
+                      onClick={() => void createInlineCategory()}
+                    >
+                      Add
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="SKU / Code"
+                  placeholder="e.g. KE-VLV-200"
+                  value={form.sku}
                   onChange={(e) => {
-                    setForm({ ...form, categoryId: e.target.value });
+                    setForm({ ...form, sku: e.target.value });
                     if (formError) setFormError('');
                   }}
                   required
+                />
+                <Select
+                  label="Unit"
+                  value={form.unit}
+                  onChange={(e) => setForm({ ...form, unit: e.target.value as ProductUnit })}
                 >
-                  <option value="">
-                    {categories.length === 0 ? 'No categories yet — add one' : 'Select category'}
-                  </option>
-                  {categories.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name}
+                  {PRODUCT_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
                     </option>
                   ))}
                 </Select>
               </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-[40px] shrink-0"
-                onClick={() => setInlineCatOpen((v) => !v)}
-              >
-                <RiAddLine className="h-4 w-4" /> New Category
-              </Button>
-            </div>
+            </>
+          )}
 
-            {inlineCatOpen && (
-              <div className="flex items-center gap-2 rounded-xl bg-[var(--fintech-surface-soft)] p-2.5">
-                <input
-                  type="text"
-                  placeholder="Enter new category name..."
-                  value={inlineCatName}
-                  onChange={(e) => setInlineCatName(e.target.value)}
-                  className="h-9 flex-1 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] text-text-primary outline-none focus:border-border-focus"
+          {prodStep === 1 && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Wholesale (₹)"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  placeholder="0.00"
+                  value={form.wholesaleRupees}
+                  onChange={(e) => setForm({ ...form, wholesaleRupees: e.target.value })}
+                  required
                 />
-                <Button
-                  type="button"
-                  size="sm"
-                  loading={creatingCat}
-                  onClick={() => void createInlineCategory()}
-                >
-                  Add
-                </Button>
+                <Input
+                  label="Selling Price (₹)"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  placeholder="0.00"
+                  value={form.sellingRupees}
+                  onChange={(e) => setForm({ ...form, sellingRupees: e.target.value })}
+                  required
+                />
               </div>
-            )}
-          </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="SKU / Code"
-              placeholder="e.g. KE-VLV-200"
-              value={form.sku}
-              onChange={(e) => {
-                setForm({ ...form, sku: e.target.value });
-                if (formError) setFormError('');
-              }}
-              required
-            />
-            <Select
-              label="Unit"
-              value={form.unit}
-              onChange={(e) => setForm({ ...form, unit: e.target.value as ProductUnit })}
-            >
-              {PRODUCT_UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Wholesale (₹)"
-              type="number"
-              step="0.01"
-              min={0}
-              placeholder="0.00"
-              value={form.wholesaleRupees}
-              onChange={(e) => setForm({ ...form, wholesaleRupees: e.target.value })}
-              required
-            />
-            <Input
-              label="Selling Price (₹)"
-              type="number"
-              step="0.01"
-              min={0}
-              placeholder="0.00"
-              value={form.sellingRupees}
-              onChange={(e) => setForm({ ...form, sellingRupees: e.target.value })}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Input
-              label="Stock Qty"
-              type="number"
-              min={0}
-              value={form.stockQty}
-              onChange={(e) => setForm({ ...form, stockQty: e.target.value })}
-            />
-            <Input
-              label="Min Order Qty"
-              type="number"
-              min={1}
-              value={form.minOrderQty}
-              onChange={(e) => setForm({ ...form, minOrderQty: e.target.value })}
-            />
-            <Input
-              label="Brand"
-              placeholder="Optional"
-              value={form.brand}
-              onChange={(e) => setForm({ ...form, brand: e.target.value })}
-            />
-            <Input
-              label="Size"
-              placeholder="Optional"
-              value={form.size}
-              onChange={(e) => setForm({ ...form, size: e.target.value })}
-            />
-          </div>
-
-          <Textarea
-            label="Description"
-            placeholder="Product specifications, packing details..."
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-
-          {/* Integrated Product Photos */}
-          <div className="space-y-2 rounded-xl bg-[var(--fintech-surface-soft)] p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12.5px] font-semibold text-text-primary">Product Photos</span>
-              <label
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-[12px] font-semibold text-text-primary transition-opacity hover:opacity-85 ${
-                  editingId && uploadingId === editingId
-                    ? 'pointer-events-none opacity-55'
-                    : 'cursor-pointer'
-                }`}
-              >
-                <RiUpload2Line className="h-3.5 w-3.5" />
-                <span>
-                  {editingId && uploadingId === editingId ? 'Uploading...' : 'Add Photos'}
-                </span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  disabled={Boolean(editingId && uploadingId === editingId)}
-                  className="hidden"
-                  onChange={(e) => {
-                    const files = e.target.files;
-                    if (!files || files.length === 0) return;
-                    if (editingId) {
-                      void uploadImages(editingId, files, true);
-                    } else {
-                      setQueuedFiles((prev) => [...prev, ...Array.from(files)].slice(0, 6));
-                    }
-                    e.target.value = '';
-                  }}
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Stock Qty"
+                  type="number"
+                  min={0}
+                  value={form.stockQty}
+                  onChange={(e) => setForm({ ...form, stockQty: e.target.value })}
                 />
-              </label>
-            </div>
+                <Input
+                  label="Min Order Qty"
+                  type="number"
+                  min={1}
+                  value={form.minOrderQty}
+                  onChange={(e) => setForm({ ...form, minOrderQty: e.target.value })}
+                />
+              </div>
+            </>
+          )}
 
-            {editingId ? (
-              editingImages.length === 0 ? (
-                <p className="text-[12px] text-text-secondary">
-                  No photos uploaded yet. Select up to 6 JPG/PNG/WebP images.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {editingImages.map((img) => (
-                    <div
-                      key={img.publicId}
-                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border-default bg-[var(--fintech-surface)]"
-                    >
-                      <img src={img.url} alt="" className="h-full w-full object-cover" />
-                      <button
-                        type="button"
-                        disabled={uploadingId === editingId}
-                        onClick={() => void removeProductImage(editingId, img.publicId)}
-                        aria-label="Delete product photo"
-                        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white cursor-pointer"
-                      >
-                        <RiDeleteBinLine className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
+          {prodStep === 2 && (
+            <>
+              <div className="space-y-2 rounded-xl bg-[var(--fintech-surface-soft)] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-semibold text-text-primary">Product Photos</span>
+                  <label
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-[12px] font-semibold text-text-primary transition-opacity hover:opacity-85 ${
+                      editingId && uploadingId === editingId
+                        ? 'pointer-events-none opacity-55'
+                        : 'cursor-pointer'
+                    }`}
+                  >
+                    <RiUpload2Line className="h-3.5 w-3.5" />
+                    <span>
+                      {editingId && uploadingId === editingId ? 'Uploading...' : 'Add Photos'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      disabled={Boolean(editingId && uploadingId === editingId)}
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = e.target.files;
+                        if (!files || files.length === 0) return;
+                        if (editingId) {
+                          void uploadImages(editingId, files, true);
+                        } else {
+                          setQueuedFiles((prev) => [...prev, ...Array.from(files)].slice(0, 6));
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
                 </div>
-              )
-            ) : queuedFiles.length === 0 ? (
-              <p className="text-[12px] text-text-secondary">
-                Optional: attach photos now to upload right after creating the product.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {queuedFiles.map((file, idx) => (
-                  <QueuedImagePreview
-                    key={`${file.name}-${idx}`}
-                    file={file}
-                    onRemove={() =>
-                      setQueuedFiles((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                  />
-                ))}
-              </div>
-            )}
-          </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <ToggleSwitch
-              checked={form.isAvailable}
-              onChange={(next) => setForm({ ...form, isAvailable: next })}
-              label="Available for ordering"
-            />
-            <ToggleSwitch
-              checked={form.isActive}
-              onChange={(next) => setForm({ ...form, isActive: next })}
-              label="Visible in catalogue"
-            />
-          </div>
+                {editingId ? (
+                  editingImages.length === 0 ? (
+                    <p className="text-[12px] text-text-secondary">
+                      No photos uploaded yet. Select up to 6 JPG/PNG/WebP images.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {editingImages.map((img) => (
+                        <div
+                          key={img.publicId}
+                          className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border-default bg-[var(--fintech-surface)]"
+                        >
+                          <img src={img.url} alt="" className="h-full w-full object-cover" />
+                          <button
+                            type="button"
+                            disabled={uploadingId === editingId}
+                            onClick={() => void removeProductImage(editingId, img.publicId)}
+                            aria-label="Delete product photo"
+                            className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white cursor-pointer"
+                          >
+                            <RiDeleteBinLine className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : queuedFiles.length === 0 ? (
+                  <p className="text-[12px] text-text-secondary">
+                    Optional: attach photos now to upload right after creating.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {queuedFiles.map((file, idx) => (
+                      <QueuedImagePreview
+                        key={`${file.name}-${idx}`}
+                        file={file}
+                        onRemove={() =>
+                          setQueuedFiles((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Brand"
+                  placeholder="Optional"
+                  value={form.brand}
+                  onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                />
+                <Input
+                  label="Size"
+                  placeholder="Optional"
+                  value={form.size}
+                  onChange={(e) => setForm({ ...form, size: e.target.value })}
+                />
+              </div>
+
+              <Textarea
+                label="Description"
+                placeholder="Optional specs, packing details..."
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <ToggleSwitch
+                  checked={form.isAvailable}
+                  onChange={(next) => setForm({ ...form, isAvailable: next })}
+                  label="Available for ordering"
+                />
+                <ToggleSwitch
+                  checked={form.isActive}
+                  onChange={(next) => setForm({ ...form, isActive: next })}
+                  label="Visible in catalogue"
+                />
+              </div>
+            </>
+          )}
         </form>
       </Sheet>
     </div>
@@ -831,6 +930,9 @@ export function AdminCustomersPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [custStep, setCustStep] = useState(0);
+  const [custError, setCustError] = useState('');
+  const [qrOpen, setQrOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<CustomerRow | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<CustomerRow | null>(null);
   const [customerSessions, setCustomerSessions] = useState<
@@ -867,8 +969,38 @@ export function AdminCustomersPage() {
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const openCreateCustomer = () => {
+    setCustStep(0);
+    setCustError('');
+    setNewCust({ name: '', companyName: '', mobile: '', password: '', address: '', gstNumber: '' });
+    setCreateOpen(true);
+  };
+
+  const handleCustNext = () => {
+    if (newCust.name.trim().length < 2) {
+      setCustError('Customer name must be at least 2 characters');
+      return;
+    }
+    if (newCust.companyName.trim().length < 2) {
+      setCustError('Company / shop name is required');
+      return;
+    }
+    if (newCust.mobile.trim().length < 10) {
+      setCustError('Enter a valid 10-digit mobile number');
+      return;
+    }
+    if (newCust.password.length < 8) {
+      setCustError('Password must be at least 8 characters');
+      return;
+    }
+    setCustError('');
+    setCustStep(1);
+  };
+
+  const handleCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (saving) return;
+    setCustError('');
     setSaving(true);
     try {
       await apiRequest('/api/v1/customers', {
@@ -876,11 +1008,12 @@ export function AdminCustomersPage() {
         body: JSON.stringify({ ...newCust, autoApprove: true }),
       });
       setCreateOpen(false);
+      setCustStep(0);
       setNewCust({ name: '', companyName: '', mobile: '', password: '', address: '', gstNumber: '' });
       toast('Customer added & approved', 'success');
       load();
     } catch (err) {
-      toast((err as Error).message, 'error');
+      setCustError((err as Error).message);
     } finally {
       setSaving(false);
     }
@@ -957,9 +1090,14 @@ export function AdminCustomersPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 lg:hidden">
         <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Customers</h1>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <RiAddLine className="h-4 w-4" /> Add Customer
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setQrOpen(true)}>
+            <RiQrCodeLine className="h-4 w-4" /> App QR
+          </Button>
+          <Button size="sm" onClick={openCreateCustomer}>
+            <RiAddLine className="h-4 w-4" /> Add
+          </Button>
+        </div>
       </div>
 
       <DesktopToolbar
@@ -977,9 +1115,14 @@ export function AdminCustomersPage() {
         searchPlaceholder="Search company, name, code..."
         countLabel={`${filteredCustomers.length} client${filteredCustomers.length === 1 ? '' : 's'}`}
         actions={
-          <Button size="sm" className="hidden lg:inline-flex" onClick={() => setCreateOpen(true)}>
-            <RiAddLine className="h-4 w-4" /> Add Customer
-          </Button>
+          <div className="hidden items-center gap-2 lg:flex">
+            <Button size="sm" variant="secondary" onClick={() => setQrOpen(true)}>
+              <RiQrCodeLine className="h-4 w-4" /> Customer QR
+            </Button>
+            <Button size="sm" onClick={openCreateCustomer}>
+              <RiAddLine className="h-4 w-4" /> Add Customer
+            </Button>
+          </div>
         }
       />
 
@@ -1140,16 +1283,75 @@ export function AdminCustomersPage() {
         </>
       )}
 
-      <Sheet open={createOpen} onClose={() => setCreateOpen(false)} title="Add Customer">
-        <form onSubmit={handleCreate} className="space-y-3">
-          <Input label="Customer Name" value={newCust.name} onChange={(e) => setNewCust({ ...newCust, name: e.target.value })} required />
-          <Input label="Company / Shop Name" value={newCust.companyName} onChange={(e) => setNewCust({ ...newCust, companyName: e.target.value })} required />
-          <Input label="Mobile Number" value={newCust.mobile} onChange={(e) => setNewCust({ ...newCust, mobile: e.target.value })} required />
-          <Input label="Initial Password" type="password" value={newCust.password} onChange={(e) => setNewCust({ ...newCust, password: e.target.value })} required />
-          <Input label="Address" value={newCust.address} onChange={(e) => setNewCust({ ...newCust, address: e.target.value })} />
-          <Input label="GST Number" value={newCust.gstNumber} onChange={(e) => setNewCust({ ...newCust, gstNumber: e.target.value })} />
-          <Button type="submit" loading={saving} className="w-full">Create & Approve</Button>
+      <Sheet
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Add Customer"
+        footer={
+          <div className="flex items-center justify-between gap-2.5">
+            {custStep > 0 ? (
+              <Button type="button" variant="secondary" onClick={() => setCustStep(0)} disabled={saving}>
+                Back
+              </Button>
+            ) : (
+              <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)} disabled={saving}>
+                Cancel
+              </Button>
+            )}
+            {custStep === 0 ? (
+              <Button type="button" onClick={handleCustNext} className="flex-1 sm:flex-none sm:min-w-[140px]">
+                Continue
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                loading={saving}
+                onClick={() => void handleCreate()}
+                className="flex-1 sm:flex-none sm:min-w-[160px]"
+              >
+                Create &amp; Approve
+              </Button>
+            )}
+          </div>
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (custStep === 0) handleCustNext();
+            else void handleCreate();
+          }}
+          noValidate
+          className="space-y-3"
+        >
+          <StepProgress steps={['Account', 'Business Info']} currentStep={custStep} onSelectStep={setCustStep} />
+          {custError && (
+            <div
+              role="alert"
+              className="rounded-xl bg-status-rose-background px-3.5 py-2.5 text-[13px] font-medium text-status-rose-text"
+            >
+              {custError}
+            </div>
+          )}
+          {custStep === 0 && (
+            <>
+              <Input label="Customer Name" value={newCust.name} onChange={(e) => setNewCust({ ...newCust, name: e.target.value })} required />
+              <Input label="Company / Shop Name" value={newCust.companyName} onChange={(e) => setNewCust({ ...newCust, companyName: e.target.value })} required />
+              <Input label="Mobile Number" value={newCust.mobile} onChange={(e) => setNewCust({ ...newCust, mobile: e.target.value })} required />
+              <Input label="Initial Password" type="password" value={newCust.password} onChange={(e) => setNewCust({ ...newCust, password: e.target.value })} required />
+            </>
+          )}
+          {custStep === 1 && (
+            <>
+              <Input label="Address (optional)" value={newCust.address} onChange={(e) => setNewCust({ ...newCust, address: e.target.value })} />
+              <Input label="GST Number (optional)" value={newCust.gstNumber} onChange={(e) => setNewCust({ ...newCust, gstNumber: e.target.value })} />
+            </>
+          )}
         </form>
+      </Sheet>
+
+      <Sheet open={qrOpen} onClose={() => setQrOpen(false)} title="Share Customer App">
+        <CustomerQrShareCard />
       </Sheet>
 
       <Sheet open={Boolean(resetTarget)} onClose={() => setResetTarget(null)} title={`Reset Password — ${resetTarget?.name}`}>

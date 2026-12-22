@@ -8,7 +8,9 @@ import {
   type ReminderTemplateKey,
 } from '@kalaa/shared';
 import { useCachedQuery } from '@/hooks/use-cached-query';
+import { invalidateCache } from '@/lib/cache';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
+import { CustomerQrShareCard } from '@/components/AppInstallCard';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -21,6 +23,7 @@ import {
   PageLoader,
   Select,
   Sheet,
+  StepProgress,
   Textarea,
   ToggleSwitch,
 } from '../../components/ui';
@@ -58,6 +61,8 @@ export function AdminPaymentsPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [payOpen, setPayOpen] = useState(false);
+  const [payStep, setPayStep] = useState(0);
+  const [payError, setPayError] = useState('');
   const [payForm, setPayForm] = useState({
     customerId: '',
     amountRupees: '',
@@ -92,8 +97,46 @@ export function AdminPaymentsPage() {
   const allCustomers = financeData?.[1] ?? [];
   const payments = financeData?.[2] ?? [];
 
-  const recordPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const openPayModal = (customerId?: string, amountRupees = '') => {
+    setPayForm((p) => ({
+      ...p,
+      customerId: customerId ?? (p.customerId || allCustomers[0]?._id || ''),
+      amountRupees,
+    }));
+    setPayStep(0);
+    setPayError('');
+    setPayOpen(true);
+  };
+
+  const handlePayNext = () => {
+    if (!payForm.customerId) {
+      setPayError('Select a customer first');
+      return;
+    }
+    const amt = Number(payForm.amountRupees);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setPayError('Enter a valid amount greater than ₹0');
+      return;
+    }
+    setPayError('');
+    setPayStep(1);
+  };
+
+  const recordPayment = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (busy) return;
+    if (!payForm.customerId) {
+      setPayError('Select a customer first');
+      setPayStep(0);
+      return;
+    }
+    const amt = Number(payForm.amountRupees);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setPayError('Enter a valid amount greater than ₹0');
+      setPayStep(0);
+      return;
+    }
+    setPayError('');
     setBusy(true);
     try {
       await apiRequest('/api/v1/finance/payments', {
@@ -101,7 +144,7 @@ export function AdminPaymentsPage() {
         idempotencyKey: crypto.randomUUID(),
         body: JSON.stringify({
           customerId: payForm.customerId,
-          amountPaise: rupeesToPaise(Number(payForm.amountRupees)),
+          amountPaise: rupeesToPaise(amt),
           method: payForm.method,
           reference: payForm.reference,
           paymentDate: payForm.paymentDate,
@@ -110,10 +153,11 @@ export function AdminPaymentsPage() {
       });
       toast('Payment recorded & ledger updated', 'success');
       setPayOpen(false);
+      setPayStep(0);
       setPayForm({ ...payForm, amountRupees: '', reference: '', notes: '' });
       load();
     } catch (err) {
-      toast((err as Error).message, 'error');
+      setPayError((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -192,10 +236,7 @@ export function AdminPaymentsPage() {
         <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Payments & outstanding</h1>
         <Button
           size="sm"
-          onClick={() => {
-            setPayForm((p) => ({ ...p, customerId: p.customerId || allCustomers[0]?._id || '' }));
-            setPayOpen(true);
-          }}
+          onClick={() => openPayModal()}
         >
           <RiWallet3Line className="h-4 w-4" /> Record Payment
         </Button>
@@ -256,10 +297,7 @@ export function AdminPaymentsPage() {
             <Button
               size="sm"
               className="hidden lg:inline-flex"
-              onClick={() => {
-                setPayForm((p) => ({ ...p, customerId: p.customerId || allCustomers[0]?._id || '' }));
-                setPayOpen(true);
-              }}
+              onClick={() => openPayModal()}
             >
               <RiWallet3Line className="h-4 w-4" /> Record Payment
             </Button>
@@ -294,14 +332,9 @@ export function AdminPaymentsPage() {
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
-                        onClick={() => {
-                          setPayForm((p) => ({
-                            ...p,
-                            customerId: c._id,
-                            amountRupees: String(c.cachedOutstandingPaise / 100),
-                          }));
-                          setPayOpen(true);
-                        }}
+                        onClick={() =>
+                          openPayModal(c._id, String(c.cachedOutstandingPaise / 100))
+                        }
                       >
                         Record Payment
                       </Button>
@@ -348,14 +381,9 @@ export function AdminPaymentsPage() {
                           <div className="flex justify-end gap-2">
                             <Button
                               size="sm"
-                              onClick={() => {
-                                setPayForm((p) => ({
-                                  ...p,
-                                  customerId: c._id,
-                                  amountRupees: String(c.cachedOutstandingPaise / 100),
-                                }));
-                                setPayOpen(true);
-                              }}
+                              onClick={() =>
+                                openPayModal(c._id, String(c.cachedOutstandingPaise / 100))
+                              }
                             >
                               Record Payment
                             </Button>
@@ -477,65 +505,124 @@ export function AdminPaymentsPage() {
         </div>
       )}
 
-      {/* Record Payment Sheet */}
-      <Sheet open={payOpen} onClose={() => setPayOpen(false)} title="Record Customer Payment">
-        <form onSubmit={recordPayment} className="space-y-3.5">
-          <Select
-            label="Customer"
-            value={payForm.customerId}
-            onChange={(e) => setPayForm({ ...payForm, customerId: e.target.value })}
-            required
-          >
-            <option value="">Select customer</option>
-            {allCustomers.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.companyName} ({c.name})
-              </option>
-            ))}
-          </Select>
-          <Input
-            label="Amount Received (₹)"
-            type="number"
-            step="0.01"
-            min={0.01}
-            value={payForm.amountRupees}
-            onChange={(e) => setPayForm({ ...payForm, amountRupees: e.target.value })}
-            required
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <Select
-              label="Method"
-              value={payForm.method}
-              onChange={(e) => setPayForm({ ...payForm, method: e.target.value as PaymentMethod })}
-            >
-              {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-            <Input
-              label="Payment Date"
-              type="date"
-              value={payForm.paymentDate}
-              onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
-              required
-            />
+      {/* Record Payment Sheet (2 Minimal Steps) */}
+      <Sheet
+        open={payOpen}
+        onClose={() => setPayOpen(false)}
+        title="Record Payment"
+        footer={
+          <div className="flex items-center justify-between gap-2.5">
+            {payStep > 0 ? (
+              <Button type="button" variant="secondary" onClick={() => setPayStep(0)} disabled={busy}>
+                Back
+              </Button>
+            ) : (
+              <Button type="button" variant="secondary" onClick={() => setPayOpen(false)} disabled={busy}>
+                Cancel
+              </Button>
+            )}
+            {payStep === 0 ? (
+              <Button type="button" onClick={handlePayNext} className="flex-1 sm:flex-none sm:min-w-[140px]">
+                Continue
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                loading={busy}
+                onClick={() => void recordPayment()}
+                className="flex-1 sm:flex-none sm:min-w-[160px]"
+              >
+                Save Payment
+              </Button>
+            )}
           </div>
-          <Input
-            label="Transaction Reference (optional)"
-            placeholder="UTR / Cheque # / Ref"
-            value={payForm.reference}
-            onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
+        }
+      >
+        <form onSubmit={(e) => void recordPayment(e)} noValidate className="space-y-3.5">
+          <StepProgress
+            steps={['Customer & Amount', 'Method & Details']}
+            currentStep={payStep}
+            onSelectStep={setPayStep}
           />
-          <Textarea
-            label="Notes"
-            value={payForm.notes}
-            onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })}
-          />
-          <Button type="submit" loading={busy} className="w-full" size="lg">
-            Save Payment to Ledger
-          </Button>
+
+          {payError && (
+            <div
+              role="alert"
+              className="rounded-xl bg-status-rose-background px-3.5 py-2.5 text-[13px] font-medium text-status-rose-text"
+            >
+              {payError}
+            </div>
+          )}
+
+          {payStep === 0 && (
+            <>
+              <Select
+                label="Customer"
+                value={payForm.customerId}
+                onChange={(e) => {
+                  setPayForm({ ...payForm, customerId: e.target.value });
+                  if (payError) setPayError('');
+                }}
+                required
+              >
+                <option value="">Select customer</option>
+                {allCustomers.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.companyName} ({c.name})
+                  </option>
+                ))}
+              </Select>
+              <Input
+                label="Amount Received (₹)"
+                type="number"
+                step="0.01"
+                min={0.01}
+                placeholder="0.00"
+                value={payForm.amountRupees}
+                onChange={(e) => {
+                  setPayForm({ ...payForm, amountRupees: e.target.value });
+                  if (payError) setPayError('');
+                }}
+                required
+              />
+            </>
+          )}
+
+          {payStep === 1 && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <Select
+                  label="Method"
+                  value={payForm.method}
+                  onChange={(e) => setPayForm({ ...payForm, method: e.target.value as PaymentMethod })}
+                >
+                  {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+                <Input
+                  label="Payment Date"
+                  type="date"
+                  value={payForm.paymentDate}
+                  onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
+                  required
+                />
+              </div>
+              <Input
+                label="Transaction Reference (optional)"
+                placeholder="UTR / Cheque # / Ref"
+                value={payForm.reference}
+                onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
+              />
+              <Textarea
+                label="Notes"
+                value={payForm.notes}
+                onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })}
+              />
+            </>
+          )}
         </form>
       </Sheet>
 
@@ -597,8 +684,9 @@ interface BusinessSettingsDto {
 }
 
 export function AdminSettingsPage() {
-  const { user, logout, refreshUser, liveTick, toast } = useApp();
+  const { user, logout, refreshUser, liveTick, triggerRefresh, toast } = useApp();
   const [saving, setSaving] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
   const { data: settingsData, loading } = useCachedQuery<BusinessSettingsDto>(
     'admin:settings',
     () => apiRequest<BusinessSettingsDto>('/api/v1/settings'),
@@ -607,6 +695,48 @@ export function AdminSettingsPage() {
       onError: (err) => toast(err.message, 'error'),
     },
   );
+  const { data: demoStatus, refetch: refetchDemo } = useCachedQuery<{
+    hasDemoData: boolean;
+    customers: number;
+    products: number;
+    orders: number;
+    demoCredentials: { mobile: string; password: string };
+  }>('admin:demo-status', () => apiRequest('/api/v1/settings/demo-status'), {
+    refreshToken: liveTick,
+  });
+
+  const handleSeedDemo = async () => {
+    setDemoBusy(true);
+    try {
+      await apiRequest('/api/v1/settings/demo-seed', { method: 'POST' });
+      invalidateCache();
+      await refetchDemo();
+      void triggerRefresh();
+      toast('Sample demo data loaded across Admin & Customer apps', 'success');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setDemoBusy(false);
+    }
+  };
+
+  const handleClearDemo = async () => {
+    if (!window.confirm('Remove all DEMO-* sample customers, products, orders, and ledger data?')) {
+      return;
+    }
+    setDemoBusy(true);
+    try {
+      await apiRequest('/api/v1/settings/demo-seed', { method: 'DELETE' });
+      invalidateCache();
+      await refetchDemo();
+      void triggerRefresh();
+      toast('Demo data cleared', 'info');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setDemoBusy(false);
+    }
+  };
   const [form, setForm] = useState(() => ({
     companyName: settingsData?.companyName ?? '',
     address: settingsData?.address ?? '',
@@ -714,6 +844,38 @@ export function AdminSettingsPage() {
 
         <div className="space-y-4 lg:col-span-5">
           <PushOptInCard />
+
+          <CustomerQrShareCard />
+
+          <Card className="space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[15px] font-semibold text-text-primary">Sample Demo Data</p>
+                <p className="mt-0.5 text-[12px] text-text-secondary">
+                  {demoStatus?.hasDemoData
+                    ? `Active: ${demoStatus.customers} demo clients, ${demoStatus.products} products, ${demoStatus.orders} orders`
+                    : 'Load sample clients, products, orders, and ledger entries to preview the app'}
+                </p>
+              </div>
+              {demoStatus?.hasDemoData ? (
+                <Button size="sm" variant="danger" loading={demoBusy} onClick={() => void handleClearDemo()}>
+                  Clear Demo
+                </Button>
+              ) : (
+                <Button size="sm" loading={demoBusy} onClick={() => void handleSeedDemo()}>
+                  Load Demo
+                </Button>
+              )}
+            </div>
+            {demoStatus?.hasDemoData && (
+              <div className="rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-[12px]">
+                <p className="font-semibold text-text-primary">Demo Customer Login</p>
+                <p className="doc-code mt-0.5 text-text-secondary">
+                  Mobile: {demoStatus.demoCredentials.mobile} · Password: {demoStatus.demoCredentials.password}
+                </p>
+              </div>
+            )}
+          </Card>
 
           <Card className="space-y-3">
             <div className="flex items-center justify-between">

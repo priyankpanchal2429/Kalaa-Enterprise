@@ -455,6 +455,69 @@ export function Sheet({
   );
 }
 
+/** Shared multi-step progress header used inside mobile/desktop modal flows. */
+export function StepProgress({
+  steps,
+  currentStep,
+  onSelectStep,
+  allowJump = false,
+}: {
+  steps: string[];
+  currentStep: number;
+  onSelectStep?: (idx: number) => void;
+  allowJump?: boolean;
+}) {
+  return (
+    <div className="mb-4 space-y-2">
+      <div className="flex items-center justify-between text-[11.5px] font-medium text-text-secondary">
+        <span>
+          Step {currentStep + 1} of {steps.length} ·{' '}
+          <strong className="font-semibold text-text-primary">{steps[currentStep]}</strong>
+        </span>
+      </div>
+      <div
+        className="grid gap-1.5"
+        style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+      >
+        {steps.map((label, idx) => {
+          const active = idx === currentStep;
+          const done = idx < currentStep;
+          const clickable = allowJump || idx < currentStep;
+          return (
+            <button
+              key={label}
+              type="button"
+              disabled={!clickable || !onSelectStep}
+              onClick={() => clickable && onSelectStep?.(idx)}
+              className={cx(
+                'flex flex-col gap-1 text-left focus-visible:outline-none',
+                clickable && onSelectStep ? 'cursor-pointer' : 'cursor-default',
+              )}
+            >
+              <span className="h-1 w-full overflow-hidden rounded-full bg-[var(--fintech-surface-soft)]">
+                <span
+                  className={cx(
+                    'block h-full rounded-full bg-text-primary transition-[width] duration-200',
+                    done || active ? 'w-full' : 'w-0',
+                  )}
+                />
+              </span>
+              <span
+                className={cx(
+                  'truncate text-[11px] font-semibold',
+                  active ? 'text-text-primary' : 'text-text-tertiary',
+                )}
+              >
+                {idx + 1}. {label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** Accessible monochrome switch toggle built on React Aria for settings and product forms. */
 export function ToggleSwitch({
   checked,

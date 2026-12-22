@@ -108,13 +108,13 @@ export class NotificationService {
           channel: 'IN_APP',
           title: params.title,
           body: params.body,
-          data: { ...(params.data ?? {}), url: params.url ?? '/admin/dashboard' },
+          data: { ...(params.data ?? {}), url: params.url ?? '/admin' },
         });
         if (enabled) {
           await this.sendWebPushToRecipient('ADMIN', admin._id, {
             title: params.title,
             body: params.body,
-            url: params.url ?? '/admin/dashboard',
+            url: params.url ?? '/admin',
             data: { notificationId: doc._id.toString(), ...(params.data ?? {}) },
           });
         }
@@ -171,5 +171,71 @@ export class NotificationService {
       category: params.category,
       data: params.data ?? {},
     });
+  }
+
+  /** Send an immediate test Web Push to verify device delivery. */
+  static async sendTestPush(
+    recipientType: 'ADMIN' | 'CUSTOMER',
+    recipientId: string,
+    endpoint?: string,
+  ): Promise<{ sent: number; failed: number; reason?: string }> {
+    if (!isWebPushConfigured) {
+      return {
+        sent: 0,
+        failed: 0,
+        reason: 'VAPID keys are not configured on the server yet.',
+      };
+    }
+
+    const query: Record<string, unknown> = {
+      recipientType,
+      recipientId: new Types.ObjectId(recipientId),
+      isActive: true,
+    };
+    if (endpoint) query.endpoint = endpoint;
+
+    const subs = await PushSubscriptionModel.find(query);
+    if (subs.length === 0) {
+      return {
+        sent: 0,
+        failed: 0,
+        reason: 'No active push subscription found for this device.',
+      };
+    }
+
+    let sent = 0;
+    let failed = 0;
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+            },
+            JSON.stringify({
+              title: 'Kalaa Enterprise',
+              body: 'Push alerts are active and working on this device.',
+              url: recipientType === 'ADMIN' ? '/admin' : '/customer',
+              tag: 'kalaa-test-push',
+            }),
+            { TTL: 300 },
+          );
+          sent += 1;
+          await PushSubscriptionModel.updateOne(
+            { _id: sub._id },
+            { $set: { lastSuccessAt: new Date(), failureCount: 0 } },
+          );
+        } catch (err) {
+          failed += 1;
+          const status = (err as { statusCode?: number })?.statusCode;
+          if (status === 404 || status === 410) {
+            await PushSubscriptionModel.deleteOne({ _id: sub._id });
+          }
+        }
+      }),
+    );
+
+    return { sent, failed };
   }
 }

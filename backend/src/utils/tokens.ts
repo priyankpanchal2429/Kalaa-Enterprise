@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
-import type { CookieOptions, Response } from 'express';
-import type { Role } from '@kalaa/shared';
+import type { CookieOptions, Request, Response } from 'express';
+import { ROLES, type Role } from '@kalaa/shared';
 import { env } from '../config/env.js';
 
 export interface AccessTokenPayload {
@@ -17,6 +17,8 @@ export interface RefreshTokenPayload {
 }
 
 export const REFRESH_COOKIE_NAME = 'ke_refresh_token';
+export const ADMIN_REFRESH_COOKIE_NAME = 'ke_admin_refresh';
+export const CUSTOMER_REFRESH_COOKIE_NAME = 'ke_customer_refresh';
 
 export function signAccessToken(payload: AccessTokenPayload): string {
   return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
@@ -60,13 +62,81 @@ function getRefreshCookieOptions(res: Response): CookieOptions {
   };
 }
 
-export function setRefreshCookie(res: Response, token: string, expiresAt: Date): void {
-  res.cookie(REFRESH_COOKIE_NAME, token, {
-    ...getRefreshCookieOptions(res),
-    expires: expiresAt,
-  });
+export function getCookieNameForRole(role: Role): string {
+  return role === ROLES.SUPER_ADMIN ? ADMIN_REFRESH_COOKIE_NAME : CUSTOMER_REFRESH_COOKIE_NAME;
 }
 
-export function clearRefreshCookie(res: Response): void {
-  res.clearCookie(REFRESH_COOKIE_NAME, getRefreshCookieOptions(res));
+export function getPortalCookieName(req: Request): string {
+  const portal = String(req.headers['x-app-portal'] ?? '').toLowerCase();
+  if (portal === 'admin') return ADMIN_REFRESH_COOKIE_NAME;
+  if (portal === 'customer') return CUSTOMER_REFRESH_COOKIE_NAME;
+  return REFRESH_COOKIE_NAME;
+}
+
+/** Resolve the portal-isolated refresh token so Admin and Customer PWAs stay independent on Android/Chrome. */
+export function getRefreshTokenFromRequest(req: Request): string | undefined {
+  const portal = String(req.headers['x-app-portal'] ?? '').toLowerCase();
+  const cookies = (req.cookies ?? {}) as Record<string, string | undefined>;
+
+  if (portal === 'admin') {
+    if (cookies[ADMIN_REFRESH_COOKIE_NAME]) return cookies[ADMIN_REFRESH_COOKIE_NAME];
+    const legacy = cookies[REFRESH_COOKIE_NAME];
+    if (legacy) {
+      try {
+        if (verifyRefreshToken(legacy).role === ROLES.SUPER_ADMIN) return legacy;
+      } catch {
+        // Ignore invalid legacy cookie
+      }
+    }
+    return undefined;
+  }
+
+  if (portal === 'customer') {
+    if (cookies[CUSTOMER_REFRESH_COOKIE_NAME]) return cookies[CUSTOMER_REFRESH_COOKIE_NAME];
+    const legacy = cookies[REFRESH_COOKIE_NAME];
+    if (legacy) {
+      try {
+        if (verifyRefreshToken(legacy).role === ROLES.CUSTOMER) return legacy;
+      } catch {
+        // Ignore invalid legacy cookie
+      }
+    }
+    return undefined;
+  }
+
+  return (
+    cookies[ADMIN_REFRESH_COOKIE_NAME] ??
+    cookies[CUSTOMER_REFRESH_COOKIE_NAME] ??
+    cookies[REFRESH_COOKIE_NAME]
+  );
+}
+
+export function setRefreshCookie(
+  res: Response,
+  token: string,
+  expiresAt: Date,
+  role?: Role,
+): void {
+  const opts = getRefreshCookieOptions(res);
+  const name = role ? getCookieNameForRole(role) : REFRESH_COOKIE_NAME;
+  res.cookie(name, token, { ...opts, expires: expiresAt });
+  if (role) {
+    res.clearCookie(REFRESH_COOKIE_NAME, opts);
+  }
+}
+
+export function clearRefreshCookie(res: Response, role?: Role): void {
+  const opts = getRefreshCookieOptions(res);
+  if (role) {
+    res.clearCookie(getCookieNameForRole(role), opts);
+  } else {
+    const portal = String(res.req?.headers?.['x-app-portal'] ?? '').toLowerCase();
+    if (portal === 'admin') res.clearCookie(ADMIN_REFRESH_COOKIE_NAME, opts);
+    else if (portal === 'customer') res.clearCookie(CUSTOMER_REFRESH_COOKIE_NAME, opts);
+    else {
+      res.clearCookie(ADMIN_REFRESH_COOKIE_NAME, opts);
+      res.clearCookie(CUSTOMER_REFRESH_COOKIE_NAME, opts);
+    }
+  }
+  res.clearCookie(REFRESH_COOKIE_NAME, opts);
 }

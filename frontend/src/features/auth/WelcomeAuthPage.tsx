@@ -7,6 +7,7 @@ import {
   RiWallet3Line,
 } from '@remixicon/react';
 import { Button, Card, Input } from '@/components/ui';
+import { InstallAppBanner } from '@/components/AppInstallCard';
 import { BrandLockup } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
 import { apiRequest } from '@/lib/api';
@@ -286,6 +287,10 @@ export function WelcomeAuthPage({
               )}
             </Card>
           )}
+
+          <div className="mt-4">
+            <InstallAppBanner />
+          </div>
         </div>
       </div>
     </div>

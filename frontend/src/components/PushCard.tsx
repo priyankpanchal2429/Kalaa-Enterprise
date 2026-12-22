@@ -1,24 +1,44 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RiNotification3Line, RiNotificationOffLine, RiShareLine } from '@remixicon/react';
 import { Button, Card } from './ui';
 import {
+  getDevicePushStatus,
   isIosDevice,
   isPushSupported,
   isStandalonePwa,
+  sendTestPushAlert,
   subscribeDeviceToPush,
   unsubscribeDeviceFromPush,
+  type PushStatusSnapshot,
 } from '@/lib/push';
 import { useApp } from '@/contexts/AppContext';
 
-/** Shared push notification permission & toggle logic used across cards and settings rows. */
+/** Shared push notification status, subscription, and test-alert logic. */
 export function usePushToggle() {
   const { toast } = useApp();
   const [busy, setBusy] = useState(false);
-  const supported = isPushSupported();
+  const [testing, setTesting] = useState(false);
+  const [snapshot, setSnapshot] = useState<PushStatusSnapshot>(() => ({
+    supported: isPushSupported(),
+    permission: isPushSupported() ? Notification.permission : 'unsupported',
+    serverConfigured: true,
+    activeOnDevice: false,
+    activeDevicesCount: 0,
+  }));
+
   const ios = isIosDevice();
   const standalone = isStandalonePwa();
-  const permission = supported ? Notification.permission : 'unsupported';
-  const enabled = supported && permission === 'granted';
+
+  const refreshStatus = useCallback(async () => {
+    const next = await getDevicePushStatus();
+    setSnapshot(next);
+  }, []);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
+
+  const enabled = snapshot.supported && snapshot.activeOnDevice;
 
   const toggle = async () => {
     if (busy) return;
@@ -26,11 +46,15 @@ export function usePushToggle() {
       toast('Tap Share → Add to Home Screen in Safari to enable push alerts', 'info');
       return;
     }
-    if (!supported) {
+    if (!snapshot.supported) {
       toast('Push notifications are not supported in this browser', 'info');
       return;
     }
-    if (permission === 'denied') {
+    if (!snapshot.serverConfigured && !enabled) {
+      toast('Push server keys (VAPID) are not configured on Render yet', 'error');
+      return;
+    }
+    if (snapshot.permission === 'denied') {
       toast('Notifications are blocked in browser settings', 'error');
       return;
     }
@@ -38,11 +62,12 @@ export function usePushToggle() {
     try {
       if (enabled) {
         await unsubscribeDeviceFromPush();
-        toast('Push notifications disabled', 'info');
+        toast('Push alerts turned off for this device', 'info');
       } else {
         await subscribeDeviceToPush();
-        toast('Push notifications enabled on this device', 'success');
+        toast('Push alerts turned on for this device', 'success');
       }
+      await refreshStatus();
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -50,18 +75,47 @@ export function usePushToggle() {
     }
   };
 
+  const sendTest = async () => {
+    if (testing) return;
+    setTesting(true);
+    try {
+      const res = await sendTestPushAlert();
+      if (res.sent > 0) {
+        toast('Test alert sent — check your notifications', 'success');
+      } else {
+        toast(res.reason || 'No active push subscription found on this device', 'error');
+      }
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const statusLabel =
     ios && !standalone
       ? 'Install'
-      : !supported
+      : !snapshot.supported
         ? 'N/A'
-        : permission === 'denied'
-          ? 'Blocked'
-          : enabled
-            ? 'On'
-            : 'Off';
+        : !snapshot.serverConfigured
+          ? 'Setup'
+          : snapshot.permission === 'denied'
+            ? 'Blocked'
+            : enabled
+              ? 'On'
+              : 'Off';
 
-  return { busy, enabled, supported, ios, standalone, permission, statusLabel, toggle };
+  return {
+    busy,
+    testing,
+    enabled,
+    snapshot,
+    ios,
+    standalone,
+    statusLabel,
+    toggle,
+    sendTest,
+  };
 }
 
 export function PushPreferenceRow() {
@@ -98,7 +152,8 @@ export function PushPreferenceRow() {
 }
 
 export function PushOptInCard() {
-  const { busy, enabled, supported, ios, standalone, permission, toggle } = usePushToggle();
+  const { busy, testing, enabled, snapshot, ios, standalone, statusLabel, toggle, sendTest } =
+    usePushToggle();
 
   if (ios && !standalone) {
     return (
@@ -120,7 +175,7 @@ export function PushOptInCard() {
   }
 
   return (
-    <Card className="p-4 lg:p-5">
+    <Card className="space-y-3 p-4 lg:p-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
@@ -131,26 +186,51 @@ export function PushOptInCard() {
             )}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-body-semibold text-text-primary">Push notifications</p>
+            <div className="flex items-center gap-2">
+              <p className="truncate text-body-semibold text-text-primary">Push notifications</p>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                  enabled
+                    ? 'fintech-black-card text-white'
+                    : 'bg-[var(--fintech-surface-soft)] text-text-secondary'
+                }`}
+              >
+                {statusLabel}
+              </span>
+            </div>
             <p className="truncate text-caption-1-regular text-text-secondary">
-              {enabled
-                ? 'Active on this device'
-                : permission === 'denied'
-                  ? 'Blocked in browser settings'
-                  : 'Order and payment alerts'}
+              {!snapshot.serverConfigured
+                ? 'Set VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY on Render'
+                : enabled
+                  ? `Active on this device (${snapshot.activeDevicesCount} subscribed)`
+                  : snapshot.permission === 'denied'
+                    ? 'Blocked in browser settings'
+                    : 'Currently off · tap Enable to receive alerts'}
             </p>
           </div>
         </div>
-        {supported && (
-          <Button
-            variant={enabled ? 'secondary' : 'primary'}
-            size="sm"
-            loading={busy}
-            onClick={() => void toggle()}
-            disabled={!enabled && permission === 'denied'}
-          >
-            {enabled ? 'Disable' : 'Enable'}
-          </Button>
+        {snapshot.supported && (
+          <div className="flex shrink-0 items-center gap-2">
+            {enabled && (
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={testing}
+                onClick={() => void sendTest()}
+              >
+                Test
+              </Button>
+            )}
+            <Button
+              variant={enabled ? 'secondary' : 'primary'}
+              size="sm"
+              loading={busy}
+              onClick={() => void toggle()}
+              disabled={(!enabled && snapshot.permission === 'denied') || !snapshot.serverConfigured}
+            >
+              {enabled ? 'Turn Off' : 'Turn On'}
+            </Button>
+          </div>
         )}
       </div>
     </Card>

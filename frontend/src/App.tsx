@@ -33,9 +33,9 @@ function RequireRole({
       />
     );
   }
-  if (!user) return <Navigate to={role === 'SUPER_ADMIN' ? '/admin/login' : '/'} replace />;
+  if (!user) return <Navigate to={role === 'SUPER_ADMIN' ? '/admin/login' : '/customer/login'} replace />;
   if (user.role !== role) {
-    return <Navigate to={role === 'SUPER_ADMIN' ? '/admin/login' : '/'} replace />;
+    return <Navigate to={role === 'SUPER_ADMIN' ? '/admin/login' : '/customer/login'} replace />;
   }
   return <>{children}</>;
 }
@@ -50,7 +50,20 @@ function RootRedirect() {
       />
     );
   }
-  if (user?.role === 'SUPER_ADMIN') return <Navigate to="/admin" replace />;
+  if (user?.role === 'CUSTOMER') return <Navigate to="/customer" replace />;
+  return <WelcomeAuthPage />;
+}
+
+function CustomerLoginRoute() {
+  const { user, authLoading, serverWarming } = useApp();
+  if (authLoading) {
+    return (
+      <PageLoader
+        fullScreen
+        label={serverWarming ? 'Waking up server… this may take a few seconds.' : undefined}
+      />
+    );
+  }
   if (user?.role === 'CUSTOMER') return <Navigate to="/customer" replace />;
   return <WelcomeAuthPage />;
 }
@@ -76,6 +89,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/register" element={<WelcomeAuthPage defaultMode="register" />} />
+          <Route path="/customer/login" element={<CustomerLoginRoute />} />
+          <Route path="/customer/register" element={<WelcomeAuthPage defaultMode="register" />} />
           <Route path="/admin/login" element={<AdminLoginRoute />} />
 
           {/* Customer Panel */}

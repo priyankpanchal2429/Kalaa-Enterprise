@@ -1,10 +1,10 @@
 {
-  "id": "/",
+  "id": "/customer",
   "name": "Kalaa Enterprise",
   "short_name": "Kalaa",
   "description": "Wholesale Supply Management & Customer Ordering Platform",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "/customer/login",
+  "scope": "/customer",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#ffffff",

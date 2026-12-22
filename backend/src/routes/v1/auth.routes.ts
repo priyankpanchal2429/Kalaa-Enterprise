@@ -11,8 +11,8 @@ import { AuthService } from '../../services/auth.service.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { hashPassword, verifyPassword } from '../../utils/crypto.js';
 import {
-  REFRESH_COOKIE_NAME,
   clearRefreshCookie,
+  getRefreshTokenFromRequest,
   setRefreshCookie,
 } from '../../utils/tokens.js';
 import { AppError } from '../../utils/AppError.js';
@@ -51,7 +51,7 @@ authRouter.post(
       userAgent: req.headers['user-agent'],
       ip: req.ip,
     });
-    setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt);
+    setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt, ROLES.CUSTOMER);
     res.json({
       success: true,
       data: { accessToken: result.accessToken, user: result.user },
@@ -68,7 +68,7 @@ authRouter.post(
       userAgent: req.headers['user-agent'],
       ip: req.ip,
     });
-    setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt);
+    setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt, ROLES.SUPER_ADMIN);
     res.json({
       success: true,
       data: { accessToken: result.accessToken, user: result.user },
@@ -79,7 +79,7 @@ authRouter.post(
 authRouter.post(
   '/refresh',
   asyncHandler(async (req, res) => {
-    const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+    const rawToken = getRefreshTokenFromRequest(req);
     if (!rawToken) {
       throw AppError.unauthorized('No refresh session found');
     }
@@ -88,7 +88,7 @@ authRouter.post(
         userAgent: req.headers['user-agent'],
         ip: req.ip,
       });
-      setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt);
+      setRefreshCookie(res, result.refreshToken, result.refreshExpiresAt, result.user.role);
       res.json({
         success: true,
         data: { accessToken: result.accessToken, user: result.user },
@@ -105,7 +105,7 @@ authRouter.post(
 authRouter.post(
   '/logout',
   asyncHandler(async (req, res) => {
-    const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+    const rawToken = getRefreshTokenFromRequest(req);
     await AuthService.logout(rawToken);
     clearRefreshCookie(res);
     res.json({ success: true, message: 'Signed out' });
@@ -173,7 +173,7 @@ authRouter.post(
       customer.refreshTokens = [];
       await customer.save();
     }
-    clearRefreshCookie(res);
+    clearRefreshCookie(res, req.user!.role);
     res.json({ success: true, message: 'Password updated. Please sign in again on your devices.' });
   }),
 );
@@ -182,7 +182,7 @@ authRouter.get(
   '/sessions',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
+    const rawToken = getRefreshTokenFromRequest(req);
     const sessions = await AuthService.listSessions(req.user!.sub, req.user!.role, rawToken);
     res.json({ success: true, data: sessions });
   }),
@@ -202,7 +202,7 @@ authRouter.post(
   requireAuth,
   asyncHandler(async (req, res) => {
     await AuthService.logoutAll(req.user!.sub, req.user!.role);
-    clearRefreshCookie(res);
+    clearRefreshCookie(res, req.user!.role);
     res.json({ success: true, message: 'Signed out from all devices' });
   }),
 );

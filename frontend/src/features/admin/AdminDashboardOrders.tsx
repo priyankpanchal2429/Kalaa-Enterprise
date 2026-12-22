@@ -35,6 +35,7 @@ import {
   OrderStepper,
   PageLoader,
   Sheet,
+  StepProgress,
   Textarea,
   orderStatusTone,
 } from '../../components/ui';
@@ -601,6 +602,7 @@ export function AdminOrdersPage() {
     Record<string, { dispatchedQty: number; deliveredQty: number }>
   >({});
   const [deliveryNotes, setDeliveryNotes] = useState('');
+  const [inspectorStep, setInspectorStep] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const params = statusFilter !== 'ALL' ? `?status=${statusFilter}` : '';
@@ -632,6 +634,7 @@ export function AdminOrdersPage() {
   const openOrder = useCallback(async (id: string) => {
     const resp = await apiRequest<typeof detail>(`/api/v1/orders/${id}`);
     setDetail(resp);
+    setInspectorStep(0);
     const map: Record<string, { dispatchedQty: number; deliveredQty: number }> = {};
     resp?.items.forEach((i) => {
       map[i._id] = { dispatchedQty: 0, deliveredQty: 0 };
@@ -722,157 +725,196 @@ export function AdminOrdersPage() {
 
   const filters = ['ALL', 'NEW_ORDER', 'CONFIRMED', 'PROCESSING', 'DISPATCHED', 'PARTIALLY_DELIVERED', 'DELIVERED', 'CANCELLED'];
 
-  const renderInspectorContent = () => {
+  const renderInspectorContent = (mobileStepped = false) => {
     if (!detail) return null;
+    const showSummary = !mobileStepped || inspectorStep === 0;
+    const showDispatch = !mobileStepped || inspectorStep === 1;
+    const showInvoice = !mobileStepped || inspectorStep === 2;
+
     return (
       <div className="space-y-4">
-        <div className="space-y-3 rounded-2xl bg-[var(--fintech-surface-soft)] p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-[11.5px] text-text-secondary">Order ID</p>
-              <CopyCode code={detail.order.orderNumber} />
-            </div>
-            <Badge tone={orderStatusTone(detail.order.status)}>
-              {ORDER_STATUS_LABELS[detail.order.status]}
-            </Badge>
-          </div>
-          <OrderStepper status={detail.order.status} />
-        </div>
+        {mobileStepped && (
+          <StepProgress
+            steps={['Summary', 'Dispatch', 'Invoice']}
+            currentStep={inspectorStep}
+            onSelectStep={setInspectorStep}
+            allowJump
+          />
+        )}
 
-        <div className="space-y-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] p-4 text-[13px]">
-          <div className="flex justify-between gap-2">
-            <span className="text-text-secondary">Company</span>
-            <span className="text-right font-medium">{detail.order.customerSnapshot.companyName}</span>
-          </div>
-          <div className="flex justify-between gap-2">
-            <span className="text-text-secondary">Customer</span>
-            <span className="text-right font-medium">{detail.order.customerSnapshot.name}</span>
-          </div>
-          <div className="flex justify-between gap-2">
-            <span className="text-text-secondary">Mobile</span>
-            <span className="doc-code text-right font-medium">{detail.order.customerSnapshot.mobile}</span>
-          </div>
-          {detail.order.customerNotes && (
-            <div className="flex justify-between gap-2 border-t border-separator-border pt-1.5">
-              <span className="text-text-secondary">Note</span>
-              <span className="text-right font-medium">{detail.order.customerNotes}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Status Transitions */}
-        <div>
-          <p className="mb-2 text-[12px] font-medium text-text-secondary">
-            Current: {ORDER_STATUS_LABELS[detail.order.status]} ·{' '}
-            {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {ORDER_STATUS_TRANSITIONS[detail.order.status].map((next) => (
-              <Button
-                key={next}
-                size="sm"
-                variant={next === 'CANCELLED' ? 'danger' : 'primary'}
-                loading={busy}
-                onClick={() => changeStatus(next)}
-              >
-                Mark {ORDER_STATUS_LABELS[next]}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        {/* Items & Partial Delivery */}
-        <div className="space-y-2.5">
-          <p className="flex items-center gap-1.5 text-[14px] font-semibold">
-            <RiTruckLine className="h-4 w-4" /> Items & Partial Delivery
-          </p>
-          {detail.items.map((item) => (
-            <div key={item._id} className="rounded-xl border border-separator-border p-3">
-              <div className="flex justify-between gap-2 text-[13.5px] font-semibold">
-                <span>
-                  {item.productSnapshot.name}
-                  {item.productSnapshot.variantLabel ? ` (${item.productSnapshot.variantLabel})` : ''}
-                </span>
-                <Money paise={item.lineTotalPaise} />
+        {showSummary && (
+          <>
+            <div className="space-y-3 rounded-2xl bg-[var(--fintech-surface-soft)] p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[11.5px] text-text-secondary">Order ID</p>
+                  <CopyCode code={detail.order.orderNumber} />
+                </div>
+                <Badge tone={orderStatusTone(detail.order.status)}>
+                  {ORDER_STATUS_LABELS[detail.order.status]}
+                </Badge>
               </div>
-              <p className="mt-0.5 text-[12px] text-text-secondary tabular-nums">
-                Ordered: {item.orderedQty} · Dispatched: {item.dispatchedQty} · Delivered:{' '}
-                {item.deliveredQty} · Remaining: {item.remainingQty} {item.productSnapshot.unit}
-              </p>
-              {detail.order.status !== 'CANCELLED' && item.remainingQty > 0 && (
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Input
-                    label="Add Dispatched"
-                    type="number"
-                    min={0}
-                    value={deliveryInputs[item._id]?.dispatchedQty ?? 0}
-                    onChange={(e) =>
-                      setDeliveryInputs((prev) => ({
-                        ...prev,
-                        [item._id]: {
-                          dispatchedQty: Number(e.target.value),
-                          deliveredQty: prev[item._id]?.deliveredQty ?? 0,
-                        },
-                      }))
-                    }
-                  />
-                  <Input
-                    label="Add Delivered"
-                    type="number"
-                    min={0}
-                    max={item.remainingQty}
-                    value={deliveryInputs[item._id]?.deliveredQty ?? 0}
-                    onChange={(e) =>
-                      setDeliveryInputs((prev) => ({
-                        ...prev,
-                        [item._id]: {
-                          dispatchedQty: prev[item._id]?.dispatchedQty ?? 0,
-                          deliveredQty: Number(e.target.value),
-                        },
-                      }))
-                    }
-                  />
+              <OrderStepper status={detail.order.status} />
+            </div>
+
+            <div className="space-y-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] p-4 text-[13px]">
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Company</span>
+                <span className="text-right font-medium">{detail.order.customerSnapshot.companyName}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Customer</span>
+                <span className="text-right font-medium">{detail.order.customerSnapshot.name}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Mobile</span>
+                <span className="doc-code text-right font-medium">{detail.order.customerSnapshot.mobile}</span>
+              </div>
+              {detail.order.customerNotes && (
+                <div className="flex justify-between gap-2 border-t border-separator-border pt-1.5">
+                  <span className="text-text-secondary">Note</span>
+                  <span className="text-right font-medium">{detail.order.customerNotes}</span>
                 </div>
               )}
             </div>
-          ))}
-          {detail.order.status !== 'CANCELLED' && detail.items.some((i) => i.remainingQty > 0) && (
-            <>
-              <Textarea
-                placeholder="Delivery notes (vehicle #, driver, etc.)"
-                value={deliveryNotes}
-                onChange={(e) => setDeliveryNotes(e.target.value)}
-              />
-              <Button variant="secondary" className="w-full" loading={busy} onClick={recordDelivery}>
-                Record Delivery Update
-              </Button>
-            </>
-          )}
-        </div>
+
+            {/* Status Transitions */}
+            <div>
+              <p className="mb-2 text-[12px] font-medium text-text-secondary">
+                Current: {ORDER_STATUS_LABELS[detail.order.status]} ·{' '}
+                {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {ORDER_STATUS_TRANSITIONS[detail.order.status].map((next) => (
+                  <Button
+                    key={next}
+                    size="sm"
+                    variant={next === 'CANCELLED' ? 'danger' : 'primary'}
+                    loading={busy}
+                    onClick={() => changeStatus(next)}
+                  >
+                    Mark {ORDER_STATUS_LABELS[next]}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Items & Partial Delivery */}
+        {showDispatch && (
+          <div className="space-y-2.5">
+            <p className="flex items-center gap-1.5 text-[14px] font-semibold">
+              <RiTruckLine className="h-4 w-4" /> Items & Partial Delivery
+            </p>
+            {detail.items.map((item) => (
+              <div key={item._id} className="rounded-xl border border-separator-border p-3">
+                <div className="flex justify-between gap-2 text-[13.5px] font-semibold">
+                  <span>
+                    {item.productSnapshot.name}
+                    {item.productSnapshot.variantLabel ? ` (${item.productSnapshot.variantLabel})` : ''}
+                  </span>
+                  <Money paise={item.lineTotalPaise} />
+                </div>
+                <p className="mt-0.5 text-[12px] text-text-secondary tabular-nums">
+                  Ordered: {item.orderedQty} · Dispatched: {item.dispatchedQty} · Delivered:{' '}
+                  {item.deliveredQty} · Remaining: {item.remainingQty} {item.productSnapshot.unit}
+                </p>
+                {detail.order.status !== 'CANCELLED' && item.remainingQty > 0 && (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Input
+                      label="Add Dispatched"
+                      type="number"
+                      min={0}
+                      value={deliveryInputs[item._id]?.dispatchedQty ?? 0}
+                      onChange={(e) =>
+                        setDeliveryInputs((prev) => ({
+                          ...prev,
+                          [item._id]: {
+                            dispatchedQty: Number(e.target.value),
+                            deliveredQty: prev[item._id]?.deliveredQty ?? 0,
+                          },
+                        }))
+                      }
+                    />
+                    <Input
+                      label="Add Delivered"
+                      type="number"
+                      min={0}
+                      max={item.remainingQty}
+                      value={deliveryInputs[item._id]?.deliveredQty ?? 0}
+                      onChange={(e) =>
+                        setDeliveryInputs((prev) => ({
+                          ...prev,
+                          [item._id]: {
+                            dispatchedQty: prev[item._id]?.dispatchedQty ?? 0,
+                            deliveredQty: Number(e.target.value),
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+            {detail.order.status !== 'CANCELLED' && detail.items.some((i) => i.remainingQty > 0) && (
+              <>
+                <Textarea
+                  placeholder="Delivery notes (vehicle #, driver, etc.)"
+                  value={deliveryNotes}
+                  onChange={(e) => setDeliveryNotes(e.target.value)}
+                />
+                <Button variant="secondary" className="w-full" loading={busy} onClick={recordDelivery}>
+                  Record Delivery Update
+                </Button>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Invoice */}
-        <div className="border-t border-separator-border pt-3">
-          {detail.invoice ? (
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={() =>
-                downloadAuthorizedFile(
-                  `/api/v1/finance/invoices/${detail.invoice!._id}/pdf`,
-                  `${detail.invoice!.invoiceNumber}.pdf`,
-                )
-              }
-            >
-              <RiDownloadLine className="h-4 w-4" /> Download Invoice ({detail.invoice.invoiceNumber})
-            </Button>
-          ) : (
-            detail.order.status !== 'CANCELLED' && (
+        {showInvoice && (
+          <div className={mobileStepped ? 'space-y-3' : 'border-t border-separator-border pt-3'}>
+            {mobileStepped && (
+              <div className="rounded-2xl bg-[var(--fintech-surface-soft)] p-4 text-[13px]">
+                <div className="flex justify-between gap-2">
+                  <span className="text-text-secondary">Order Total</span>
+                  <span className="font-semibold">
+                    <Money paise={detail.order.totalPaise} />
+                  </span>
+                </div>
+                <div className="mt-1.5 flex justify-between gap-2">
+                  <span className="text-text-secondary">Payment Status</span>
+                  <span className="font-medium">{PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}</span>
+                </div>
+              </div>
+            )}
+            {detail.invoice ? (
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() =>
+                  downloadAuthorizedFile(
+                    `/api/v1/finance/invoices/${detail.invoice!._id}/pdf`,
+                    `${detail.invoice!.invoiceNumber}.pdf`,
+                  )
+                }
+              >
+                <RiDownloadLine className="h-4 w-4" /> Download Invoice ({detail.invoice.invoiceNumber})
+              </Button>
+            ) : detail.order.status !== 'CANCELLED' ? (
               <Button className="w-full" loading={busy} onClick={generateInvoice}>
                 <RiFileTextLine className="h-4 w-4" /> Generate Invoice (Add to Ledger)
               </Button>
-            )
-          )}
-        </div>
+            ) : (
+              mobileStepped && (
+                <p className="py-4 text-center text-[13px] text-text-secondary">
+                  Cancelled orders do not generate an invoice.
+                </p>
+              )
+            )}
+          </div>
+        )}
       </div>
     );
   };
@@ -1010,8 +1052,37 @@ export function AdminOrdersPage() {
           open={Boolean(detail)}
           onClose={() => setDetail(null)}
           title={detail?.order.orderNumber ?? 'Order'}
+          footer={
+            detail ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() =>
+                    inspectorStep === 0 ? setDetail(null) : setInspectorStep((s) => s - 1)
+                  }
+                >
+                  {inspectorStep === 0 ? 'Close' : 'Back'}
+                </Button>
+                {inspectorStep < 2 ? (
+                  <Button
+                    type="button"
+                    className="flex-1"
+                    onClick={() => setInspectorStep((s) => s + 1)}
+                  >
+                    {inspectorStep === 0 ? 'Dispatch' : 'Invoice'}
+                  </Button>
+                ) : (
+                  <Button type="button" className="flex-1" onClick={() => setDetail(null)}>
+                    Done
+                  </Button>
+                )}
+              </div>
+            ) : undefined
+          }
         >
-          {renderInspectorContent()}
+          {renderInspectorContent(true)}
         </Sheet>
       </div>
     </div>

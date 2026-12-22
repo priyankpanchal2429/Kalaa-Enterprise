@@ -14,6 +14,11 @@ export function isIosDevice(): boolean {
   return /iPad|iPhone|iPod/.test(navigator.userAgent);
 }
 
+export function isAndroidDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android/i.test(navigator.userAgent);
+}
+
 export function isStandalonePwa(): boolean {
   if (typeof window === 'undefined') return false;
   return (
@@ -33,6 +38,62 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return out;
 }
 
+export interface PushStatusSnapshot {
+  supported: boolean;
+  permission: NotificationPermission | 'unsupported';
+  serverConfigured: boolean;
+  activeOnDevice: boolean;
+  activeDevicesCount: number;
+}
+
+export async function getDevicePushStatus(): Promise<PushStatusSnapshot> {
+  const supported = isPushSupported();
+  if (!supported) {
+    return {
+      supported: false,
+      permission: 'unsupported',
+      serverConfigured: false,
+      activeOnDevice: false,
+      activeDevicesCount: 0,
+    };
+  }
+
+  const permission = Notification.permission;
+  let endpoint = '';
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    endpoint = sub?.endpoint ?? '';
+  } catch {
+    endpoint = '';
+  }
+
+  try {
+    const status = await apiRequest<{
+      serverConfigured: boolean;
+      activeOnDevice: boolean;
+      activeDevicesCount: number;
+    }>(
+      `/api/v1/notifications/push/status${endpoint ? `?endpoint=${encodeURIComponent(endpoint)}` : ''}`,
+    );
+    return {
+      supported: true,
+      permission,
+      serverConfigured: status.serverConfigured,
+      activeOnDevice: permission === 'granted' && Boolean(endpoint) && status.activeOnDevice,
+      activeDevicesCount: status.activeDevicesCount,
+    };
+  } catch {
+    return {
+      supported: true,
+      permission,
+      serverConfigured: true,
+      activeOnDevice: permission === 'granted' && Boolean(endpoint),
+      activeDevicesCount: 0,
+    };
+  }
+}
+
 export async function subscribeDeviceToPush(deviceLabel?: string): Promise<boolean> {
   if (!isPushSupported()) {
     throw new Error('Push notifications are not supported on this browser.');
@@ -42,7 +103,7 @@ export async function subscribeDeviceToPush(deviceLabel?: string): Promise<boole
     '/api/v1/notifications/vapid-public-key',
   );
   if (!keyResp.enabled || !keyResp.publicKey) {
-    throw new Error('Push notifications are not configured on the server yet.');
+    throw new Error('Push notifications are not configured on the server yet (VAPID keys missing).');
   }
 
   const permission = await Notification.requestPermission();
@@ -51,12 +112,23 @@ export async function subscribeDeviceToPush(deviceLabel?: string): Promise<boole
   }
 
   const reg = await navigator.serviceWorker.ready;
+  const applicationServerKey = urlBase64ToUint8Array(keyResp.publicKey) as BufferSource;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(keyResp.publicKey) as BufferSource,
+      applicationServerKey,
     });
+  } else {
+    // Ensure subscription keys remain valid; re-subscribe if keys are missing
+    const existingJson = sub.toJSON();
+    if (!existingJson.keys?.p256dh || !existingJson.keys?.auth) {
+      await sub.unsubscribe().catch(() => undefined);
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey,
+      });
+    }
   }
 
   const json = sub.toJSON();
@@ -81,4 +153,24 @@ export async function unsubscribeDeviceFromPush(): Promise<void> {
     body: JSON.stringify({ endpoint: sub.endpoint }),
   }).catch(() => undefined);
   await sub.unsubscribe().catch(() => undefined);
+}
+
+export async function sendTestPushAlert(): Promise<{ sent: number; failed: number; reason?: string }> {
+  let endpoint = '';
+  if (isPushSupported()) {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      endpoint = sub?.endpoint ?? '';
+    } catch {
+      endpoint = '';
+    }
+  }
+  return apiRequest<{ sent: number; failed: number; reason?: string }>(
+    '/api/v1/notifications/push/test',
+    {
+      method: 'POST',
+      body: JSON.stringify({ endpoint: endpoint || undefined }),
+    },
+  );
 }

@@ -26,6 +26,13 @@ export function getAccessToken(): string | null {
   return inMemoryAccessToken;
 }
 
+export function getAppPortal(): 'admin' | 'customer' {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+    return 'admin';
+  }
+  return 'customer';
+}
+
 export function getApiUrl(path: string): string {
   return `${API_BASE}${path}`;
 }
@@ -52,6 +59,7 @@ export async function performSilentRefresh(): Promise<{
   if (!refreshPromise) {
     refreshPromise = fetch(getApiUrl('/api/v1/auth/refresh'), {
       method: 'POST',
+      headers: { 'X-App-Portal': getAppPortal() },
       credentials: 'include',
     })
       .then(async (res) => {
@@ -80,6 +88,7 @@ export async function apiRequest<T>(
   options: RequestInit & { idempotencyKey?: string; skipAuthRetry?: boolean } = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
+  headers.set('X-App-Portal', getAppPortal());
   if (inMemoryAccessToken) {
     headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
   }

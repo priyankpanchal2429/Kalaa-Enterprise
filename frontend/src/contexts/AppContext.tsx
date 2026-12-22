@@ -36,6 +36,11 @@ export interface CartItem {
   imageUrl?: string;
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 interface ToastItem {
   id: number;
   type: 'success' | 'error' | 'info';
@@ -64,6 +69,9 @@ interface AppContextValue {
   lastLiveEvent: { type: string; data: unknown } | null;
   refreshing: boolean;
   triggerRefresh: (opts?: { reloadPage?: boolean }) => Promise<void>;
+  canInstallApp: boolean;
+  isStandaloneApp: boolean;
+  promptInstallApp: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -82,7 +90,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [liveTick, setLiveTick] = useState(0);
   const [lastLiveEvent, setLastLiveEvent] = useState<{ type: string; data: unknown } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isStandaloneApp, setIsStandaloneApp] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+    );
+  });
   const lastRefreshAtRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstallPrompt(null);
+      setIsStandaloneApp(true);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const promptInstallApp = useCallback(async () => {
+    if (!installPrompt) return 'unavailable' as const;
+    await installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') setInstallPrompt(null);
+    return outcome;
+  }, [installPrompt]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -306,7 +347,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (currentScript && navigator.onLine) {
           const htmlPath = window.location.pathname.startsWith('/admin')
             ? '/admin/index.html'
-            : '/index.html';
+            : window.location.pathname.startsWith('/customer')
+              ? '/customer/index.html'
+              : '/index.html';
           const resp = await fetch(`${htmlPath}?_=${Date.now()}`, { cache: 'no-store' });
           if (resp.ok) {
             const html = await resp.text();
@@ -367,6 +410,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         lastLiveEvent,
         refreshing,
         triggerRefresh,
+        canInstallApp: Boolean(installPrompt) && !isStandaloneApp,
+        isStandaloneApp,
+        promptInstallApp,
       }}
     >
       {!isOnline && (
