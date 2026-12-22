@@ -10,12 +10,15 @@ import {
 import {
   CustomerModel,
   DeliveryModel,
+  InvoiceModel,
   OrderItemModel,
   OrderModel,
   ProductModel,
   type IOrder,
 } from '../database/index.js';
 import { AppError } from '../utils/AppError.js';
+import { parseObjectId } from '../utils/validation.js';
+import { sseHub } from '../realtime/sseHub.js';
 import { nextFormattedCode } from '../database/sequence.js';
 import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
@@ -46,6 +49,15 @@ export class OrderService {
       throw AppError.forbidden('Your account is not active for ordering');
     }
 
+    const mergedMap = new Map<string, { productId: string; variantId?: string; quantity: number }>();
+    for (const item of input.items) {
+      const key = `${item.productId}:${item.variantId ?? ''}`;
+      const existing = mergedMap.get(key);
+      if (existing) existing.quantity += item.quantity;
+      else mergedMap.set(key, { ...item });
+    }
+    const mergedItems = Array.from(mergedMap.values());
+
     const settings = await SettingsService.getGlobal();
     const session = await mongoose.startSession();
     let createdOrder: IOrder | undefined;
@@ -70,7 +82,7 @@ export class OrderService {
 
         let subtotalPaise = 0;
 
-        for (const reqItem of input.items) {
+        for (const reqItem of mergedItems) {
           const product = await ProductModel.findOne({
             _id: reqItem.productId,
             isActive: true,
@@ -171,6 +183,15 @@ export class OrderService {
 
         createdOrder = order;
       });
+    } catch (err) {
+      if (input.idempotencyKey && (err as { code?: number })?.code === 11000) {
+        const existing = await OrderModel.findOne({ idempotencyKey: input.idempotencyKey });
+        if (existing && existing.customerId.toString() === customerId) {
+          const existingItems = await OrderItemModel.find({ orderId: existing._id });
+          return { order: existing, items: existingItems, deduplicated: true };
+        }
+      }
+      throw err;
     } finally {
       await session.endSession();
     }
@@ -217,8 +238,13 @@ export class OrderService {
     adminId: string,
     input: { status: OrderStatus; internalNotes?: string; cancelReason?: string },
   ) {
-    const order = await OrderModel.findById(orderId);
+    const orderObjId = parseObjectId(orderId, 'order ID');
+    const order = await OrderModel.findById(orderObjId);
     if (!order) throw AppError.notFound('Order not found');
+
+    if (order.status === input.status && input.internalNotes === undefined) {
+      return order;
+    }
 
     if (order.status !== input.status) {
       const allowed = ORDER_STATUS_TRANSITIONS[order.status] ?? [];
@@ -226,6 +252,12 @@ export class OrderService {
         throw AppError.badRequest(
           `Cannot change order status from ${order.status} to ${input.status}`,
         );
+      }
+      if (input.status === ORDER_STATUS.CANCELLED) {
+        const hasInvoice = await InvoiceModel.exists({ orderId: order._id });
+        if (hasInvoice) {
+          throw AppError.badRequest('Cannot cancel an order that already has an invoice issued');
+        }
       }
     }
 
@@ -248,18 +280,21 @@ export class OrderService {
       metadata: { orderNumber: order.orderNumber, from: prevStatus, to: input.status },
     });
 
-    const label = input.status.replace(/_/g, ' ');
-    await NotificationService.notifyCustomer({
-      customerId: order.customerId,
-      category: 'ORDER',
-      title: `Order ${label}`,
-      body: `Order ${order.orderNumber} is now ${label.toLowerCase()}.`,
-      url: `/customer/orders/${order._id}`,
-      data: { orderId: order._id.toString(), status: input.status },
-      sseEvent: 'order:updated',
-      ssePayload: order,
-    });
+    if (prevStatus !== input.status) {
+      const label = input.status.replace(/_/g, ' ');
+      await NotificationService.notifyCustomer({
+        customerId: order.customerId,
+        category: 'ORDER',
+        title: `Order ${label}`,
+        body: `Order ${order.orderNumber} is now ${label.toLowerCase()}.`,
+        url: `/customer/orders/${order._id}`,
+        data: { orderId: order._id.toString(), status: input.status },
+        sseEvent: 'order:updated',
+        ssePayload: order,
+      });
+    }
 
+    sseHub.emitToAdmins('order:updated', order);
     return order;
   }
 
@@ -271,13 +306,17 @@ export class OrderService {
       internalNotes?: string;
     },
   ) {
-    const order = await OrderModel.findById(orderId);
+    const orderObjId = parseObjectId(orderId, 'order ID');
+    const order = await OrderModel.findById(orderObjId);
     if (!order) throw AppError.notFound('Order not found');
     if (
       order.status === ORDER_STATUS.DELIVERED ||
       order.status === ORDER_STATUS.CANCELLED
     ) {
       throw AppError.badRequest('Cannot edit items of a delivered or cancelled order');
+    }
+    if (await InvoiceModel.exists({ orderId: order._id })) {
+      throw AppError.badRequest('Cannot edit items after an invoice has been issued');
     }
 
     const session = await mongoose.startSession();
@@ -294,6 +333,11 @@ export class OrderService {
               `Ordered quantity for ${item.productSnapshot.name} cannot be less than delivered quantity (${item.deliveredQty})`,
             );
           }
+          if (edit.orderedQty < item.dispatchedQty) {
+            throw AppError.badRequest(
+              `Ordered quantity for ${item.productSnapshot.name} cannot be less than dispatched quantity (${item.dispatchedQty})`,
+            );
+          }
           item.orderedQty = edit.orderedQty;
           item.unitPricePaise = edit.unitPricePaise;
           item.lineTotalPaise = calcLineTotalPaise(edit.unitPricePaise, edit.orderedQty);
@@ -303,8 +347,14 @@ export class OrderService {
 
         const allItems = await OrderItemModel.find({ orderId: order._id }).session(session);
         const subtotalPaise = allItems.reduce((sum, i) => sum + i.lineTotalPaise, 0);
+        const prevSubtotal = Math.max(1, order.subtotalPaise);
+        const updatedGst = order.gstPaise > 0 ? Math.round((subtotalPaise * order.gstPaise) / prevSubtotal) : 0;
         order.subtotalPaise = subtotalPaise;
-        order.totalPaise = subtotalPaise + order.gstPaise;
+        order.gstPaise = updatedGst;
+        order.totalPaise = subtotalPaise + updatedGst;
+        if (allItems.length > 0 && allItems.every((i) => i.remainingQty === 0)) {
+          order.status = ORDER_STATUS.DELIVERED;
+        }
         if (input.internalNotes !== undefined) order.internalNotes = input.internalNotes;
         await order.save({ session });
       });
@@ -331,24 +381,42 @@ export class OrderService {
       sseEvent: 'order:updated',
       ssePayload: order,
     });
+    sseHub.emitToAdmins('order:updated', order);
 
     const items = await OrderItemModel.find({ orderId: order._id });
     return { order, items };
   }
 
   static async cancelByCustomer(orderId: string, customerId: string, reason?: string) {
-    const order = await OrderModel.findOne({ _id: orderId, customerId });
-    if (!order) throw AppError.notFound('Order not found');
-    if (order.status !== ORDER_STATUS.NEW_ORDER) {
+    const orderObjId = parseObjectId(orderId, 'order ID');
+    const customer = await CustomerModel.findById(customerId).select('isActive status').lean();
+    if (!customer || !customer.isActive || customer.status !== 'APPROVED') {
+      throw AppError.forbidden('Your account is not active');
+    }
+
+    if (await InvoiceModel.exists({ orderId: orderObjId })) {
+      throw AppError.badRequest('Cannot cancel an order that already has an invoice');
+    }
+
+    const cancelReason = reason?.trim() || 'Cancelled by customer';
+    const order = await OrderModel.findOneAndUpdate(
+      { _id: orderObjId, customerId, status: ORDER_STATUS.NEW_ORDER },
+      {
+        $set: {
+          status: ORDER_STATUS.CANCELLED,
+          cancelledAt: new Date(),
+          cancelReason,
+        },
+      },
+      { new: true },
+    );
+    if (!order) {
+      const exists = await OrderModel.exists({ _id: orderObjId, customerId });
+      if (!exists) throw AppError.notFound('Order not found');
       throw AppError.badRequest(
         'Only new (unconfirmed) orders can be cancelled directly. Please contact Kalaa Enterprise.',
       );
     }
-
-    order.status = ORDER_STATUS.CANCELLED;
-    order.cancelledAt = new Date();
-    order.cancelReason = reason ?? 'Cancelled by customer';
-    await order.save();
 
     await AuditService.log({
       actorType: 'CUSTOMER',
@@ -381,7 +449,8 @@ export class OrderService {
       items: Array<{ orderItemId: string; dispatchedQty: number; deliveredQty: number }>;
     },
   ) {
-    const order = await OrderModel.findById(orderId);
+    const orderObjId = parseObjectId(orderId, 'order ID');
+    const order = await OrderModel.findById(orderObjId);
     if (!order) throw AppError.notFound('Order not found');
     if (order.status === ORDER_STATUS.CANCELLED) {
       throw AppError.badRequest('Cannot record delivery on a cancelled order');
@@ -407,6 +476,13 @@ export class OrderService {
           }).session(session);
           if (!item) throw AppError.notFound('Order item not found');
 
+          const newDispatched = item.dispatchedQty + entry.dispatchedQty;
+          if (newDispatched > item.orderedQty) {
+            throw AppError.badRequest(
+              `Dispatched quantity exceeds ordered quantity for ${item.productSnapshot.name}`,
+            );
+          }
+
           const newDelivered = item.deliveredQty + entry.deliveredQty;
           if (newDelivered > item.orderedQty) {
             throw AppError.badRequest(
@@ -414,7 +490,7 @@ export class OrderService {
             );
           }
 
-          item.dispatchedQty += entry.dispatchedQty;
+          item.dispatchedQty = newDispatched;
           item.deliveredQty = newDelivered;
           item.remainingQty = Math.max(0, item.orderedQty - newDelivered);
           await item.save({ session });
@@ -451,6 +527,7 @@ export class OrderService {
         const anyDelivered = allItems.some((i) => i.deliveredQty > 0);
         const anyDispatched = allItems.some((i) => i.dispatchedQty > 0);
 
+        if (!order.confirmedAt) order.confirmedAt = new Date();
         if (allDelivered) order.status = ORDER_STATUS.DELIVERED;
         else if (anyDelivered) order.status = ORDER_STATUS.PARTIALLY_DELIVERED;
         else if (anyDispatched) order.status = ORDER_STATUS.DISPATCHED;
@@ -479,6 +556,7 @@ export class OrderService {
       sseEvent: 'order:updated',
       ssePayload: order,
     });
+    sseHub.emitToAdmins('order:updated', order);
 
     return { order, delivery: deliveryDoc };
   }

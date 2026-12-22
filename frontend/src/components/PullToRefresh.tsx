@@ -40,9 +40,12 @@ export function PullToRefresh({
       setPullDistance(0);
     };
 
+    const isAtTop = () =>
+      scroller.scrollTop <= 1 && (typeof window === 'undefined' || window.scrollY <= 1);
+
     const onTouchStart = (e: TouchEvent) => {
       if (refreshingRef.current || e.touches.length !== 1) return;
-      if (scroller.scrollTop > 1) return;
+      if (!isAtTop()) return;
       startYRef.current = e.touches[0]?.clientY ?? null;
       startXRef.current = e.touches[0]?.clientX ?? null;
       draggingRef.current = false;
@@ -51,7 +54,7 @@ export function PullToRefresh({
 
     const onTouchMove = (e: TouchEvent) => {
       if (startYRef.current === null || refreshingRef.current) return;
-      if (scroller.scrollTop > 1 && !draggingRef.current) {
+      if (!isAtTop() && !draggingRef.current) {
         reset();
         return;
       }
@@ -119,7 +122,7 @@ export function PullToRefresh({
       <div
         aria-live="polite"
         className={cx(
-          'pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+58px)] z-50 flex justify-center lg:top-5',
+          'pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+56px)] z-30 flex justify-center lg:top-[72px]',
           !isDragging && 'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
           visible ? 'opacity-100' : 'opacity-0',
         )}

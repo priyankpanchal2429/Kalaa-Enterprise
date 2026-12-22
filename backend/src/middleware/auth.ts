@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { verifyAccessToken, type AccessTokenPayload } from '../utils/tokens.js';
+import { isAccessTokenRevoked, verifyAccessToken, type AccessTokenPayload } from '../utils/tokens.js';
 import { AppError } from '../utils/AppError.js';
 
 declare global {
@@ -26,7 +26,11 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   }
 
   try {
-    req.user = verifyAccessToken(token);
+    const payload = verifyAccessToken(token);
+    if (isAccessTokenRevoked(payload)) {
+      return next(AppError.unauthorized('Session has been revoked', 'SESSION_REVOKED'));
+    }
+    req.user = payload;
     next();
   } catch {
     next(AppError.unauthorized('Invalid or expired session token', 'TOKEN_EXPIRED'));

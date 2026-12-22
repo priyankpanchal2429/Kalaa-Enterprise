@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import {
@@ -70,7 +70,7 @@ export function AdminDashboardPage() {
   const navigate = useNavigate();
   const [hideBalance, setHideBalance] = useState(false);
 
-  const { data: stats, loading } = useCachedQuery<AdminDashboardStats>(
+  const { data: stats, loading, refetch } = useCachedQuery<AdminDashboardStats>(
     'admin:dashboard',
     () => apiRequest<AdminDashboardStats>('/api/v1/settings/dashboard'),
     {
@@ -80,7 +80,16 @@ export function AdminDashboardPage() {
   );
 
   if (loading && !stats) return <PageLoader />;
-  if (!stats) return null;
+  if (!stats) {
+    return (
+      <EmptyState
+        icon={<RiErrorWarningLine className="h-6 w-6" />}
+        title="Unable to load dashboard"
+        description="Check your connection and retry."
+        action={<Button onClick={() => void refetch()}>Retry</Button>}
+      />
+    );
+  }
 
   const collectionPct = calculateRatioPercent(
     stats.totalPaymentsReceivedPaise,
@@ -192,9 +201,15 @@ export function AdminDashboardPage() {
           <div className="grid grid-cols-5 gap-2.5">
             <div
               onClick={() => navigate('/admin/payments')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  navigate('/admin/payments');
+                }
+              }}
               role="button"
               tabIndex={0}
-              className="fintech-black-card col-span-3 flex cursor-pointer items-center justify-between rounded-2xl p-3.5"
+              className="fintech-black-card col-span-3 flex cursor-pointer items-center justify-between rounded-2xl p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
             >
               <div>
                 <div className="text-[22px] font-bold leading-none text-white tabular-nums">
@@ -265,7 +280,7 @@ export function AdminDashboardPage() {
               {stats.recentOrders.map((order) => (
                 <Card
                   key={order._id}
-                  onClick={() => navigate('/admin/orders')}
+                  onClick={() => navigate(`/admin/orders/${order._id}`)}
                   className={order.status === 'NEW_ORDER' ? 'border-border-focus/40' : ''}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -303,8 +318,8 @@ export function AdminDashboardPage() {
 
       {/* DESKTOP EDITORIAL WORKSPACE (Mercury / Linear style) */}
       <div className="hidden space-y-5 lg:block">
-        {/* Row 1: 4-Column KPI Strip */}
-        <section className="grid grid-cols-4 gap-4">
+        {/* Row 1: Responsive 2->4 Column KPI Strip */}
+        <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <div className="fintech-black-card rounded-2xl p-5 shadow-md">
             <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
               <span>Total Outstanding</span>
@@ -403,8 +418,8 @@ export function AdminDashboardPage() {
         </section>
 
         {/* Row 2: 8-Col Recharts Area Chart + 4-Col Action Queue */}
-        <section className="grid grid-cols-12 items-stretch gap-4">
-          <div className="col-span-8">
+        <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+          <div className="xl:col-span-8">
             <DesktopAnalyticsChart
               orders={stats.recentOrders}
               title="Order Volume & Billing"
@@ -412,7 +427,7 @@ export function AdminDashboardPage() {
             />
           </div>
 
-          <div className="col-span-4 flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] xl:col-span-4">
             <div>
               <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-text-primary">
                 Needs Attention
@@ -518,59 +533,61 @@ export function AdminDashboardPage() {
               />
             </div>
           ) : (
-            <table className="w-full text-left text-[13.5px]">
-              <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
-                <tr>
-                  <th className="px-5 py-3">Order ID</th>
-                  <th className="px-5 py-3">Customer</th>
-                  <th className="px-5 py-3">Date</th>
-                  <th className="px-5 py-3">Payment</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-separator-border">
-                {stats.recentOrders.map((order) => (
-                  <tr
-                    key={order._id}
-                    onClick={() => navigate('/admin/orders')}
-                    className="cursor-pointer transition-colors hover:bg-[var(--fintech-surface-soft)]/70"
-                  >
-                    <td className="doc-code px-5 py-3.5 font-semibold text-text-primary">
-                      {order.orderNumber}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-text-primary">
-                        {order.customerSnapshot.companyName}
-                      </p>
-                      <p className="text-[12px] text-text-secondary">
-                        {order.customerSnapshot.name} · {order.customerSnapshot.customerCode}
-                      </p>
-                    </td>
-                    <td className="px-5 py-3.5 text-text-secondary tabular-nums">
-                      {new Date(order.createdAt).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <Badge tone={orderStatusTone(order.paymentStatus)}>
-                        {PAYMENT_STATUS_LABELS[order.paymentStatus]}
-                      </Badge>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <Badge tone={orderStatusTone(order.status)}>
-                        {ORDER_STATUS_LABELS[order.status]}
-                      </Badge>
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-semibold tabular-nums">
-                      <Money paise={order.totalPaise} />
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13.5px]">
+                <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                  <tr>
+                    <th className="px-5 py-3">Order ID</th>
+                    <th className="px-5 py-3">Customer</th>
+                    <th className="px-5 py-3">Date</th>
+                    <th className="px-5 py-3">Payment</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3 text-right">Amount</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-separator-border">
+                  {stats.recentOrders.map((order) => (
+                    <tr
+                      key={order._id}
+                      onClick={() => navigate(`/admin/orders/${order._id}`)}
+                      className="cursor-pointer transition-colors hover:bg-[var(--fintech-surface-soft)]/70"
+                    >
+                      <td className="doc-code px-5 py-3.5 font-semibold text-text-primary">
+                        {order.orderNumber}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-text-primary">
+                          {order.customerSnapshot.companyName}
+                        </p>
+                        <p className="text-[12px] text-text-secondary">
+                          {order.customerSnapshot.name} · {order.customerSnapshot.customerCode}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3.5 text-text-secondary tabular-nums">
+                        {new Date(order.createdAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <Badge tone={orderStatusTone(order.paymentStatus)}>
+                          {PAYMENT_STATUS_LABELS[order.paymentStatus]}
+                        </Badge>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <Badge tone={orderStatusTone(order.status)}>
+                          {ORDER_STATUS_LABELS[order.status]}
+                        </Badge>
+                      </td>
+                      <td className="px-5 py-3.5 text-right font-semibold tabular-nums">
+                        <Money paise={order.totalPaise} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>
@@ -581,6 +598,8 @@ export function AdminDashboardPage() {
 /* ─── Admin Orders + Delivery + Invoice ───────────────────────────────────── */
 
 export function AdminOrdersPage() {
+  const { id: routeOrderId } = useParams();
+  const navigate = useNavigate();
   const { liveTick, toast } = useApp();
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -603,7 +622,10 @@ export function AdminOrdersPage() {
   >({});
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [inspectorStep, setInspectorStep] = useState(0);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [downloadingInv, setDownloadingInv] = useState(false);
   const [busy, setBusy] = useState(false);
+  const latestOrderReqRef = useRef(0);
 
   const params = statusFilter !== 'ALL' ? `?status=${statusFilter}` : '';
   const {
@@ -631,28 +653,51 @@ export function AdminOrdersPage() {
       )
     : orders;
 
-  const openOrder = useCallback(async (id: string) => {
-    const resp = await apiRequest<typeof detail>(`/api/v1/orders/${id}`);
-    setDetail(resp);
-    setInspectorStep(0);
-    const map: Record<string, { dispatchedQty: number; deliveredQty: number }> = {};
-    resp?.items.forEach((i) => {
-      map[i._id] = { dispatchedQty: 0, deliveredQty: 0 };
-    });
-    setDeliveryInputs(map);
-    setDeliveryNotes('');
-  }, []);
+  const openOrder = useCallback(
+    async (id: string) => {
+      const reqId = ++latestOrderReqRef.current;
+      setDetailLoading(true);
+      try {
+        const resp = await apiRequest<typeof detail>(`/api/v1/orders/${id}`);
+        if (reqId !== latestOrderReqRef.current) return;
+        setDetail(resp);
+        setInspectorStep(0);
+        const map: Record<string, { dispatchedQty: number; deliveredQty: number }> = {};
+        resp?.items.forEach((i) => {
+          map[i._id] = { dispatchedQty: 0, deliveredQty: 0 };
+        });
+        setDeliveryInputs(map);
+        setDeliveryNotes('');
+      } catch (err) {
+        if (reqId === latestOrderReqRef.current) {
+          toast((err as Error).message || 'Unable to load order details', 'error');
+        }
+      } finally {
+        if (reqId === latestOrderReqRef.current) {
+          setDetailLoading(false);
+        }
+      }
+    },
+    [toast],
+  );
+
+  useEffect(() => {
+    if (routeOrderId) {
+      void openOrder(routeOrderId);
+    }
+  }, [routeOrderId, openOrder]);
 
   useEffect(() => {
     if (
+      !routeOrderId &&
       typeof window !== 'undefined' &&
       window.innerWidth >= 1024 &&
       !detail &&
       filteredOrders[0]
     ) {
-      void openOrder(filteredOrders[0]._id).catch(() => undefined);
+      void openOrder(filteredOrders[0]._id);
     }
-  }, [detail, filteredOrders, openOrder]);
+  }, [routeOrderId, detail, filteredOrders, openOrder]);
 
   const changeStatus = async (status: OrderStatus) => {
     if (!detail) return;
@@ -873,7 +918,7 @@ export function AdminOrdersPage() {
         )}
 
         {/* Invoice */}
-        {showInvoice && (
+        {showInvoice && (detail.invoice || detail.order.status !== 'CANCELLED' || mobileStepped) && (
           <div className={mobileStepped ? 'space-y-3' : 'border-t border-separator-border pt-3'}>
             {mobileStepped && (
               <div className="rounded-2xl bg-[var(--fintech-surface-soft)] p-4 text-[13px]">
@@ -893,12 +938,17 @@ export function AdminOrdersPage() {
               <Button
                 variant="secondary"
                 className="w-full"
-                onClick={() =>
-                  downloadAuthorizedFile(
-                    `/api/v1/finance/invoices/${detail.invoice!._id}/pdf`,
-                    `${detail.invoice!.invoiceNumber}.pdf`,
+                loading={downloadingInv}
+                onClick={() => {
+                  const inv = detail.invoice!;
+                  setDownloadingInv(true);
+                  void downloadAuthorizedFile(
+                    `/api/v1/finance/invoices/${inv._id}/pdf`,
+                    `${inv.invoiceNumber}.pdf`,
                   )
-                }
+                    .catch((err) => toast((err as Error).message || 'Could not download invoice PDF', 'error'))
+                    .finally(() => setDownloadingInv(false));
+                }}
               >
                 <RiDownloadLine className="h-4 w-4" /> Download Invoice ({detail.invoice.invoiceNumber})
               </Button>
@@ -948,7 +998,7 @@ export function AdminOrdersPage() {
           {/* Mobile Orders List */}
           <div className="space-y-2.5 lg:hidden">
             {filteredOrders.map((o) => (
-              <Card key={o._id} onClick={() => openOrder(o._id)}>
+              <Card key={o._id} onClick={() => void openOrder(o._id)}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[15px] font-bold tabular-nums">{o.orderNumber}</p>
@@ -976,7 +1026,7 @@ export function AdminOrdersPage() {
 
           {/* Desktop 7/5 Master-Detail Workspace */}
           <div className="hidden lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
-            <div className="col-span-7 overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
+            <div className="col-span-7 overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
               <table className="w-full text-left text-[13.5px]">
                 <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                   <tr>
@@ -992,7 +1042,7 @@ export function AdminOrdersPage() {
                     return (
                       <tr
                         key={o._id}
-                        onClick={() => openOrder(o._id)}
+                        onClick={() => void openOrder(o._id)}
                         className={`cursor-pointer transition-colors ${
                           selected
                             ? 'bg-[var(--fintech-surface-soft)]'
@@ -1025,8 +1075,10 @@ export function AdminOrdersPage() {
               </table>
             </div>
 
-            <div className="sticky top-20 col-span-5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
-              {detail ? (
+            <div className="sticky top-20 col-span-5 max-h-[calc(100dvh-96px)] overflow-y-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+              {detailLoading && !detail ? (
+                <PageLoader />
+              ) : detail ? (
                 renderInspectorContent()
               ) : (
                 <div className="flex min-h-[260px] flex-col items-center justify-center text-center">
@@ -1050,7 +1102,10 @@ export function AdminOrdersPage() {
       <div className="lg:hidden">
         <Sheet
           open={Boolean(detail)}
-          onClose={() => setDetail(null)}
+          onClose={() => {
+            setDetail(null);
+            if (routeOrderId) navigate('/admin/orders', { replace: true });
+          }}
           title={detail?.order.orderNumber ?? 'Order'}
           footer={
             detail ? (

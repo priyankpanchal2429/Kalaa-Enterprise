@@ -97,7 +97,7 @@ const productSchema = new Schema<IProduct>(
     description: { type: String, default: '' },
     brand: { type: String, default: '', trim: true },
     size: { type: String, default: '', trim: true },
-    sku: { type: String, required: true, unique: true, trim: true, index: true },
+    sku: { type: String, required: true, unique: true, trim: true },
     sellingPricePaise: { type: Number, required: true, min: 0 },
     wholesalePricePaise: { type: Number, required: true, min: 0 },
     unit: { type: String, enum: PRODUCT_UNITS, required: true },
@@ -112,6 +112,9 @@ const productSchema = new Schema<IProduct>(
   { timestamps: true },
 );
 
+productSchema.index({ isActive: 1, categoryId: 1 });
+productSchema.index({ isActive: 1, wholesalePricePaise: 1 });
+productSchema.index({ isActive: 1, name: 1 });
 productSchema.index({ name: 'text', description: 'text', brand: 'text', sku: 'text' });
 
 export const ProductModel = mongoose.model<IProduct>('Product', productSchema, 'products');

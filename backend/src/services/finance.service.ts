@@ -23,6 +23,7 @@ import {
   type IPayment,
 } from '../database/index.js';
 import { AppError } from '../utils/AppError.js';
+import { parseIstDateBoundary, parseObjectId } from '../utils/validation.js';
 import { nextFormattedCode } from '../database/sequence.js';
 import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
@@ -52,12 +53,27 @@ export class LedgerService {
     const customer = await CustomerModel.findById(params.customerId).session(session);
     if (!customer) throw AppError.notFound('Customer not found');
 
-    const newBilled = customer.cachedTotalBilledPaise + params.debitPaise - (params.entryType === LEDGER_ENTRY_TYPE.ADJUSTMENT_CREDIT ? params.creditPaise : 0);
+    const isBilledAdjustment =
+      params.entryType === LEDGER_ENTRY_TYPE.INVOICE_DEBIT ||
+      params.entryType === LEDGER_ENTRY_TYPE.ADJUSTMENT_DEBIT;
+    const newBilled =
+      customer.cachedTotalBilledPaise +
+      (isBilledAdjustment ? params.debitPaise : 0) -
+      (params.entryType === LEDGER_ENTRY_TYPE.ADJUSTMENT_CREDIT ? params.creditPaise : 0);
+
     const newPaid =
       customer.cachedTotalPaidPaise +
       (params.entryType === LEDGER_ENTRY_TYPE.PAYMENT_CREDIT ? params.creditPaise : 0) -
       (params.entryType === LEDGER_ENTRY_TYPE.REVERSAL_DEBIT ? params.debitPaise : 0);
+
     const newBalance = customer.cachedOutstandingPaise + params.debitPaise - params.creditPaise;
+
+    // Detect if this entry is backdated behind an existing row so running balances stay chronological
+    const latestEntry = await CustomerLedgerModel.findOne({ customerId: params.customerId })
+      .sort({ entryDate: -1, createdAt: -1 })
+      .select('entryDate')
+      .session(session)
+      .lean();
 
     const [entry] = await CustomerLedgerModel.create(
       [
@@ -78,8 +94,35 @@ export class LedgerService {
       { session },
     );
 
+    if (latestEntry && params.entryDate.getTime() < new Date(latestEntry.entryDate).getTime()) {
+      const chronological = await CustomerLedgerModel.find({ customerId: params.customerId })
+        .sort({ entryDate: 1, createdAt: 1 })
+        .session(session);
+      let running = 0;
+      const bulkOps: Array<{
+        updateOne: { filter: { _id: Types.ObjectId }; update: { $set: { runningBalancePaise: number } } };
+      }> = [];
+      for (const row of chronological) {
+        running += row.debitPaise - row.creditPaise;
+        if (row.runningBalancePaise !== running) {
+          bulkOps.push({
+            updateOne: {
+              filter: { _id: row._id },
+              update: { $set: { runningBalancePaise: running } },
+            },
+          });
+          if (entry && row._id.equals(entry._id)) {
+            entry.runningBalancePaise = running;
+          }
+        }
+      }
+      if (bulkOps.length > 0) {
+        await CustomerLedgerModel.bulkWrite(bulkOps, { session });
+      }
+    }
+
     const update: Record<string, unknown> = {
-      cachedTotalBilledPaise: Math.max(0, newBilled),
+      cachedTotalBilledPaise: newBilled,
       cachedTotalPaidPaise: Math.max(0, newPaid),
       cachedOutstandingPaise: newBalance,
     };
@@ -90,42 +133,80 @@ export class LedgerService {
     return entry;
   }
 
-  /** Recompute customer totals from immutable ledger entries for audit verification. */
+  /** Recompute customer totals via Mongo aggregation and compare against cached values for audit verification. */
   static async reconcileCustomerBalance(customerId: string) {
-    const entries = await CustomerLedgerModel.find({
-      customerId: new Types.ObjectId(customerId),
-    }).lean();
+    const custObjId = parseObjectId(customerId, 'customer ID');
+    const [customer, agg] = await Promise.all([
+      CustomerModel.findById(custObjId)
+        .select('cachedTotalBilledPaise cachedTotalPaidPaise cachedOutstandingPaise')
+        .lean(),
+      CustomerLedgerModel.aggregate<{
+        totalDebit: number;
+        totalCredit: number;
+        totalPayments: number;
+        totalReversals: number;
+        entryCount: number;
+      }>([
+        { $match: { customerId: custObjId } },
+        {
+          $group: {
+            _id: null,
+            totalDebit: { $sum: '$debitPaise' },
+            totalCredit: { $sum: '$creditPaise' },
+            totalPayments: {
+              $sum: {
+                $cond: [{ $eq: ['$entryType', LEDGER_ENTRY_TYPE.PAYMENT_CREDIT] }, '$creditPaise', 0],
+              },
+            },
+            totalReversals: {
+              $sum: {
+                $cond: [{ $eq: ['$entryType', LEDGER_ENTRY_TYPE.REVERSAL_DEBIT] }, '$debitPaise', 0],
+              },
+            },
+            entryCount: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
 
-    let totalDebit = 0;
-    let totalCredit = 0;
-    let totalPayments = 0;
-    let totalReversals = 0;
+    if (!customer) throw AppError.notFound('Customer not found');
 
-    for (const e of entries) {
-      totalDebit += e.debitPaise;
-      totalCredit += e.creditPaise;
-      if (e.entryType === LEDGER_ENTRY_TYPE.PAYMENT_CREDIT) totalPayments += e.creditPaise;
-      if (e.entryType === LEDGER_ENTRY_TYPE.REVERSAL_DEBIT) totalReversals += e.debitPaise;
-    }
+    const row = agg[0] ?? {
+      totalDebit: 0,
+      totalCredit: 0,
+      totalPayments: 0,
+      totalReversals: 0,
+      entryCount: 0,
+    };
+    const computedOutstandingPaise = row.totalDebit - row.totalCredit;
+    const netPaymentsPaise = Math.max(0, row.totalPayments - row.totalReversals);
 
     return {
-      totalDebitPaise: totalDebit,
-      totalCreditPaise: totalCredit,
-      computedOutstandingPaise: totalDebit - totalCredit,
-      netPaymentsPaise: totalPayments - totalReversals,
-      entryCount: entries.length,
+      totalDebitPaise: row.totalDebit,
+      totalCreditPaise: row.totalCredit,
+      computedOutstandingPaise,
+      netPaymentsPaise,
+      entryCount: row.entryCount,
+      cachedTotalBilledPaise: customer.cachedTotalBilledPaise,
+      cachedTotalPaidPaise: customer.cachedTotalPaidPaise,
+      cachedOutstandingPaise: customer.cachedOutstandingPaise,
+      matchesCache: customer.cachedOutstandingPaise === computedOutstandingPaise,
     };
   }
 
-  /** Fetch customer ledger statement + summary, optionally filtered by inclusive YYYY-MM-DD dates. */
+  /** Fetch customer ledger statement + summary, optionally filtered by inclusive IST YYYY-MM-DD dates. */
   static async getStatement(
     customerId: string,
     opts: { fromDate?: string; toDate?: string } = {},
   ) {
-    if (!Types.ObjectId.isValid(customerId)) {
-      throw AppError.badRequest('Invalid customer ID');
+    const custObjId = parseObjectId(customerId, 'customer ID');
+    const startBoundary = parseIstDateBoundary(opts.fromDate, false);
+    const endBoundary = parseIstDateBoundary(opts.toDate, true);
+    if (startBoundary && endBoundary && startBoundary.getTime() > endBoundary.getTime()) {
+      throw AppError.badRequest('From date cannot be later than To date');
     }
-    const customer = await CustomerModel.findById(customerId)
+
+    const customer = await CustomerModel.findById(custObjId)
       .select(
         'customerCode name companyName mobile address gstNumber cachedTotalBilledPaise cachedTotalPaidPaise cachedOutstandingPaise lastPaymentAt',
       )
@@ -133,10 +214,10 @@ export class LedgerService {
     if (!customer) throw AppError.notFound('Customer not found');
 
     const query: Record<string, unknown> = { customerId: customer._id };
-    if (opts.fromDate || opts.toDate) {
+    if (startBoundary || endBoundary) {
       const range: Record<string, Date> = {};
-      if (opts.fromDate) range.$gte = new Date(`${opts.fromDate}T00:00:00.000Z`);
-      if (opts.toDate) range.$lte = new Date(`${opts.toDate}T23:59:59.999Z`);
+      if (startBoundary) range.$gte = startBoundary;
+      if (endBoundary) range.$lte = endBoundary;
       query.entryDate = range;
     }
 
@@ -144,6 +225,9 @@ export class LedgerService {
       CustomerLedgerModel.find(query).sort({ entryDate: 1, createdAt: 1 }).limit(500).lean(),
       SettingsService.getGlobal(),
     ]);
+
+    const periodDebitPaise = entries.reduce((sum, e) => sum + e.debitPaise, 0);
+    const periodCreditPaise = entries.reduce((sum, e) => sum + e.creditPaise, 0);
 
     return {
       seller: {
@@ -159,6 +243,8 @@ export class LedgerService {
         totalBilledPaise: customer.cachedTotalBilledPaise,
         totalPaidPaise: customer.cachedTotalPaidPaise,
         outstandingPaise: customer.cachedOutstandingPaise,
+        periodDebitPaise,
+        periodCreditPaise,
         entryCount: entries.length,
       },
     };
@@ -252,34 +338,50 @@ export class InvoiceService {
     adminId: string,
     input: { orderId: string; gstRateBps?: number; notes?: string },
   ) {
-    const existing = await InvoiceModel.findOne({ orderId: input.orderId });
-    if (existing) {
-      throw AppError.conflict(`Invoice ${existing.invoiceNumber} already exists for this order`);
-    }
-
-    const order = await OrderModel.findById(input.orderId);
-    if (!order) throw AppError.notFound('Order not found');
-    if (order.status === 'CANCELLED') {
-      throw AppError.badRequest('Cannot generate invoice for a cancelled order');
-    }
-
-    const [customer, items, settings] = await Promise.all([
-      CustomerModel.findById(order.customerId),
-      OrderItemModel.find({ orderId: order._id }),
-      SettingsService.getGlobal(),
-    ]);
-    if (!customer) throw AppError.notFound('Customer not found');
-
-    const gstRateBps = input.gstRateBps ?? settings.defaultGstRateBps ?? 0;
-    const subtotalPaise = items.reduce((sum, i) => sum + i.lineTotalPaise, 0);
-    const gstPaise = calcGstPaise(subtotalPaise, gstRateBps);
-    const grandTotalPaise = subtotalPaise + gstPaise;
-
+    const orderObjId = parseObjectId(input.orderId, 'order ID');
     const session = await mongoose.startSession();
     let invoiceDoc: IInvoice | undefined;
 
     try {
       await session.withTransaction(async () => {
+        const existing = await InvoiceModel.findOne({ orderId: orderObjId }).session(session);
+        if (existing) {
+          throw AppError.conflict(`Invoice ${existing.invoiceNumber} already exists for this order`);
+        }
+
+        const order = await OrderModel.findById(orderObjId).session(session);
+        if (!order) throw AppError.notFound('Order not found');
+        if (order.status === 'CANCELLED') {
+          throw AppError.badRequest('Cannot generate invoice for a cancelled order');
+        }
+
+        const [customer, items, settings, priorPayments] = await Promise.all([
+          CustomerModel.findById(order.customerId).session(session),
+          OrderItemModel.find({ orderId: order._id }).session(session),
+          SettingsService.getGlobal(),
+          PaymentModel.find({
+            orderId: order._id,
+            type: PAYMENT_TYPE.PAYMENT,
+            isReversed: false,
+          }).session(session),
+        ]);
+        if (!customer) throw AppError.notFound('Customer not found');
+
+        const gstRateBps = input.gstRateBps ?? settings.defaultGstRateBps ?? 0;
+        const subtotalPaise = items.reduce((sum, i) => sum + i.lineTotalPaise, 0);
+        const gstPaise = calcGstPaise(subtotalPaise, gstRateBps);
+        const grandTotalPaise = subtotalPaise + gstPaise;
+
+        const alreadyPaidPaise = priorPayments.reduce((sum, p) => sum + p.amountPaise, 0);
+        const appliedPaidPaise = Math.min(grandTotalPaise, alreadyPaidPaise);
+        const outstandingPaise = Math.max(0, grandTotalPaise - appliedPaidPaise);
+        const invStatus =
+          outstandingPaise === 0
+            ? INVOICE_STATUS.PAID
+            : appliedPaidPaise > 0
+              ? INVOICE_STATUS.PARTIALLY_PAID
+              : INVOICE_STATUS.ISSUED;
+
         const invoiceNumber = await nextFormattedCode(settings.invoicePrefix || 'INV', true, 4, session);
         const now = new Date();
 
@@ -316,9 +418,9 @@ export class InvoiceService {
               gstRateBps,
               gstPaise,
               grandTotalPaise,
-              amountPaidPaise: 0,
-              outstandingPaise: grandTotalPaise,
-              status: INVOICE_STATUS.ISSUED,
+              amountPaidPaise: appliedPaidPaise,
+              outstandingPaise,
+              status: invStatus,
               notes: input.notes ?? '',
               issuedAt: now,
               issuedBy: new Types.ObjectId(adminId),
@@ -351,6 +453,11 @@ export class InvoiceService {
           session,
         );
       });
+    } catch (err) {
+      if ((err as { code?: number })?.code === 11000) {
+        throw AppError.conflict('An invoice already exists for this order');
+      }
+      throw err;
     } finally {
       await session.endSession();
     }
@@ -368,7 +475,7 @@ export class InvoiceService {
     });
 
     await NotificationService.notifyCustomer({
-      customerId: customer._id,
+      customerId: created.customerId,
       category: 'INVOICE',
       title: 'New Invoice Generated',
       body: `Invoice ${created.invoiceNumber} for ${formatINR(created.grandTotalPaise)} has been issued.`,
@@ -452,9 +559,39 @@ export class PaymentService {
             _id: linkedOrderId,
             customerId: customer._id,
           }).session(session);
-          if (order) {
+          if (!order) throw AppError.notFound('Order not found for this customer');
+          if (order.status === 'CANCELLED') {
+            throw AppError.badRequest('Cannot record payment against a cancelled order');
+          }
+          const linkedInvoice = await InvoiceModel.findOne({ orderId: order._id }).session(session);
+          if (linkedInvoice) {
+            if (input.amountPaise > linkedInvoice.outstandingPaise) {
+              throw AppError.badRequest(
+                `Payment amount (${formatINR(input.amountPaise)}) exceeds invoice remaining balance (${formatINR(linkedInvoice.outstandingPaise)})`,
+              );
+            }
+            linkedInvoiceId = linkedInvoice._id;
+            linkedInvoice.amountPaidPaise += input.amountPaise;
+            linkedInvoice.outstandingPaise -= input.amountPaise;
+            linkedInvoice.status =
+              linkedInvoice.outstandingPaise === 0
+                ? INVOICE_STATUS.PAID
+                : INVOICE_STATUS.PARTIALLY_PAID;
+            await linkedInvoice.save({ session });
             order.paymentStatus =
-              input.amountPaise >= order.totalPaise
+              linkedInvoice.outstandingPaise === 0
+                ? PAYMENT_STATUS.PAID
+                : PAYMENT_STATUS.PARTIALLY_PAID;
+            await order.save({ session });
+          } else {
+            const prior = await PaymentModel.find({
+              orderId: order._id,
+              type: PAYMENT_TYPE.PAYMENT,
+              isReversed: false,
+            }).session(session);
+            const totalOrderPaid = prior.reduce((sum, p) => sum + p.amountPaise, 0) + input.amountPaise;
+            order.paymentStatus =
+              totalOrderPaid >= order.totalPaise
                 ? PAYMENT_STATUS.PAID
                 : PAYMENT_STATUS.PARTIALLY_PAID;
             await order.save({ session });
@@ -505,6 +642,12 @@ export class PaymentService {
         );
         newOutstanding = entry?.runningBalancePaise ?? 0;
       });
+    } catch (err) {
+      if (input.idempotencyKey && (err as { code?: number })?.code === 11000) {
+        const existing = await PaymentModel.findOne({ idempotencyKey: input.idempotencyKey });
+        if (existing) return { payment: existing, newOutstandingPaise: 0, deduplicated: true };
+      }
+      throw err;
     } finally {
       await session.endSession();
     }
@@ -543,12 +686,17 @@ export class PaymentService {
    * Auditable reversal — never deletes original payment records.
    */
   static async reversePayment(adminId: string, paymentId: string, reason: string) {
+    const payObjId = parseObjectId(paymentId, 'payment ID');
     const session = await mongoose.startSession();
-    let reversalDoc;
+    let reversalDoc: IPayment | undefined;
+    let reversedCustomerId = '';
+    let reversedAmountPaise = 0;
+    let newOutstanding = 0;
+    let originalNumber = '';
 
     try {
       await session.withTransaction(async () => {
-        const original = await PaymentModel.findById(paymentId).session(session);
+        const original = await PaymentModel.findById(payObjId).session(session);
         if (!original) throw AppError.notFound('Payment not found');
         if (original.type !== PAYMENT_TYPE.PAYMENT) {
           throw AppError.badRequest('Only original payments can be reversed');
@@ -556,6 +704,10 @@ export class PaymentService {
         if (original.isReversed) {
           throw AppError.conflict('This payment has already been reversed');
         }
+
+        reversedCustomerId = original.customerId.toString();
+        reversedAmountPaise = original.amountPaise;
+        originalNumber = original.paymentNumber;
 
         original.isReversed = true;
         await original.save({ session });
@@ -568,6 +720,36 @@ export class PaymentService {
             invoice.status =
               invoice.amountPaidPaise === 0 ? INVOICE_STATUS.ISSUED : INVOICE_STATUS.PARTIALLY_PAID;
             await invoice.save({ session });
+
+            await OrderModel.updateOne(
+              { _id: invoice.orderId },
+              {
+                $set: {
+                  paymentStatus:
+                    invoice.amountPaidPaise === 0
+                      ? PAYMENT_STATUS.UNPAID
+                      : PAYMENT_STATUS.PARTIALLY_PAID,
+                },
+              },
+              { session },
+            );
+          }
+        } else if (original.orderId) {
+          const remainingOrderPayments = await PaymentModel.find({
+            orderId: original.orderId,
+            type: PAYMENT_TYPE.PAYMENT,
+            isReversed: false,
+          }).session(session);
+          const remainingPaid = remainingOrderPayments.reduce((s, p) => s + p.amountPaise, 0);
+          const order = await OrderModel.findById(original.orderId).session(session);
+          if (order) {
+            order.paymentStatus =
+              remainingPaid === 0
+                ? PAYMENT_STATUS.UNPAID
+                : remainingPaid >= order.totalPaise
+                  ? PAYMENT_STATUS.PAID
+                  : PAYMENT_STATUS.PARTIALLY_PAID;
+            await order.save({ session });
           }
         }
 
@@ -594,7 +776,7 @@ export class PaymentService {
         );
         reversalDoc = reversal;
 
-        await LedgerService.appendEntry(
+        const entry = await LedgerService.appendEntry(
           {
             customerId: original.customerId,
             entryType: LEDGER_ENTRY_TYPE.REVERSAL_DEBIT,
@@ -609,6 +791,7 @@ export class PaymentService {
           },
           session,
         );
+        newOutstanding = entry?.runningBalancePaise ?? 0;
       });
     } finally {
       await session.endSession();
@@ -623,6 +806,19 @@ export class PaymentService {
       metadata: { reason },
     });
 
+    if (reversedCustomerId) {
+      await NotificationService.notifyCustomer({
+        customerId: reversedCustomerId,
+        category: 'PAYMENT',
+        title: 'Payment Entry Reversed',
+        body: `Receipt ${originalNumber} (${formatINR(reversedAmountPaise)}) was reversed: ${reason}. Updated due: ${formatINR(Math.max(0, newOutstanding))}.`,
+        url: '/customer/payments',
+        data: { paymentId, newOutstandingPaise: String(newOutstanding) },
+        sseEvent: 'ledger:updated',
+        ssePayload: { paymentNumber: originalNumber, newOutstandingPaise: newOutstanding },
+      });
+    }
+
     return reversalDoc;
   }
 
@@ -636,14 +832,15 @@ export class PaymentService {
       entryDate?: string;
     },
   ) {
+    const custObjId = parseObjectId(input.customerId, 'customer ID');
     const session = await mongoose.startSession();
-    let entry;
+    let entry: Awaited<ReturnType<typeof LedgerService.appendEntry>> | undefined;
     try {
       await session.withTransaction(async () => {
         const refNumber = await nextFormattedCode('ADJ', true, 4, session);
         entry = await LedgerService.appendEntry(
           {
-            customerId: new Types.ObjectId(input.customerId),
+            customerId: custObjId,
             entryType:
               input.direction === 'DEBIT'
                 ? LEDGER_ENTRY_TYPE.ADJUSTMENT_DEBIT
@@ -670,6 +867,17 @@ export class PaymentService {
       targetModel: 'Customer',
       targetId: input.customerId,
       metadata: { direction: input.direction, amountPaise: input.amountPaise, description: input.description },
+    });
+
+    await NotificationService.notifyCustomer({
+      customerId: custObjId,
+      category: 'PAYMENT',
+      title: 'Ledger Adjusted',
+      body: `${input.direction === 'DEBIT' ? 'Debit' : 'Credit'} adjustment of ${formatINR(input.amountPaise)}: ${input.description}.`,
+      url: '/customer/payments',
+      data: { refNumber: entry?.refNumber ?? '' },
+      sseEvent: 'ledger:updated',
+      ssePayload: { refNumber: entry?.refNumber, newOutstandingPaise: entry?.runningBalancePaise ?? 0 },
     });
 
     return entry;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import {
@@ -130,7 +130,7 @@ export function CustomerHomePage() {
   const [hideBalance, setHideBalance] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
 
-  const { data, loading } = useCachedQuery<CustomerHomeData>(
+  const { data, loading, error, refetch } = useCachedQuery<CustomerHomeData>(
     'customer:home',
     () => apiRequest<CustomerHomeData>('/api/v1/finance/customer/summary'),
     {
@@ -139,8 +139,24 @@ export function CustomerHomePage() {
     },
   );
 
+  const onActivateKey = (path: string) => (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      navigate(path);
+    }
+  };
+
   if (loading && !data) return <PageLoader />;
-  if (!data) return null;
+  if (!data) {
+    return (
+      <EmptyState
+        icon={<RiWallet3Line className="h-6 w-6" />}
+        title="Could not load account summary"
+        description={error?.message || 'Check your connection and try again.'}
+        action={<Button onClick={() => void refetch()}>Retry</Button>}
+      />
+    );
+  }
 
   const activeOrder = data.recentOrders.find(
     (o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED',
@@ -444,7 +460,7 @@ export function CustomerHomePage() {
         </div>
 
         {/* Row 1: 4-Column KPI Strip */}
-        <section className="grid grid-cols-4 gap-4">
+        <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <div className="fintech-black-card rounded-2xl p-5 shadow-md">
             <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
               <span>Outstanding Balance</span>
@@ -468,6 +484,7 @@ export function CustomerHomePage() {
 
           <div
             onClick={() => navigate('/customer/orders')}
+            onKeyDown={onActivateKey('/customer/orders')}
             role="button"
             tabIndex={0}
             className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
@@ -487,6 +504,7 @@ export function CustomerHomePage() {
 
           <div
             onClick={() => navigate('/customer/payments')}
+            onKeyDown={onActivateKey('/customer/payments')}
             role="button"
             tabIndex={0}
             className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
@@ -506,6 +524,7 @@ export function CustomerHomePage() {
 
           <div
             onClick={() => navigate('/customer/orders')}
+            onKeyDown={onActivateKey('/customer/orders')}
             role="button"
             tabIndex={0}
             className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
@@ -525,8 +544,8 @@ export function CustomerHomePage() {
         </section>
 
         {/* Row 2: 8-Col Purchase Trend + 4-Col Current Delivery Tracking */}
-        <section className="grid grid-cols-12 items-stretch gap-4">
-          <div className="col-span-8">
+        <section className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+          <div className="xl:col-span-8">
             <DesktopAnalyticsChart
               orders={data.recentOrders}
               title="Order History & Spend"
@@ -534,7 +553,7 @@ export function CustomerHomePage() {
             />
           </div>
 
-          <div className="col-span-4 flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] xl:col-span-4">
             {activeOrder ? (
               <>
                 <div className="space-y-4">
@@ -599,7 +618,7 @@ export function CustomerHomePage() {
         </section>
 
         {/* Row 3: Full-Width Recent Orders Table */}
-        <section className="overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
+        <section className="overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
           <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
             <div>
               <h2 className="text-[15px] font-semibold text-text-primary">Recent Orders</h2>
@@ -908,7 +927,7 @@ export function CustomerProductsPage() {
 
       {/* Floating Cart Bar */}
       {cart.length > 0 && (
-        <div className="fixed bottom-24 left-1/2 z-20 w-[92%] max-w-md -translate-x-1/2 lg:bottom-6">
+        <div className="fixed bottom-[calc(82px+env(safe-area-inset-bottom))] left-1/2 z-30 w-[92%] max-w-md -translate-x-1/2 lg:bottom-6">
           <button
             onClick={() => setCartOpen(true)}
             className="fintech-black-card flex min-h-[52px] w-full items-center justify-between rounded-[16px] px-5 text-white shadow-lg cursor-pointer"
@@ -966,7 +985,11 @@ export function CustomerProductsPage() {
                         }`}
                       >
                         <p className="text-[13px] font-semibold">{v.label}</p>
-                        <p className="text-[12px] text-text-secondary">
+                        <p
+                          className={`text-[12px] ${
+                            selectedVariantId === v._id ? 'text-white/75' : 'text-text-secondary'
+                          }`}
+                        >
                           <Money paise={v.wholesalePricePaise || v.sellingPricePaise} />
                         </p>
                       </button>
@@ -1138,25 +1161,10 @@ export function CustomerProductsPage() {
 export function CustomerOrdersPage() {
   const { liveTick, toast } = useApp();
   const navigate = useNavigate();
-  const [detail, setDetail] = useState<{
-    order: OrderRow;
-    items: Array<{
-      _id: string;
-      productSnapshot: { name: string; variantLabel?: string; unit: string };
-      orderedQty: number;
-      dispatchedQty: number;
-      deliveredQty: number;
-      remainingQty: number;
-      unitPricePaise: number;
-      lineTotalPaise: number;
-    }>;
-    invoice?: { _id: string; invoiceNumber: string };
-  } | null>(null);
 
   const {
     data: orders = [],
     loading,
-    refetch: load,
   } = useCachedQuery<OrderRow[]>(
     'customer:orders',
     () => apiRequest<OrderRow[]>('/api/v1/orders'),
@@ -1168,20 +1176,6 @@ export function CustomerOrdersPage() {
 
   const openOrder = (id: string) => {
     navigate(`/customer/orders/${id}`);
-  };
-
-  const handleCancel = async (id: string) => {
-    try {
-      await apiRequest(`/api/v1/orders/${id}/cancel`, {
-        method: 'POST',
-        body: JSON.stringify({ reason: 'Cancelled by customer' }),
-      });
-      toast('Order cancelled', 'info');
-      setDetail(null);
-      load();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    }
   };
 
   if (loading && orders.length === 0) return <PageLoader />;
@@ -1228,7 +1222,7 @@ export function CustomerOrdersPage() {
             ))}
           </div>
 
-          <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+          <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
             <table className="w-full text-left text-[13.5px]">
               <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                 <tr>
@@ -1272,73 +1266,6 @@ export function CustomerOrdersPage() {
           </div>
         </>
       )}
-
-      <Sheet
-        open={Boolean(detail)}
-        onClose={() => setDetail(null)}
-        title={detail?.order.orderNumber ?? 'Order Detail'}
-      >
-        {detail && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <Badge tone={orderStatusTone(detail.order.status)}>
-                {ORDER_STATUS_LABELS[detail.order.status]}
-              </Badge>
-              <Badge tone={orderStatusTone(detail.order.paymentStatus)}>
-                {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
-              </Badge>
-            </div>
-            <div className="divide-y divide-separator-border rounded-[14px] bg-background-secondary-default px-3.5">
-              {detail.items.map((item) => (
-                <div key={item._id} className="py-3">
-                  <div className="flex justify-between gap-2">
-                    <p className="text-[14px] font-semibold">
-                      {item.productSnapshot.name}
-                      {item.productSnapshot.variantLabel
-                        ? ` (${item.productSnapshot.variantLabel})`
-                        : ''}
-                    </p>
-                    <p className="text-[14px] font-semibold">
-                      <Money paise={item.lineTotalPaise} />
-                    </p>
-                  </div>
-                  <p className="mt-1 text-[12px] text-text-secondary tabular-nums">
-                    Ordered: {item.orderedQty} · Delivered: {item.deliveredQty} · Remaining:{' '}
-                    {item.remainingQty} {item.productSnapshot.unit}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center justify-between text-[16px] font-bold">
-              <span>Total Amount</span>
-              <Money paise={detail.order.totalPaise} />
-            </div>
-            {detail.invoice && (
-              <Button
-                variant="secondary"
-                className="w-full"
-                onClick={() =>
-                  downloadAuthorizedFile(
-                    `/api/v1/finance/invoices/${detail.invoice!._id}/pdf`,
-                    `${detail.invoice!.invoiceNumber}.pdf`,
-                  )
-                }
-              >
-                <RiDownloadLine className="h-4 w-4" /> Download Invoice ({detail.invoice.invoiceNumber})
-              </Button>
-            )}
-            {detail.order.status === 'NEW_ORDER' && (
-              <Button
-                variant="danger"
-                className="w-full"
-                onClick={() => handleCancel(detail.order._id)}
-              >
-                Cancel Order
-              </Button>
-            )}
-          </div>
-        )}
-      </Sheet>
     </div>
   );
 }
@@ -1375,7 +1302,7 @@ export function CustomerPaymentsPage() {
   const { user, liveTick, toast } = useApp();
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [statementOpen, setStatementOpen] = useState(false);
-  const { data, loading } = useCachedQuery<CustomerLedgerData>(
+  const { data, loading, error, refetch } = useCachedQuery<CustomerLedgerData>(
     'customer:ledger',
     () => apiRequest<CustomerLedgerData>('/api/v1/finance/customer/ledger'),
     {
@@ -1397,7 +1324,16 @@ export function CustomerPaymentsPage() {
   };
 
   if (loading && !data) return <PageLoader />;
-  if (!data) return null;
+  if (!data) {
+    return (
+      <EmptyState
+        icon={<RiWallet3Line className="h-6 w-6" />}
+        title="Could not load financial ledger"
+        description={error?.message || 'Check your connection and try again.'}
+        action={<Button onClick={() => void refetch()}>Retry</Button>}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -1416,20 +1352,20 @@ export function CustomerPaymentsPage() {
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="min-w-0">
             <p className="text-[11px] text-text-secondary">Total Billing</p>
-            <p className="mt-1 truncate text-[14px] font-bold tabular-nums">
+            <p className="mt-1 text-[13.5px] font-bold leading-tight tabular-nums sm:text-[14px]">
               <Money paise={data.summary.totalBilledPaise} compact />
             </p>
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-text-secondary">Total Paid</p>
-            <p className="mt-1 truncate text-[14px] font-bold text-text-primary tabular-nums">
+            <p className="mt-1 text-[13.5px] font-bold leading-tight text-text-primary tabular-nums sm:text-[14px]">
               <Money paise={data.summary.totalPaidPaise} compact />
             </p>
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-text-secondary">Outstanding</p>
             <p
-              className={`mt-1 truncate text-[14px] font-bold tabular-nums ${
+              className={`mt-1 text-[13.5px] font-bold leading-tight tabular-nums sm:text-[14px] ${
                 data.summary.outstandingPaise > 0
                   ? 'text-[#dc2626] dark:text-[#f87171]'
                   : 'text-text-primary'
@@ -1579,7 +1515,7 @@ export function CustomerPaymentsPage() {
                 ))}
               </Card>
 
-              <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+              <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
                 <table className="w-full text-left text-[13px]">
                   <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                     <tr>
@@ -1669,22 +1605,45 @@ export function CustomerProfilePage() {
     }
   }, [searchParams, setSearchParams]);
 
-  const { data: notifData } = useCachedQuery<{ notifications: CustomerNotification[] }>(
+  const { data: notifData, refetch: refetchNotifs } = useCachedQuery<{ notifications: CustomerNotification[] }>(
     'customer:notifications',
     () => apiRequest<{ notifications: CustomerNotification[] }>('/api/v1/notifications'),
-    { refreshToken: liveTick },
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
   );
-  const { data: sessionsList } = useCachedQuery<SessionRow[]>(
+  const { data: sessionsList, refetch: refetchSessions } = useCachedQuery<SessionRow[]>(
     'auth:sessions',
     () => apiRequest<SessionRow[]>('/api/v1/auth/sessions'),
   );
 
   const notifs = notifData?.notifications ?? [];
+  const unreadNotifs = notifs.filter((n) => !n.isRead).length;
   const visibleNotifs = showAllNotifs ? notifs.slice(0, 15) : notifs.slice(0, 3);
   const initials = (user?.companyName || user?.name || 'KE').slice(0, 2).toUpperCase();
 
   const toggleSection = (section: 'password' | 'devices' | 'notifications') => {
     setOpenSection((prev) => (prev === section ? null : section));
+  };
+
+  const markNotifRead = async (id: string) => {
+    try {
+      await apiRequest(`/api/v1/notifications/${id}/read`, { method: 'PATCH' });
+      void refetchNotifs();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  };
+
+  const markAllNotifsRead = async () => {
+    try {
+      await apiRequest('/api/v1/notifications/read-all', { method: 'POST' });
+      void refetchNotifs();
+      toast('All notifications marked read', 'info');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
   };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
@@ -1698,7 +1657,8 @@ export function CustomerProfilePage() {
       setCurrPwd('');
       setNewPwd('');
       setOpenSection(null);
-      toast('Password updated', 'success');
+      toast('Password updated. Please sign in again.', 'success');
+      await logout();
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -1853,7 +1813,7 @@ export function CustomerProfilePage() {
               </button>
               {openSection === 'devices' && (
                 <div className="px-3.5 py-3">
-                  <SessionsCard embedded />
+                  <SessionsCard embedded onSessionsChange={() => void refetchSessions()} />
                 </div>
               )}
             </div>
@@ -1874,7 +1834,7 @@ export function CustomerProfilePage() {
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2 py-0.5 text-[11px] font-semibold text-text-secondary tabular-nums">
-                    {notifs.length}
+                    {unreadNotifs > 0 ? `${unreadNotifs} new` : notifs.length}
                   </span>
                   <RiArrowDownSLine
                     className={`h-4 w-4 text-text-secondary transition-transform duration-150 ${
@@ -1885,6 +1845,17 @@ export function CustomerProfilePage() {
               </button>
               {openSection === 'notifications' && (
                 <div className="space-y-2 bg-[var(--fintech-surface-soft)]/50 px-4 py-3">
+                  {unreadNotifs > 0 && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => void markAllNotifsRead()}
+                        className="text-[11.5px] font-semibold text-text-primary underline-offset-2 hover:underline cursor-pointer"
+                      >
+                        Mark all read
+                      </button>
+                    </div>
+                  )}
                   {notifs.length === 0 ? (
                     <p className="py-1 text-center text-[12.5px] text-text-secondary">
                       No notifications yet.
@@ -1893,13 +1864,21 @@ export function CustomerProfilePage() {
                     <>
                       <div className="divide-y divide-separator-border">
                         {visibleNotifs.map((n) => (
-                          <div key={n._id} className="py-2 first:pt-0 last:pb-0">
-                            <p className="text-[13px] font-semibold text-text-primary">{n.title}</p>
+                          <button
+                            type="button"
+                            key={n._id}
+                            onClick={() => !n.isRead && void markNotifRead(n._id)}
+                            className="w-full py-2 text-left first:pt-0 last:pb-0 cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[13px] font-semibold text-text-primary">{n.title}</p>
+                              {!n.isRead && <span className="h-2 w-2 shrink-0 rounded-full bg-text-primary" />}
+                            </div>
                             <p className="mt-0.5 text-[12px] text-text-secondary">{n.body}</p>
                             <p className="mt-0.5 text-[10.5px] text-text-tertiary tabular-nums">
                               {new Date(n.createdAt).toLocaleString('en-IN')}
                             </p>
-                          </div>
+                          </button>
                         ))}
                       </div>
                       {notifs.length > 3 && (
@@ -1931,7 +1910,7 @@ export function CustomerProfilePage() {
 
         {/* Right Column (7 cols desktop): Sessions & Notifications */}
         <div className="hidden space-y-4 lg:col-span-7 lg:block">
-          <SessionsCard />
+          <SessionsCard onSessionsChange={() => void refetchSessions()} />
 
           <Card className="space-y-3 p-4">
             <div className="flex items-center justify-between">
@@ -1939,15 +1918,26 @@ export function CustomerProfilePage() {
                 <RiNotification3Line className="h-4 w-4 text-text-secondary" />
                 <span>Recent Notifications</span>
               </div>
-              {notifs.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllNotifs((s) => !s)}
-                  className="text-[12px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
-                >
-                  {showAllNotifs ? 'Show less' : `See all (${Math.min(notifs.length, 15)})`}
-                </button>
-              )}
+              <div className="flex items-center gap-3">
+                {unreadNotifs > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void markAllNotifsRead()}
+                    className="text-[12px] font-semibold text-text-primary hover:underline cursor-pointer"
+                  >
+                    Mark all read
+                  </button>
+                )}
+                {notifs.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllNotifs((s) => !s)}
+                    className="text-[12px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
+                  >
+                    {showAllNotifs ? 'Show less' : `See all (${Math.min(notifs.length, 15)})`}
+                  </button>
+                )}
+              </div>
             </div>
 
             {notifs.length === 0 ? (
@@ -1957,13 +1947,21 @@ export function CustomerProfilePage() {
             ) : (
               <div className="divide-y divide-separator-border rounded-2xl bg-[var(--fintech-surface-soft)] px-3.5">
                 {visibleNotifs.map((n) => (
-                  <div key={n._id} className="py-2.5">
-                    <p className="text-[13px] font-semibold text-text-primary">{n.title}</p>
+                  <button
+                    type="button"
+                    key={n._id}
+                    onClick={() => !n.isRead && void markNotifRead(n._id)}
+                    className="w-full py-2.5 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[13px] font-semibold text-text-primary">{n.title}</p>
+                      {!n.isRead && <span className="h-2 w-2 shrink-0 rounded-full bg-text-primary" />}
+                    </div>
                     <p className="mt-0.5 text-[12px] text-text-secondary">{n.body}</p>
                     <p className="mt-0.5 text-[11px] text-text-tertiary tabular-nums">
                       {new Date(n.createdAt).toLocaleString('en-IN')}
                     </p>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}

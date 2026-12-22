@@ -5,6 +5,7 @@ export const globalRateLimiter = rateLimit({
   max: 400,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path === '/healthz' || req.path === '/api/v1/notifications/stream',
   message: { success: false, message: 'Too many requests, please slow down.', code: 'RATE_LIMITED' },
 });
 

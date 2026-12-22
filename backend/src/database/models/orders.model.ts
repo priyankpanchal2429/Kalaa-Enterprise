@@ -35,7 +35,7 @@ export interface IOrder {
 
 const orderSchema = new Schema<IOrder>(
   {
-    orderNumber: { type: String, required: true, unique: true, index: true },
+    orderNumber: { type: String, required: true, unique: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
     customerSnapshot: {
       customerCode: { type: String, required: true },
@@ -69,6 +69,7 @@ const orderSchema = new Schema<IOrder>(
 );
 
 orderSchema.index({ createdAt: -1 });
+orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ customerId: 1, createdAt: -1 });
 
 export const OrderModel = mongoose.model<IOrder>('Order', orderSchema, 'orders');
@@ -154,5 +155,7 @@ const deliverySchema = new Schema<IDelivery>(
   },
   { timestamps: true },
 );
+
+deliverySchema.index({ orderId: 1, deliveryDate: -1 });
 
 export const DeliveryModel = mongoose.model<IDelivery>('Delivery', deliverySchema, 'deliveries');

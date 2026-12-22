@@ -31,7 +31,7 @@ export function DesktopToolbar({
 }) {
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
+      <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
         {filters.map((f) => (
           <button
             key={f.key}
@@ -48,9 +48,9 @@ export function DesktopToolbar({
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+      <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:justify-end">
         {onSearchChange !== undefined && (
-          <div className="relative flex h-9 flex-1 items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 focus-within:border-border-focus sm:flex-none lg:w-64">
+          <div className="relative flex h-9 flex-1 items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 focus-within:border-border-focus sm:w-56 sm:flex-none lg:w-64">
             <RiSearchLine className="h-3.5 w-3.5 shrink-0 text-text-tertiary" />
             <input
               type="text"

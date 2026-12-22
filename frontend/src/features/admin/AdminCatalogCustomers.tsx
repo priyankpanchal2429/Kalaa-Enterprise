@@ -373,9 +373,31 @@ export function AdminProductsPage() {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        toast('Product created', 'success');
         if (queuedFiles.length > 0 && created?._id) {
-          await uploadImages(created._id, queuedFiles);
+          setUploadingId(created._id);
+          try {
+            const fd = new FormData();
+            queuedFiles.forEach((f) => fd.append('images', f));
+            const updatedImages = await apiRequest<Array<{ url: string; publicId: string }>>(
+              `/api/v1/catalog/products/${created._id}/images`,
+              { method: 'POST', body: fd },
+            );
+            setEditingId(created._id);
+            setEditingImages(updatedImages);
+            toast('Product created & photos uploaded', 'success');
+          } catch (uploadErr) {
+            setEditingId(created._id);
+            setProdStep(2);
+            const msg = (uploadErr as Error).message || 'Product saved, but photo upload failed';
+            setFormError(msg);
+            toast(`Product created, but photos failed: ${msg}`, 'error');
+            await load();
+            return;
+          } finally {
+            setUploadingId(null);
+          }
+        } else {
+          toast('Product created', 'success');
         }
       }
       setQueuedFiles([]);
@@ -388,16 +410,20 @@ export function AdminProductsPage() {
     }
   };
 
+  const [archivingId, setArchivingId] = useState<string | null>(null);
   const archiveProduct = async (p: Product) => {
     if (!window.confirm(`Archive "${p.name}"? Customers will no longer see it in the catalogue.`)) {
       return;
     }
+    setArchivingId(p._id);
     try {
       await apiRequest(`/api/v1/catalog/products/${p._id}`, { method: 'DELETE' });
       toast('Product archived', 'info');
       await load();
     } catch (err) {
       toast((err as Error).message, 'error');
+    } finally {
+      setArchivingId(null);
     }
   };
 
@@ -418,15 +444,15 @@ export function AdminProductsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 lg:hidden">
-        <h1 className="truncate text-[21px] font-semibold tracking-[-0.01em]">
+        <h1 className="min-w-0 truncate text-[19px] font-semibold tracking-[-0.01em]">
           Products <span className="text-text-tertiary">({products.length})</span>
         </h1>
         <div className="flex shrink-0 gap-1.5">
           <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
-            <RiAddLine className="h-4 w-4" /> Category
+            <RiAddLine className="h-3.5 w-3.5" /> Cat
           </Button>
           <Button size="sm" onClick={openNewProduct}>
-            <RiAddLine className="h-4 w-4" /> Product
+            <RiAddLine className="h-3.5 w-3.5" /> Add
           </Button>
         </div>
       </div>
@@ -493,7 +519,7 @@ export function AdminProductsPage() {
                         {p.sku} · {p.stockQty} {p.unit}
                       </p>
                       <p className="mt-1 text-[14px] font-semibold tabular-nums">
-                        <Money paise={p.wholesalePricePaise} />
+                        <Money paise={p.wholesalePricePaise || p.sellingPricePaise} />
                         <span className="text-[11px] font-normal text-text-secondary"> wholesale</span>
                       </p>
                     </div>
@@ -530,6 +556,7 @@ export function AdminProductsPage() {
                   <Button
                     size="sm"
                     variant="danger"
+                    loading={archivingId === p._id}
                     aria-label={`Archive ${p.name}`}
                     onClick={() => archiveProduct(p)}
                   >
@@ -706,6 +733,12 @@ export function AdminProductsPage() {
                       placeholder="Enter new category name..."
                       value={inlineCatName}
                       onChange={(e) => setInlineCatName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void createInlineCategory();
+                        }
+                      }}
                       className="h-9 flex-1 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] text-text-primary outline-none focus:border-border-focus"
                     />
                     <Button
@@ -942,6 +975,9 @@ export function AdminCustomersPage() {
   const [customerSessions, setCustomerSessions] = useState<
     Array<{ sessionId: string; deviceLabel: string; lastActiveAt: string }>
   >([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionBusyId, setSessionBusyId] = useState<string | null>(null);
+  const [busyCustId, setBusyCustId] = useState<string | null>(null);
   const [newPwd, setNewPwd] = useState('');
   const [saving, setSaving] = useState(false);
   const [newCust, setNewCust] = useState({ name: '', companyName: '', mobile: '', password: '', address: '', gstNumber: '' });
@@ -961,6 +997,7 @@ export function AdminCustomersPage() {
   );
 
   const updateStatus = async (id: string, status: string) => {
+    setBusyCustId(id);
     try {
       await apiRequest(`/api/v1/customers/${id}`, {
         method: 'PATCH',
@@ -970,6 +1007,8 @@ export function AdminCustomersPage() {
       load();
     } catch (err) {
       toast((err as Error).message, 'error');
+    } finally {
+      setBusyCustId(null);
     }
   };
 
@@ -981,6 +1020,7 @@ export function AdminCustomersPage() {
   };
 
   const handleCustNext = () => {
+    const cleanedMobile = newCust.mobile.trim().replace(/\s+/g, '');
     if (newCust.name.trim().length < 2) {
       setCustError('Customer name must be at least 2 characters');
       return;
@@ -989,12 +1029,12 @@ export function AdminCustomersPage() {
       setCustError('Company / shop name is required');
       return;
     }
-    if (newCust.mobile.trim().length < 10) {
-      setCustError('Enter a valid 10-digit mobile number');
+    if (!/^[6-9]\d{9}$/.test(cleanedMobile)) {
+      setCustError('Enter a valid 10-digit Indian mobile number');
       return;
     }
-    if (newCust.password.length < 8) {
-      setCustError('Password must be at least 8 characters');
+    if (newCust.password.length < 8 || !/[A-Za-z]/.test(newCust.password) || !/\d/.test(newCust.password)) {
+      setCustError('Password must be 8+ characters with at least one letter and one number');
       return;
     }
     setCustError('');
@@ -1025,6 +1065,8 @@ export function AdminCustomersPage() {
 
   const openSessions = async (c: CustomerRow) => {
     setSessionsTarget(c);
+    setCustomerSessions([]);
+    setSessionsLoading(true);
     try {
       const list = await apiRequest<Array<{ sessionId: string; deviceLabel: string; lastActiveAt: string }>>(
         `/api/v1/customers/${c._id}/sessions`,
@@ -1032,11 +1074,14 @@ export function AdminCustomersPage() {
       setCustomerSessions(list);
     } catch (err) {
       toast((err as Error).message, 'error');
+    } finally {
+      setSessionsLoading(false);
     }
   };
 
   const revokeCustomerSession = async (sessionId: string) => {
     if (!sessionsTarget) return;
+    setSessionBusyId(sessionId);
     try {
       await apiRequest(
         `/api/v1/customers/${sessionsTarget._id}/sessions/${encodeURIComponent(sessionId)}`,
@@ -1046,17 +1091,22 @@ export function AdminCustomersPage() {
       await openSessions(sessionsTarget);
     } catch (err) {
       toast((err as Error).message, 'error');
+    } finally {
+      setSessionBusyId(null);
     }
   };
 
   const logoutCustomerAll = async () => {
     if (!sessionsTarget) return;
+    setSessionBusyId('ALL');
     try {
       await apiRequest(`/api/v1/customers/${sessionsTarget._id}/logout-all`, { method: 'POST' });
       toast('Customer signed out from all devices', 'info');
       setCustomerSessions([]);
     } catch (err) {
       toast((err as Error).message, 'error');
+    } finally {
+      setSessionBusyId(null);
     }
   };
 
@@ -1174,22 +1224,22 @@ export function AdminCustomersPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     {c.status === 'PENDING' && (
                       <>
-                        <Button size="sm" onClick={() => updateStatus(c._id, 'APPROVED')}>
+                        <Button size="sm" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'APPROVED')}>
                           <RiCheckLine className="h-3.5 w-3.5" /> Approve
                         </Button>
-                        <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'REJECTED')}>
+                        <Button size="sm" variant="danger" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'REJECTED')}>
                           <RiCloseLine className="h-3.5 w-3.5" /> Reject
                         </Button>
                       </>
                     )}
                     {c.status === 'APPROVED' && (
-                      <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'SUSPENDED')}>
+                      <Button size="sm" variant="danger" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'SUSPENDED')}>
                         Suspend
                       </Button>
                     )}
-                    {c.status === 'SUSPENDED' && (
-                      <Button size="sm" onClick={() => updateStatus(c._id, 'APPROVED')}>
-                        Reactivate
+                    {(c.status === 'SUSPENDED' || c.status === 'REJECTED') && (
+                      <Button size="sm" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'APPROVED')}>
+                        {c.status === 'REJECTED' ? 'Approve' : 'Reactivate'}
                       </Button>
                     )}
                     <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
@@ -1208,7 +1258,7 @@ export function AdminCustomersPage() {
           </div>
 
           {/* Desktop Pro Data Table */}
-          <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+          <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
             <table className="w-full text-left text-[13.5px]">
               <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                 <tr>
@@ -1255,22 +1305,22 @@ export function AdminCustomersPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           {c.status === 'PENDING' && (
                             <>
-                              <Button size="sm" onClick={() => updateStatus(c._id, 'APPROVED')}>
+                              <Button size="sm" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'APPROVED')}>
                                 Approve
                               </Button>
-                              <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'REJECTED')}>
+                              <Button size="sm" variant="danger" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'REJECTED')}>
                                 Reject
                               </Button>
                             </>
                           )}
                           {c.status === 'APPROVED' && (
-                            <Button size="sm" variant="danger" onClick={() => updateStatus(c._id, 'SUSPENDED')}>
+                            <Button size="sm" variant="danger" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'SUSPENDED')}>
                               Suspend
                             </Button>
                           )}
-                          {c.status === 'SUSPENDED' && (
-                            <Button size="sm" onClick={() => updateStatus(c._id, 'APPROVED')}>
-                              Reactivate
+                          {(c.status === 'SUSPENDED' || c.status === 'REJECTED') && (
+                            <Button size="sm" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'APPROVED')}>
+                              {c.status === 'REJECTED' ? 'Approve' : 'Reactivate'}
                             </Button>
                           )}
                           <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
@@ -1366,7 +1416,14 @@ export function AdminCustomersPage() {
 
       <SendLedgerSheet target={ledgerTarget} onClose={() => setLedgerTarget(null)} />
 
-      <Sheet open={Boolean(resetTarget)} onClose={() => setResetTarget(null)} title={`Reset Password — ${resetTarget?.name}`}>
+      <Sheet
+        open={Boolean(resetTarget)}
+        onClose={() => {
+          setResetTarget(null);
+          setNewPwd('');
+        }}
+        title={`Reset Password — ${resetTarget?.name}`}
+      >
         <form onSubmit={handleResetPwd} className="space-y-3">
           <Input label="New Password (min 8 chars)" type="password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required />
           <Button type="submit" loading={saving} className="w-full">Reset Password</Button>
@@ -1375,11 +1432,16 @@ export function AdminCustomersPage() {
 
       <Sheet
         open={Boolean(sessionsTarget)}
-        onClose={() => setSessionsTarget(null)}
+        onClose={() => {
+          setSessionsTarget(null);
+          setCustomerSessions([]);
+        }}
         title={`Active Sessions — ${sessionsTarget?.companyName}`}
       >
         <div className="space-y-3">
-          {customerSessions.length === 0 ? (
+          {sessionsLoading ? (
+            <PageLoader />
+          ) : customerSessions.length === 0 ? (
             <p className="py-4 text-center text-[14px] text-text-secondary">
               No active device sessions.
             </p>
@@ -1387,13 +1449,18 @@ export function AdminCustomersPage() {
             <div className="divide-y divide-separator-border rounded-xl bg-[var(--fintech-surface-soft)] px-4">
               {customerSessions.map((s) => (
                 <div key={s.sessionId} className="flex items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="text-[14px] font-medium">{s.deviceLabel}</p>
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-medium">{s.deviceLabel}</p>
                     <p className="text-[12px] text-text-secondary tabular-nums">
                       Last active {new Date(s.lastActiveAt).toLocaleString('en-IN')}
                     </p>
                   </div>
-                  <Button size="sm" variant="danger" onClick={() => revokeCustomerSession(s.sessionId)}>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    loading={sessionBusyId === s.sessionId}
+                    onClick={() => revokeCustomerSession(s.sessionId)}
+                  >
                     Terminate
                   </Button>
                 </div>
@@ -1401,7 +1468,12 @@ export function AdminCustomersPage() {
             </div>
           )}
           {customerSessions.length > 0 && (
-            <Button variant="danger" className="w-full" onClick={logoutCustomerAll}>
+            <Button
+              variant="danger"
+              loading={sessionBusyId === 'ALL'}
+              className="w-full"
+              onClick={logoutCustomerAll}
+            >
               Sign out customer from all devices
             </Button>
           )}

@@ -19,6 +19,9 @@ import { validateBody } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { AppError } from '../../utils/AppError.js';
 import { hashPassword } from '../../utils/crypto.js';
+import { revokeAccessTokensForUser } from '../../utils/tokens.js';
+import { escapeRegex, parseObjectId } from '../../utils/validation.js';
+import { sseHub } from '../../realtime/sseHub.js';
 import { nextFormattedCode } from '../../database/sequence.js';
 import { AuditService } from '../../services/audit.service.js';
 import { AuthService } from '../../services/auth.service.js';
@@ -36,7 +39,7 @@ customersRouter.get(
       filter.status = req.query.status;
     }
     if (typeof req.query.q === 'string' && req.query.q.trim()) {
-      const q = req.query.q.trim();
+      const q = escapeRegex(req.query.q.trim());
       filter.$or = [
         { name: { $regex: q, $options: 'i' } },
         { companyName: { $regex: q, $options: 'i' } },
@@ -44,7 +47,7 @@ customersRouter.get(
         { customerCode: { $regex: q, $options: 'i' } },
       ];
     }
-    const customers = await CustomerModel.find(filter).sort({ createdAt: -1 }).lean();
+    const customers = await CustomerModel.find(filter).sort({ createdAt: -1 }).limit(300).lean();
     res.json({ success: true, data: customers });
   }),
 );
@@ -83,14 +86,15 @@ customersRouter.post(
       targetId: customer._id.toString(),
     });
 
-    res.status(201).json({ success: true, data: customer });
+    res.status(201).json({ success: true, data: customer.toJSON() });
   }),
 );
 
 customersRouter.get(
   '/:id',
   asyncHandler(async (req, res) => {
-    const customer = await CustomerModel.findById(req.params.id).lean();
+    const custObjId = parseObjectId(String(req.params.id), 'customer ID');
+    const customer = await CustomerModel.findById(custObjId).lean();
     if (!customer) throw AppError.notFound('Customer not found');
 
     const [orders, invoices, payments, ledger] = await Promise.all([
@@ -111,22 +115,36 @@ customersRouter.patch(
   '/:id',
   validateBody(adminUpdateCustomerSchema),
   asyncHandler(async (req, res) => {
-    const prev = await CustomerModel.findById(req.params.id);
+    const custObjId = parseObjectId(String(req.params.id), 'customer ID');
+    const prev = await CustomerModel.findById(custObjId);
     if (!prev) throw AppError.notFound('Customer not found');
 
     const patch: Record<string, unknown> = { ...req.body };
     const becomingApproved =
       patch.status === CUSTOMER_STATUS.APPROVED && prev.status !== CUSTOMER_STATUS.APPROVED;
+    const becomingSuspended =
+      (patch.status === CUSTOMER_STATUS.SUSPENDED && prev.status !== CUSTOMER_STATUS.SUSPENDED) ||
+      (patch.isActive === false && prev.isActive !== false);
+    const becomingRejected =
+      patch.status === CUSTOMER_STATUS.REJECTED && prev.status !== CUSTOMER_STATUS.REJECTED;
+
     if (becomingApproved) {
       patch.approvedBy = req.user!.sub;
       patch.approvedAt = new Date();
+      patch.isActive = true;
+    }
+    if (becomingSuspended || becomingRejected) {
+      patch.refreshTokens = [];
     }
 
-    const updated = await CustomerModel.findByIdAndUpdate(
-      req.params.id,
+    const updated = await CustomerModel.findOneAndUpdate(
+      { _id: custObjId, status: prev.status },
       { $set: patch },
       { new: true, runValidators: true },
     );
+    if (!updated) {
+      throw AppError.conflict('Customer status was updated concurrently. Refresh and retry.');
+    }
 
     if (becomingApproved) {
       await NotificationService.notifyCustomer({
@@ -134,6 +152,18 @@ customersRouter.patch(
         category: 'REGISTRATION',
         title: 'Account Approved!',
         body: 'Welcome to Kalaa Enterprise. Your account is now approved and ready for ordering.',
+        url: '/customer',
+      });
+    } else if (becomingSuspended || becomingRejected) {
+      revokeAccessTokensForUser(prev._id.toString());
+      sseHub.closeUserConnections(prev._id.toString());
+      await NotificationService.notifyCustomer({
+        customerId: prev._id,
+        category: 'REGISTRATION',
+        title: becomingRejected ? 'Registration Not Approved' : 'Account Suspended',
+        body: becomingRejected
+          ? 'Your account registration was declined. Please contact Kalaa Enterprise.'
+          : 'Your account access has been suspended. Please contact Kalaa Enterprise.',
         url: '/customer',
       });
     }
@@ -155,12 +185,15 @@ customersRouter.post(
   '/:id/reset-password',
   validateBody(adminResetCustomerPasswordSchema),
   asyncHandler(async (req, res) => {
-    const customer = await CustomerModel.findById(req.params.id);
+    const custObjId = parseObjectId(String(req.params.id), 'customer ID');
+    const customer = await CustomerModel.findById(custObjId);
     if (!customer) throw AppError.notFound('Customer not found');
 
     customer.passwordHash = await hashPassword(req.body.newPassword);
     customer.refreshTokens = []; // Force re-login on all devices
     await customer.save();
+    revokeAccessTokensForUser(customer._id.toString());
+    sseHub.closeUserConnections(customer._id.toString());
 
     await AuditService.log({
       actorType: 'ADMIN',

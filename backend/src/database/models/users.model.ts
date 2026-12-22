@@ -55,7 +55,17 @@ const adminSchema = new Schema<IAdmin>(
     lastLoginAt: { type: Date },
     refreshTokens: { type: [refreshTokenSchema], default: [], select: false },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        delete ret.passwordHash;
+        delete ret.twoFactorSecretEnc;
+        delete ret.refreshTokens;
+        return ret;
+      },
+    },
+  },
 );
 
 export const AdminModel = mongoose.model<IAdmin>('Admin', adminSchema, 'admins');
@@ -85,10 +95,10 @@ export interface ICustomer {
 
 const customerSchema = new Schema<ICustomer>(
   {
-    customerCode: { type: String, required: true, unique: true, index: true },
+    customerCode: { type: String, required: true, unique: true },
     name: { type: String, required: true, trim: true },
     companyName: { type: String, required: true, trim: true },
-    mobile: { type: String, required: true, unique: true, index: true },
+    mobile: { type: String, required: true, unique: true },
     passwordHash: { type: String, required: true, select: false },
     address: { type: String, trim: true, default: '' },
     gstNumber: { type: String, trim: true, default: '' },
@@ -108,9 +118,19 @@ const customerSchema = new Schema<ICustomer>(
     lastPaymentAt: { type: Date },
     refreshTokens: { type: [refreshTokenSchema], default: [], select: false },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        delete ret.passwordHash;
+        delete ret.refreshTokens;
+        return ret;
+      },
+    },
+  },
 );
 
+customerSchema.index({ lastPaymentAt: 1, cachedOutstandingPaise: -1 });
 customerSchema.index({ name: 'text', companyName: 'text', mobile: 'text', customerCode: 'text' });
 
 export const CustomerModel = mongoose.model<ICustomer>('Customer', customerSchema, 'customers');

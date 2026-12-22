@@ -19,15 +19,36 @@ class SseHub {
     this.clients.delete(id);
   }
 
+  closeUserConnections(userId: string): void {
+    for (const [id, client] of this.clients.entries()) {
+      if (client.userId === userId) {
+        try {
+          client.res.end();
+        } catch {
+          // Ignore closed socket
+        }
+        this.clients.delete(id);
+      }
+    }
+  }
+
+  private safeWrite(client: SseClient, chunk: string): void {
+    if (client.res.writableEnded || client.res.destroyed) {
+      this.clients.delete(client.id);
+      return;
+    }
+    try {
+      client.res.write(chunk);
+    } catch {
+      this.clients.delete(client.id);
+    }
+  }
+
   emitToAdmins(event: string, payload: unknown): void {
     const chunk = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
     for (const client of this.clients.values()) {
       if (client.role === 'SUPER_ADMIN') {
-        try {
-          client.res.write(chunk);
-        } catch {
-          this.clients.delete(client.id);
-        }
+        this.safeWrite(client, chunk);
       }
     }
   }
@@ -36,21 +57,7 @@ class SseHub {
     const chunk = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
     for (const client of this.clients.values()) {
       if (client.role === 'CUSTOMER' && client.userId === customerId) {
-        try {
-          client.res.write(chunk);
-        } catch {
-          this.clients.delete(client.id);
-        }
-      }
-    }
-  }
-
-  heartbeat(): void {
-    for (const client of this.clients.values()) {
-      try {
-        client.res.write(': ping\n\n');
-      } catch {
-        this.clients.delete(client.id);
+        this.safeWrite(client, chunk);
       }
     }
   }

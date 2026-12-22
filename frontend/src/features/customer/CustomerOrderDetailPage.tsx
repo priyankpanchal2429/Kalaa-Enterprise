@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import {
@@ -20,6 +21,7 @@ import {
   Button,
   Card,
   CopyCode,
+  EmptyState,
   InfoSection,
   Money,
   OrderStepper,
@@ -71,6 +73,8 @@ export function CustomerOrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { liveTick, toast } = useApp();
+  const [cancelling, setCancelling] = useState(false);
+  const [downloadingInv, setDownloadingInv] = useState(false);
 
   const { data, loading, refetch: load } = useCachedQuery<OrderDetailPayload>(
     id ? `customer:order:${id}` : null,
@@ -82,21 +86,43 @@ export function CustomerOrderDetailPage() {
   );
 
   const handleCancel = async () => {
-    if (!data) return;
+    if (!data || cancelling) return;
+    if (!window.confirm(`Cancel order ${data.order.orderNumber}?`)) return;
+    setCancelling(true);
     try {
       await apiRequest(`/api/v1/orders/${data.order._id}/cancel`, {
         method: 'POST',
         body: JSON.stringify({ reason: 'Cancelled by customer' }),
       });
       toast('Order cancelled', 'info');
-      load();
+      await load();
     } catch (err) {
       toast((err as Error).message, 'error');
+    } finally {
+      setCancelling(false);
     }
   };
 
-  if (loading) return <PageLoader />;
-  if (!data) return null;
+  if (loading && !data) return <PageLoader />;
+  if (!data) {
+    return (
+      <div className="space-y-4">
+        <button
+          onClick={() => navigate('/customer/orders')}
+          aria-label="Back to orders"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--fintech-surface)] text-text-primary shadow-[var(--fintech-card-shadow)] cursor-pointer"
+        >
+          <RiArrowLeftLine className="h-4 w-4" />
+        </button>
+        <EmptyState
+          icon={<RiBox3Line className="h-6 w-6" />}
+          title="Unable to load order"
+          description="Check your connection or retry."
+          action={<Button onClick={() => void load()}>Retry</Button>}
+        />
+      </div>
+    );
+  }
 
   const { order, items, deliveries, invoice } = data;
   const totalOrdered = items.reduce((s, i) => s + i.orderedQty, 0);
@@ -166,18 +192,22 @@ export function CustomerOrderDetailPage() {
         <Button
           size="lg"
           className="w-full"
-          onClick={() =>
-            downloadAuthorizedFile(
+          loading={downloadingInv}
+          onClick={() => {
+            setDownloadingInv(true);
+            void downloadAuthorizedFile(
               `/api/v1/finance/invoices/${invoice._id}/pdf`,
               `${invoice.invoiceNumber}.pdf`,
             )
-          }
+              .catch((err) => toast((err as Error).message || 'Could not download invoice', 'error'))
+              .finally(() => setDownloadingInv(false));
+          }}
         >
           <RiDownloadLine className="h-4 w-4" />
           Download invoice ({invoice.invoiceNumber})
         </Button>
       ) : order.status === 'NEW_ORDER' ? (
-        <Button variant="danger" size="lg" className="w-full" onClick={handleCancel}>
+        <Button variant="danger" size="lg" className="w-full" loading={cancelling} onClick={() => void handleCancel()}>
           Cancel order
         </Button>
       ) : null}

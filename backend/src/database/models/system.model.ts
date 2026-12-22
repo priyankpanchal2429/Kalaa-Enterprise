@@ -39,6 +39,8 @@ const notificationSchema = new Schema<INotification>(
 );
 
 notificationSchema.index({ recipientType: 1, recipientId: 1, createdAt: -1 });
+notificationSchema.index({ recipientType: 1, recipientId: 1, isRead: 1 });
+notificationSchema.index({ recipientType: 1, category: 1, createdAt: -1 });
 
 export const NotificationModel = mongoose.model<INotification>(
   'Notification',
@@ -78,6 +80,8 @@ const pushSubSchema = new Schema<IPushSubscription>(
   },
   { timestamps: true },
 );
+
+pushSubSchema.index({ recipientType: 1, recipientId: 1, isActive: 1 });
 
 export const PushSubscriptionModel = mongoose.model<IPushSubscription>(
   'PushSubscription',

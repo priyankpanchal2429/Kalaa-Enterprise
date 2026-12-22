@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   ROLES,
   adminUpdateOrderItemsSchema,
+  cancelOrderSchema,
   createOrderSchema,
   recordDeliverySchema,
   updateOrderStatusSchema,
@@ -13,6 +14,7 @@ import { requireRole } from '../../middleware/rbac.js';
 import { validateBody } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { AppError } from '../../utils/AppError.js';
+import { escapeRegex, parseObjectId } from '../../utils/validation.js';
 
 export const ordersRouter = Router();
 
@@ -24,8 +26,11 @@ ordersRouter.post(
   requireRole(ROLES.CUSTOMER),
   validateBody(createOrderSchema),
   asyncHandler(async (req, res) => {
-    const idempotencyKey =
-      (req.headers['idempotency-key'] as string | undefined) || req.body.idempotencyKey;
+    const rawHeaderKey = req.headers['idempotency-key'] as string | undefined;
+    if (rawHeaderKey && (rawHeaderKey.trim().length < 8 || rawHeaderKey.trim().length > 128)) {
+      throw AppError.badRequest('Invalid Idempotency-Key header');
+    }
+    const idempotencyKey = rawHeaderKey?.trim() || req.body.idempotencyKey;
     const result = await OrderService.placeOrder(req.user!.sub, {
       ...req.body,
       idempotencyKey,
@@ -45,7 +50,7 @@ ordersRouter.get(
       filter.status = req.query.status;
     }
     if (typeof req.query.q === 'string' && req.query.q.trim()) {
-      const q = req.query.q.trim();
+      const q = escapeRegex(req.query.q.trim());
       filter.$or = [
         { orderNumber: { $regex: q, $options: 'i' } },
         { 'customerSnapshot.name': { $regex: q, $options: 'i' } },
@@ -62,8 +67,9 @@ ordersRouter.get(
 ordersRouter.get(
   '/:id',
   asyncHandler(async (req, res) => {
+    const orderObjId = parseObjectId(String(req.params.id), 'order ID');
     const isAdmin = req.user!.role === ROLES.SUPER_ADMIN;
-    const filter: Record<string, unknown> = { _id: req.params.id };
+    const filter: Record<string, unknown> = { _id: orderObjId };
     if (!isAdmin) filter.customerId = req.user!.sub;
 
     const order = await OrderModel.findOne(filter).lean();
@@ -83,11 +89,12 @@ ordersRouter.get(
 ordersRouter.post(
   '/:id/cancel',
   requireRole(ROLES.CUSTOMER),
+  validateBody(cancelOrderSchema),
   asyncHandler(async (req, res) => {
     const order = await OrderService.cancelByCustomer(
       String(req.params.id),
       req.user!.sub,
-      typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+      req.body.reason,
     );
     res.json({ success: true, data: order });
   }),

@@ -8,6 +8,22 @@ export interface AccessTokenPayload {
   sub: string;
   role: Role;
   name: string;
+  iat?: number;
+}
+
+const revokedBeforeMap = new Map<string, number>();
+
+/** Immediately invalidates already-issued access tokens for a suspended/reset user on this instance. */
+export function revokeAccessTokensForUser(userId: string): void {
+  revokedBeforeMap.set(userId, Date.now());
+}
+
+export function isAccessTokenRevoked(payload: AccessTokenPayload): boolean {
+  const cutoff = revokedBeforeMap.get(payload.sub);
+  if (!cutoff) return false;
+  const issuedAtMs = (payload.iat ?? 0) * 1000;
+  // Compare at second granularity so tokens signed within the same second remain distinct
+  return issuedAtMs < cutoff;
 }
 
 export interface RefreshTokenPayload {

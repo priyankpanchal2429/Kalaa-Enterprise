@@ -2,10 +2,11 @@ import { AppSettingsModel, type IAppSettings } from '../database/index.js';
 
 export class SettingsService {
   static async getGlobal(): Promise<IAppSettings> {
-    let settings = await AppSettingsModel.findOne({ key: 'GLOBAL' });
-    if (!settings) {
-      settings = await AppSettingsModel.create({ key: 'GLOBAL' });
-    }
+    const settings = await AppSettingsModel.findOneAndUpdate(
+      { key: 'GLOBAL' },
+      { $setOnInsert: { key: 'GLOBAL' } },
+      { upsert: true, new: true },
+    );
     return settings;
   }
 

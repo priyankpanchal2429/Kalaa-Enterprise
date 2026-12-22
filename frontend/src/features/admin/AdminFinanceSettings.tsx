@@ -77,10 +77,12 @@ export function AdminPaymentsPage() {
   const [tplKey, setTplKey] = useState<ReminderTemplateKey>('FRIENDLY');
   const [customMsg, setCustomMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reversingId, setReversingId] = useState<string | null>(null);
 
   const {
     data: financeData,
     loading,
+    error,
     refetch: load,
   } = useCachedQuery<[OutstandingCustomer[], OutstandingCustomer[], PaymentRow[]]>(
     `admin:payments:${sort}`,
@@ -167,7 +169,12 @@ export function AdminPaymentsPage() {
 
   const reversePayment = async (paymentId: string) => {
     const reason = window.prompt('Enter reason for reversing this payment (auditable):');
-    if (!reason || reason.trim().length < 5) return;
+    if (reason === null) return;
+    if (reason.trim().length < 5) {
+      toast('Reversal reason must be at least 5 characters', 'error');
+      return;
+    }
+    setReversingId(paymentId);
     try {
       await apiRequest(`/api/v1/finance/payments/${paymentId}/reverse`, {
         method: 'POST',
@@ -177,11 +184,17 @@ export function AdminPaymentsPage() {
       load();
     } catch (err) {
       toast((err as Error).message, 'error');
+    } finally {
+      setReversingId(null);
     }
   };
 
   const sendReminder = async (openWhatsApp: boolean) => {
     if (!reminderTarget) return;
+    if (tplKey === 'CUSTOM' && customMsg.trim().length < 3) {
+      toast('Enter a custom reminder message', 'error');
+      return;
+    }
     setBusy(true);
     try {
       const resp = await apiRequest<{ message: string; whatsappUrl: string }>(
@@ -201,6 +214,7 @@ export function AdminPaymentsPage() {
         window.open(resp.whatsappUrl, '_blank', 'noopener,noreferrer');
       }
       setReminderTarget(null);
+      setTplKey(REMINDER_TEMPLATE_KEYS.FRIENDLY);
       setCustomMsg('');
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -210,6 +224,16 @@ export function AdminPaymentsPage() {
   };
 
   if (loading && !financeData) return <PageLoader />;
+  if (!financeData) {
+    return (
+      <EmptyState
+        icon={<RiWallet3Line className="h-6 w-6" />}
+        title="Could not load payments"
+        description={error?.message || 'Check your connection and try again.'}
+        action={<Button onClick={() => void load()}>Retry</Button>}
+      />
+    );
+  }
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredOutstanding = normalizedQuery
@@ -348,7 +372,7 @@ export function AdminPaymentsPage() {
                 ))}
               </div>
 
-              <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+              <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
                 <table className="w-full text-left text-[13.5px]">
                   <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                     <tr>
@@ -441,9 +465,11 @@ export function AdminPaymentsPage() {
                       </p>
                       {p.type === 'PAYMENT' && !p.isReversed && (
                         <button
+                          type="button"
+                          disabled={reversingId === p._id}
                           onClick={() => reversePayment(p._id)}
                           aria-label={`Reverse payment ${p.paymentNumber}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-rose-background text-status-rose-text transition-opacity hover:opacity-85 cursor-pointer"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-rose-background text-status-rose-text transition-opacity hover:opacity-85 disabled:opacity-45 cursor-pointer"
                           title="Reverse payment"
                         >
                           <RiArrowGoBackLine className="h-3.5 w-3.5" />
@@ -454,7 +480,7 @@ export function AdminPaymentsPage() {
                 ))}
               </div>
 
-              <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+              <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
                 <table className="w-full text-left text-[13.5px]">
                   <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                     <tr>
@@ -495,7 +521,12 @@ export function AdminPaymentsPage() {
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           {p.type === 'PAYMENT' && !p.isReversed && (
-                            <Button size="sm" variant="danger" onClick={() => reversePayment(p._id)}>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              loading={reversingId === p._id}
+                              onClick={() => reversePayment(p._id)}
+                            >
                               <RiArrowGoBackLine className="h-3.5 w-3.5" /> Reverse
                             </Button>
                           )}
@@ -543,7 +574,15 @@ export function AdminPaymentsPage() {
           </div>
         }
       >
-        <form onSubmit={(e) => void recordPayment(e)} noValidate className="space-y-3.5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (payStep === 0) handlePayNext();
+            else void recordPayment();
+          }}
+          noValidate
+          className="space-y-3.5"
+        >
           <StepProgress
             steps={['Customer & Amount', 'Method & Details']}
             currentStep={payStep}
@@ -634,7 +673,11 @@ export function AdminPaymentsPage() {
       {/* Send Reminder Sheet */}
       <Sheet
         open={Boolean(reminderTarget)}
-        onClose={() => setReminderTarget(null)}
+        onClose={() => {
+          setReminderTarget(null);
+          setTplKey(REMINDER_TEMPLATE_KEYS.FRIENDLY);
+          setCustomMsg('');
+        }}
         title={`Payment Reminder — ${reminderTarget?.companyName}`}
       >
         <div className="space-y-4">
@@ -693,9 +736,15 @@ interface BusinessSettingsDto {
 export function AdminSettingsPage() {
   const { user, logout, refreshUser, liveTick, triggerRefresh, toast } = useApp();
   const [saving, setSaving] = useState(false);
+  const [formDirty, setFormDirty] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoError, setDemoError] = useState('');
-  const { data: settingsData, loading } = useCachedQuery<BusinessSettingsDto>(
+  const {
+    data: settingsData,
+    loading,
+    error: settingsError,
+    refetch: refetchSettings,
+  } = useCachedQuery<BusinessSettingsDto>(
     'admin:settings',
     () => apiRequest<BusinessSettingsDto>('/api/v1/settings'),
     {
@@ -715,6 +764,7 @@ export function AdminSettingsPage() {
     demoCredentials: { mobile: string; password: string };
   }>('admin:demo-status', () => apiRequest('/api/v1/settings/demo-status'), {
     refreshToken: liveTick,
+    onSuccess: () => setDemoError(''),
     onError: (err) => setDemoError(err.message),
   });
 
@@ -780,9 +830,12 @@ export function AdminSettingsPage() {
   }));
   const [twoFaQr, setTwoFaQr] = useState<string | null>(null);
   const [twoFaCode, setTwoFaCode] = useState('');
+  const [twoFaPassword, setTwoFaPassword] = useState('');
+  const [disableTwoFaOpen, setDisableTwoFaOpen] = useState(false);
+  const [twoFaBusy, setTwoFaBusy] = useState(false);
 
   useEffect(() => {
-    if (!settingsData) return;
+    if (!settingsData || formDirty) return;
     setForm({
       companyName: settingsData.companyName,
       address: settingsData.address,
@@ -792,7 +845,12 @@ export function AdminSettingsPage() {
       defaultGstRatePercent: String((settingsData.defaultGstRateBps ?? 0) / 100),
       allowSelfRegistration: settingsData.allowSelfRegistration,
     });
-  }, [settingsData]);
+  }, [settingsData, formDirty]);
+
+  const updateFormField = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
+    setFormDirty(true);
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -810,6 +868,9 @@ export function AdminSettingsPage() {
           allowSelfRegistration: form.allowSelfRegistration,
         }),
       });
+      setFormDirty(false);
+      invalidateCache('admin:settings');
+      await refetchSettings();
       toast('Settings saved', 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
@@ -819,17 +880,30 @@ export function AdminSettingsPage() {
   };
 
   const start2FA = async () => {
-    const resp = await apiRequest<{ qrDataUrl: string }>('/api/v1/auth/admin/2fa/setup', {
-      method: 'POST',
-    });
-    setTwoFaQr(resp.qrDataUrl);
+    if (twoFaBusy) return;
+    setTwoFaBusy(true);
+    try {
+      const resp = await apiRequest<{ qrDataUrl: string }>('/api/v1/auth/admin/2fa/setup', {
+        method: 'POST',
+      });
+      setTwoFaQr(resp.qrDataUrl);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setTwoFaBusy(false);
+    }
   };
 
   const enable2FA = async () => {
+    if (twoFaCode.trim().length !== 6) {
+      toast('Enter the 6-digit code from your authenticator app', 'error');
+      return;
+    }
+    setTwoFaBusy(true);
     try {
       await apiRequest('/api/v1/auth/admin/2fa/enable', {
         method: 'POST',
-        body: JSON.stringify({ code: twoFaCode }),
+        body: JSON.stringify({ code: twoFaCode.trim() }),
       });
       setTwoFaQr(null);
       setTwoFaCode('');
@@ -837,10 +911,45 @@ export function AdminSettingsPage() {
       toast('Two-factor authentication enabled', 'success');
     } catch (err) {
       toast((err as Error).message, 'error');
+    } finally {
+      setTwoFaBusy(false);
+    }
+  };
+
+  const disable2FA = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!twoFaPassword) {
+      toast('Enter your current admin password to disable 2FA', 'error');
+      return;
+    }
+    setTwoFaBusy(true);
+    try {
+      await apiRequest('/api/v1/auth/admin/2fa/disable', {
+        method: 'POST',
+        body: JSON.stringify({ password: twoFaPassword }),
+      });
+      setTwoFaPassword('');
+      setDisableTwoFaOpen(false);
+      await refreshUser();
+      toast('Two-factor authentication disabled', 'info');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setTwoFaBusy(false);
     }
   };
 
   if (loading && !settingsData) return <PageLoader />;
+  if (!settingsData && settingsError) {
+    return (
+      <EmptyState
+        icon={<RiShieldCheckLine className="h-6 w-6" />}
+        title="Could not load settings"
+        description={settingsError.message || 'Check your connection and try again.'}
+        action={<Button onClick={() => void refetchSettings()}>Retry</Button>}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -850,20 +959,20 @@ export function AdminSettingsPage() {
         <div className="space-y-4 lg:col-span-7">
           <Card>
             <form onSubmit={save} className="space-y-3.5">
-              <h2 className="text-[17px] font-semibold">Business & Invoice Details</h2>
-              <Input label="Company Name" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
-              <Textarea label="Address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+              <h2 className="text-[17px] font-semibold">Business &amp; Invoice Details</h2>
+              <Input label="Company Name" value={form.companyName} onChange={(e) => updateFormField('companyName', e.target.value)} />
+              <Textarea label="Address" value={form.address} onChange={(e) => updateFormField('address', e.target.value)} />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Input label="Mobile Number" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
-                <Input label="WhatsApp Number" value={form.whatsappNumber} onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })} />
+                <Input label="Mobile Number" value={form.mobile} onChange={(e) => updateFormField('mobile', e.target.value)} />
+                <Input label="WhatsApp Number" value={form.whatsappNumber} onChange={(e) => updateFormField('whatsappNumber', e.target.value)} />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Input label="GST Number" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} />
-                <Input label="Default GST (%)" type="number" step="0.01" min={0} max={50} value={form.defaultGstRatePercent} onChange={(e) => setForm({ ...form, defaultGstRatePercent: e.target.value })} />
+                <Input label="GST Number" value={form.gstNumber} onChange={(e) => updateFormField('gstNumber', e.target.value)} />
+                <Input label="Default GST (%)" type="number" step="0.01" min={0} max={50} value={form.defaultGstRatePercent} onChange={(e) => updateFormField('defaultGstRatePercent', e.target.value)} />
               </div>
               <ToggleSwitch
                 checked={form.allowSelfRegistration}
-                onChange={(next) => setForm({ ...form, allowSelfRegistration: next })}
+                onChange={(next) => updateFormField('allowSelfRegistration', next)}
                 label="Allow new customer self-registration"
                 description="New signups wait for admin approval before ordering"
               />
@@ -885,8 +994,20 @@ export function AdminSettingsPage() {
                 </div>
               </div>
               {!user?.twoFactorEnabled && !twoFaQr && (
-                <Button size="sm" variant="secondary" onClick={start2FA}>
+                <Button size="sm" variant="secondary" loading={twoFaBusy} onClick={start2FA}>
                   Set Up 2FA
+                </Button>
+              )}
+              {user?.twoFactorEnabled && !disableTwoFaOpen && (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => {
+                    setDisableTwoFaOpen(true);
+                    setTwoFaPassword('');
+                  }}
+                >
+                  Disable 2FA
                 </Button>
               )}
             </div>
@@ -900,8 +1021,52 @@ export function AdminSettingsPage() {
                   value={twoFaCode}
                   onChange={(e) => setTwoFaCode(e.target.value)}
                 />
-                <Button size="sm" onClick={enable2FA}>Verify &amp; Enable</Button>
+                <div className="flex gap-2">
+                  <Button size="sm" loading={twoFaBusy} onClick={enable2FA}>
+                    Verify &amp; Enable
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={twoFaBusy}
+                    onClick={() => {
+                      setTwoFaQr(null);
+                      setTwoFaCode('');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
               </div>
+            )}
+            {user?.twoFactorEnabled && disableTwoFaOpen && (
+              <form onSubmit={disable2FA} className="space-y-3 border-t border-separator-border pt-3">
+                <Input
+                  label="Confirm Admin Password"
+                  type="password"
+                  placeholder="Enter your admin password"
+                  value={twoFaPassword}
+                  onChange={(e) => setTwoFaPassword(e.target.value)}
+                  required
+                />
+                <div className="flex gap-2">
+                  <Button type="submit" size="sm" variant="danger" loading={twoFaBusy}>
+                    Confirm Disable 2FA
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={twoFaBusy}
+                    onClick={() => {
+                      setDisableTwoFaOpen(false);
+                      setTwoFaPassword('');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
             )}
           </Card>
 

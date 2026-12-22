@@ -7,7 +7,13 @@ import { AppError } from '../utils/AppError.js';
 import { decryptSecret, encryptSecret, hashPassword, sha256, verifyPassword } from '../utils/crypto.js';
 import { parseDeviceLabel } from '../utils/device.js';
 import { nextFormattedCode } from '../database/sequence.js';
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../utils/tokens.js';
+import {
+  revokeAccessTokensForUser,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from '../utils/tokens.js';
+import { sseHub } from '../realtime/sseHub.js';
 import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
 import { SettingsService } from './settings.service.js';
@@ -233,17 +239,31 @@ export class AuthService {
     now: Date;
     meta?: { userAgent?: string; ip?: string };
     clearAllTokens: () => Promise<void>;
+    updateSingleSession: (sessionId: string, entry: IRefreshTokenEntry) => Promise<void>;
     saveTokens: (remaining: IRefreshTokenEntry[]) => Promise<void>;
   }) {
-    const { actorType, actorId, role, tokens, jtiHash, now, meta, clearAllTokens, saveTokens } = opts;
+    const {
+      actorType,
+      actorId,
+      role,
+      tokens,
+      jtiHash,
+      now,
+      meta,
+      clearAllTokens,
+      updateSingleSession,
+      saveTokens,
+    } = opts;
 
     let matched = tokens.find((t) => t.jtiHash === jtiHash && t.expiresAt > now);
     if (!matched) {
       const reusedSession = tokens.find((t) => t.prevJtiHash === jtiHash && t.expiresAt > now);
       if (reusedSession) {
         const msSinceRotation = now.getTime() - new Date(reusedSession.lastActiveAt ?? 0).getTime();
-        if (msSinceRotation > 15_000) {
+        if (msSinceRotation > 30_000) {
           await clearAllTokens();
+          revokeAccessTokensForUser(actorId);
+          sseHub.closeUserConnections(actorId);
           await AuditService.log({
             actorType,
             actorId,
@@ -256,7 +276,7 @@ export class AuthService {
             'SESSION_REVOKED',
           );
         }
-        // Concurrent reload or aborted previous refresh within 15s grace window: rotate seamlessly
+        // Concurrent reload or aborted previous refresh within 30s grace window: rotate seamlessly
         matched = reusedSession;
       }
     }
@@ -264,10 +284,7 @@ export class AuthService {
     if (!matched) throw AppError.unauthorized('Refresh token revoked or expired');
 
     const next = signRefreshToken(actorId, role);
-    const remaining = tokens.filter(
-      (t) => t.sessionId !== matched.sessionId && t.jtiHash !== matched.jtiHash && t.expiresAt > now,
-    );
-    remaining.push({
+    const updatedEntry: IRefreshTokenEntry = {
       sessionId: matched.sessionId || crypto.randomUUID(),
       jtiHash: sha256(next.jti),
       prevJtiHash: jtiHash,
@@ -277,8 +294,16 @@ export class AuthService {
       lastActiveAt: now,
       expiresAt: next.expiresAt,
       createdAt: matched.createdAt ?? now,
-    });
-    await saveTokens(remaining);
+    };
+
+    if (matched.sessionId) {
+      // Atomic positional update prevents concurrent device/tab refreshes from overwriting each other
+      await updateSingleSession(matched.sessionId, updatedEntry);
+    } else {
+      const remaining = tokens.filter((t) => t.jtiHash !== matched.jtiHash && t.expiresAt > now);
+      remaining.push(updatedEntry);
+      await saveTokens(remaining);
+    }
     return next;
   }
 
@@ -307,6 +332,12 @@ export class AuthService {
         meta,
         clearAllTokens: async () => {
           await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } });
+        },
+        updateSingleSession: async (sessionId, entry) => {
+          await AdminModel.updateOne(
+            { _id: admin._id, 'refreshTokens.sessionId': sessionId },
+            { $set: { 'refreshTokens.$': entry } },
+          );
         },
         saveTokens: async (remaining) => {
           await AdminModel.updateOne({ _id: admin._id }, { $set: { refreshTokens: remaining } });
@@ -342,6 +373,12 @@ export class AuthService {
       meta,
       clearAllTokens: async () => {
         await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: [] } });
+      },
+      updateSingleSession: async (sessionId, entry) => {
+        await CustomerModel.updateOne(
+          { _id: customer._id, 'refreshTokens.sessionId': sessionId },
+          { $set: { 'refreshTokens.$': entry } },
+        );
       },
       saveTokens: async (remaining) => {
         await CustomerModel.updateOne({ _id: customer._id }, { $set: { refreshTokens: remaining } });
@@ -417,6 +454,8 @@ export class AuthService {
     } else {
       await CustomerModel.updateOne({ _id: userId }, { $set: { refreshTokens: [] } });
     }
+    revokeAccessTokensForUser(userId);
+    sseHub.closeUserConnections(userId);
   }
 
   static async logout(rawToken?: string): Promise<void> {

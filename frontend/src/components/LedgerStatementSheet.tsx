@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RiDownloadLine, RiPrinterLine } from '@remixicon/react';
-import { downloadAuthorizedFile, saveBlobAsFile } from '@/lib/api';
+import { ApiError, downloadAuthorizedFile, saveBlobAsFile } from '@/lib/api';
 import { buildLedgerStatementPdfBlob } from '@/lib/pdfFallback';
 import { useApp } from '@/contexts/AppContext';
 import { Button, Input, Money, PageLoader, Sheet } from './ui';
@@ -57,6 +57,13 @@ export function LedgerStatementSheet({
   const [toDate, setToDate] = useState(initialToDate);
   const [downloading, setDownloading] = useState(false);
 
+  useEffect(() => {
+    if (open) {
+      setFromDate(initialFromDate);
+      setToDate(initialToDate);
+    }
+  }, [open, initialFromDate, initialToDate, customer?.customerCode]);
+
   const filteredEntries = useMemo(() => {
     const startMs = fromDate ? new Date(`${fromDate}T00:00:00.000Z`).getTime() : null;
     const endMs = toDate ? new Date(`${toDate}T23:59:59.999Z`).getTime() : null;
@@ -91,8 +98,11 @@ export function LedgerStatementSheet({
           );
           toast('Ledger statement PDF downloaded', 'success');
           return;
-        } catch {
-          // Fall back to instant browser-generated statement PDF if server endpoint is unavailable
+        } catch (err) {
+          // Only fall back to browser-generated PDF when offline or server endpoint is not yet deployed (404)
+          if (err instanceof ApiError && err.status !== 404 && err.status !== 503) {
+            throw err;
+          }
         }
       }
 
@@ -181,20 +191,20 @@ export function LedgerStatementSheet({
           <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3 text-center sm:p-4">
             <div className="min-w-0">
               <p className="text-[10.5px] font-medium text-text-secondary">Total Billed</p>
-              <p className="mt-0.5 truncate text-[13.5px] font-bold text-text-primary tabular-nums sm:text-[15px]">
+              <p className="mt-0.5 text-[13.5px] font-bold text-text-primary tabular-nums sm:text-[15px]">
                 <Money paise={customer.cachedTotalBilledPaise} compact />
               </p>
             </div>
             <div className="min-w-0">
               <p className="text-[10.5px] font-medium text-text-secondary">Total Paid</p>
-              <p className="mt-0.5 truncate text-[13.5px] font-bold text-status-lime-text tabular-nums sm:text-[15px]">
+              <p className="mt-0.5 text-[13.5px] font-bold text-status-lime-text tabular-nums sm:text-[15px]">
                 <Money paise={customer.cachedTotalPaidPaise} compact />
               </p>
             </div>
             <div className="min-w-0">
               <p className="text-[10.5px] font-medium text-text-secondary">Outstanding</p>
               <p
-                className={`mt-0.5 truncate text-[13.5px] font-bold tabular-nums sm:text-[15px] ${
+                className={`mt-0.5 text-[13.5px] font-bold tabular-nums sm:text-[15px] ${
                   customer.cachedOutstandingPaise > 0
                     ? 'text-[#dc2626] dark:text-[#f87171]'
                     : 'text-text-primary'

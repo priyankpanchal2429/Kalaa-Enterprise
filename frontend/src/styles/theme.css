@@ -182,6 +182,9 @@
   --color-text-primary:         var(--color-neutral-950);
   --color-text-secondary:       var(--color-neutral-500);
   --color-text-tertiary:        var(--color-neutral-400);
+  --color-border-default:       #e5e7eb;
+  --color-border-strong:        #d1d5db;
+  --color-border-focus:         #111318;
   --color-text-disabled:        var(--color-neutral-300);
   --color-text-disabled-danger: var(--color-red-300);
   --color-text-placeholder:     var(--color-neutral-400);
@@ -506,7 +509,11 @@
 
   /* Text */
   --color-text-primary:  var(--color-neutral-50);
-  --color-text-tertiary: var(--color-neutral-600);
+  --color-text-secondary: #a1a1aa;
+  --color-text-tertiary: #8c929e;
+  --color-border-default: #272b34;
+  --color-border-strong:  #3f4654;
+  --color-border-focus:   #e4e4e7;
   --color-text-disabled: var(--color-neutral-800);
   --color-text-error-primary: var(--color-red-400);
   --color-text-destructive: color-mix(in srgb, var(--color-red-500) 80%, var(--color-neutral-500));
@@ -817,6 +824,9 @@
   --color-file-upload-icon-foreground:   var(--color-file-upload-icon-foreground);
   --color-file-upload-icon-foreground-hover: var(--color-file-upload-icon-foreground-hover);
 
+  --color-border-default:          var(--color-border-default);
+  --color-border-strong:           var(--color-border-strong);
+  --color-border-focus:            var(--color-border-focus);
   --color-border-button-default:   var(--color-border-button-default);
   --color-border-button-hover:     var(--color-border-button-hover);
   --color-border-button-active:    var(--color-border-button-active);

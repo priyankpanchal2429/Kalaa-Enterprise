@@ -110,23 +110,19 @@ export function App() {
             <Route path="profile" element={<CustomerProfilePage />} />
           </Route>
 
-          {/* Admin Panel */}
-          <Route
-            path="/admin"
-            element={
-              <RequireRole role="SUPER_ADMIN">
-                <AdminLayout />
-              </RequireRole>
-            }
-          >
+          <Route path="/admin" element={<RequireRole role="SUPER_ADMIN"><AdminLayout /></RequireRole>}>
             <Route index element={<AdminDashboardPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="orders/:id" element={<AdminOrdersPage />} />
             <Route path="products" element={<AdminProductsPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />
             <Route path="payments" element={<AdminPaymentsPage />} />
             <Route path="settings" element={<AdminSettingsPage />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
 
+          <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
+          <Route path="/customer/*" element={<Navigate to="/customer" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

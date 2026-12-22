@@ -309,16 +309,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user, refreshUser]);
 
-  // Restore session silently via single-flight HttpOnly refresh cookie
+  // Restore session silently via single-flight HttpOnly refresh cookie (retried once on cold-start 5xx/offline)
   useEffect(() => {
     let active = true;
     const warmingTimer = setTimeout(() => {
       if (active) setServerWarming(true);
-    }, 2500);
+    }, 2000);
 
     (async () => {
       try {
-        const result = await performSilentRefresh();
+        let result = await performSilentRefresh();
+        if (active && (!result || (result.status >= 500 && !result.accessToken))) {
+          await new Promise((r) => setTimeout(r, 2000));
+          if (active) result = await performSilentRefresh();
+        }
         if (result?.accessToken && result.user && active) {
           setUser(result.user as AuthUser);
         }
@@ -477,7 +481,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         theme,
-        toggleTheme: () => setTheme((t) => (t === 'light' ? 'dark' : 'light')),
+        toggleTheme: () =>
+          setTheme((t) => {
+            const next = t === 'light' ? 'dark' : 'light';
+            window.dispatchEvent(new CustomEvent('boardui:theme-change'));
+            return next;
+          }),
         user,
         authLoading,
         serverWarming,
@@ -503,23 +512,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {!isOnline && (
-        <div className="fixed top-0 inset-x-0 z-[100] bg-status-rose-text px-4 py-2 text-center text-body-medium text-white">
+        <div className="pt-safe fixed top-0 inset-x-0 z-[100] bg-status-rose-text px-4 pb-2 text-center text-body-medium text-white shadow-md">
           You are offline — live balances and orders cannot update.
         </div>
       )}
       {children}
-      <div className="pointer-events-none fixed left-1/2 top-1/2 z-[95] flex w-[88%] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2">
+      <div className="pointer-events-none fixed bottom-24 left-1/2 z-[95] flex w-[92%] max-w-sm -translate-x-1/2 flex-col items-center gap-2 lg:bottom-6 lg:left-auto lg:right-6 lg:translate-x-0">
         {toasts.map((t) => (
-          <div
+          <button
             key={t.id}
-            className={`animate-page pointer-events-auto w-full rounded-2xl px-4 py-3 text-center text-body-medium shadow-xl ${
+            type="button"
+            onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
+            className={`animate-page pointer-events-auto w-full rounded-2xl px-4 py-3 text-center text-body-medium shadow-xl cursor-pointer ${
               t.type === 'error'
-                ? 'border border-[#fca5a5]/40 bg-[var(--fintech-surface)] text-[#dc2626]'
+                ? 'border border-[#fca5a5]/40 bg-[var(--fintech-surface)] text-[#dc2626] dark:text-[#f87171]'
                 : 'fintech-black-card text-white'
             }`}
           >
             {t.message}
-          </div>
+          </button>
         ))}
       </div>
     </AppContext.Provider>

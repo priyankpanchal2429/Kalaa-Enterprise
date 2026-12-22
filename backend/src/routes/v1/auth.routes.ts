@@ -13,8 +13,10 @@ import { hashPassword, verifyPassword } from '../../utils/crypto.js';
 import {
   clearRefreshCookie,
   getRefreshTokenFromRequest,
+  revokeAccessTokensForUser,
   setRefreshCookie,
 } from '../../utils/tokens.js';
+import { sseHub } from '../../realtime/sseHub.js';
 import { AppError } from '../../utils/AppError.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/rbac.js';
@@ -174,6 +176,8 @@ authRouter.post(
       await customer.save();
     }
     clearRefreshCookie(res, req.user!.role);
+    revokeAccessTokensForUser(req.user!.sub);
+    sseHub.closeUserConnections(req.user!.sub);
     res.json({ success: true, message: 'Password updated. Please sign in again on your devices.' });
   }),
 );

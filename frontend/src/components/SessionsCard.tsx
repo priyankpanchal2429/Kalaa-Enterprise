@@ -3,7 +3,7 @@ import { RiComputerLine, RiLogoutBoxRLine } from '@remixicon/react';
 import { apiRequest } from '@/lib/api';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { useApp } from '@/contexts/AppContext';
-import { Card } from './ui';
+import { Button, Card } from './ui';
 
 export interface SessionRow {
   sessionId: string;
@@ -14,9 +14,16 @@ export interface SessionRow {
   isCurrent: boolean;
 }
 
-export function SessionsCard({ embedded = false }: { embedded?: boolean }) {
-  const { logoutAll, toast } = useApp();
+export function SessionsCard({
+  embedded = false,
+  onSessionsChange,
+}: {
+  embedded?: boolean;
+  onSessionsChange?: () => void;
+}) {
+  const { logoutAll, liveTick, toast } = useApp();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [signingOutAll, setSigningOutAll] = useState(false);
 
   const {
     data: sessions = [],
@@ -25,6 +32,10 @@ export function SessionsCard({ embedded = false }: { embedded?: boolean }) {
   } = useCachedQuery<SessionRow[]>(
     'auth:sessions',
     () => apiRequest<SessionRow[]>('/api/v1/auth/sessions'),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
   );
 
   const revoke = async (sessionId: string) => {
@@ -35,10 +46,21 @@ export function SessionsCard({ embedded = false }: { embedded?: boolean }) {
       });
       toast('Session revoked', 'info');
       await load();
+      onSessionsChange?.();
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleLogoutAll = async () => {
+    if (signingOutAll) return;
+    setSigningOutAll(true);
+    try {
+      await logoutAll();
+    } finally {
+      setSigningOutAll(false);
     }
   };
 
@@ -94,14 +116,16 @@ export function SessionsCard({ embedded = false }: { embedded?: boolean }) {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => void logoutAll()}
-        className="flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--fintech-surface-soft)] text-[12px] font-semibold text-text-primary transition-opacity hover:opacity-85 cursor-pointer"
+      <Button
+        variant="secondary"
+        size="sm"
+        className="w-full"
+        loading={signingOutAll}
+        onClick={() => void handleLogoutAll()}
       >
         <RiLogoutBoxRLine className="h-3.5 w-3.5" />
         <span>Sign out of all devices</span>
-      </button>
+      </Button>
     </div>
   );
 

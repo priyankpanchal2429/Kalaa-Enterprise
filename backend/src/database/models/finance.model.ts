@@ -55,8 +55,8 @@ export interface IInvoice {
 
 const invoiceSchema = new Schema<IInvoice>(
   {
-    invoiceNumber: { type: String, required: true, unique: true, index: true },
-    orderId: { type: Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
+    invoiceNumber: { type: String, required: true, unique: true },
+    orderId: { type: Schema.Types.ObjectId, ref: 'Order', required: true, unique: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
     sellerSnapshot: {
       companyName: { type: String, required: true },
@@ -103,6 +103,8 @@ const invoiceSchema = new Schema<IInvoice>(
   { timestamps: true },
 );
 
+invoiceSchema.index({ customerId: 1, issuedAt: -1 });
+
 export const InvoiceModel = mongoose.model<IInvoice>('Invoice', invoiceSchema, 'invoices');
 
 export interface IPayment {
@@ -127,7 +129,7 @@ export interface IPayment {
 
 const paymentSchema = new Schema<IPayment>(
   {
-    paymentNumber: { type: String, required: true, unique: true, index: true },
+    paymentNumber: { type: String, required: true, unique: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
     invoiceId: { type: Schema.Types.ObjectId, ref: 'Invoice', index: true },
     orderId: { type: Schema.Types.ObjectId, ref: 'Order', index: true },
@@ -149,6 +151,8 @@ const paymentSchema = new Schema<IPayment>(
   },
   { timestamps: true },
 );
+
+paymentSchema.index({ customerId: 1, paymentDate: -1, createdAt: -1 });
 
 export const PaymentModel = mongoose.model<IPayment>('Payment', paymentSchema, 'payments');
 

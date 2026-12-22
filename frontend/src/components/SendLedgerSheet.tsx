@@ -5,7 +5,7 @@ import {
   RiMessage3Line,
   RiSendPlaneLine,
 } from '@remixicon/react';
-import { apiRequest, downloadAuthorizedFile, saveBlobAsFile } from '@/lib/api';
+import { ApiError, apiRequest, downloadAuthorizedFile, saveBlobAsFile } from '@/lib/api';
 import { buildLedgerStatementPdfBlob } from '@/lib/pdfFallback';
 import { useApp } from '@/contexts/AppContext';
 import { Button, Input, Money, Sheet, Textarea } from './ui';
@@ -100,9 +100,8 @@ export function SendLedgerSheet({
       );
       setPreviewEntries(resp.entries ?? []);
       setPreviewOpen(true);
-    } catch {
-      setPreviewEntries([]);
-      setPreviewOpen(true);
+    } catch (err) {
+      toast((err as Error).message || 'Could not load customer statement', 'error');
     } finally {
       setBusyAction(null);
     }
@@ -121,15 +120,18 @@ export function SendLedgerSheet({
         );
         toast('Ledger statement PDF downloaded', 'success');
         return;
-      } catch {
+      } catch (err) {
+        if (err instanceof ApiError && err.status !== 404 && err.status !== 503) {
+          throw err;
+        }
         const entries =
           previewEntries.length > 0
             ? previewEntries
-            : await apiRequest<{ entries: LedgerStatementEntry[] }>(
-                `/api/v1/finance/customers/${target._id}/ledger${buildDateQuery()}`,
-              )
-                .then((r) => r.entries ?? [])
-                .catch(() => [] as LedgerStatementEntry[]);
+            : (
+                await apiRequest<{ entries: LedgerStatementEntry[] }>(
+                  `/api/v1/finance/customers/${target._id}/ledger${buildDateQuery()}`,
+                )
+              ).entries ?? [];
 
         const blob = buildLedgerStatementPdfBlob({
           customerCode: target.customerCode,

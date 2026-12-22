@@ -13,7 +13,7 @@ import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/rbac.js';
 import { validateBody } from '../../middleware/validate.js';
 import { hasValidImageMagicBytes, imageUpload } from '../../middleware/upload.js';
-import { uploadImageBuffer } from '../../config/cloudinary.js';
+import { deleteCloudinaryImage, uploadImageBuffer } from '../../config/cloudinary.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { AppError } from '../../utils/AppError.js';
 import { AuditService } from '../../services/audit.service.js';
@@ -66,10 +66,23 @@ settingsRouter.post(
     if (!hasValidImageMagicBytes(file.buffer)) {
       throw AppError.badRequest('Uploaded file is not a valid image');
     }
+    const prev = await SettingsService.getGlobal();
+    const prevPublicId = prev.logoPublicId;
+
     const result = await uploadImageBuffer(file.buffer, 'branding');
     const updated = await SettingsService.updateGlobal({
       logoUrl: result.url,
       logoPublicId: result.publicId,
+    });
+    if (prevPublicId && prevPublicId !== result.publicId) {
+      await deleteCloudinaryImage(prevPublicId).catch(() => undefined);
+    }
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: req.user!.sub,
+      action: 'SETTINGS_LOGO_UPDATED',
+      targetModel: 'AppSettings',
+      targetId: 'GLOBAL',
     });
     res.json({ success: true, data: { logoUrl: updated.logoUrl } });
   }),

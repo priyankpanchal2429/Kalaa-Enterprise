@@ -176,6 +176,10 @@ export const updateOrderStatusSchema = z.object({
   cancelReason: z.string().trim().max(500).optional(),
 });
 
+export const cancelOrderSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
 export const adminUpdateOrderItemsSchema = z.object({
   items: z
     .array(

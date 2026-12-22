@@ -28,6 +28,7 @@ import { requireRole } from '../../middleware/rbac.js';
 import { validateBody } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { AppError } from '../../utils/AppError.js';
+import { parseObjectId } from '../../utils/validation.js';
 
 export const financeRouter = Router();
 
@@ -130,7 +131,7 @@ financeRouter.get(
     const isAdmin = req.user!.role === ROLES.SUPER_ADMIN;
     const filter: Record<string, unknown> = isAdmin ? {} : { customerId: req.user!.sub };
     if (isAdmin && typeof req.query.customerId === 'string' && req.query.customerId) {
-      filter.customerId = req.query.customerId;
+      filter.customerId = parseObjectId(req.query.customerId, 'customer ID');
     }
     const invoices = await InvoiceModel.find(filter).sort({ issuedAt: -1 }).limit(150).lean();
     res.json({ success: true, data: invoices });
@@ -150,8 +151,9 @@ financeRouter.post(
 financeRouter.get(
   '/invoices/:id/pdf',
   asyncHandler(async (req, res) => {
+    const invoiceObjId = parseObjectId(String(req.params.id), 'invoice ID');
     const isAdmin = req.user!.role === ROLES.SUPER_ADMIN;
-    const filter: Record<string, unknown> = { _id: req.params.id };
+    const filter: Record<string, unknown> = { _id: invoiceObjId };
     if (!isAdmin) filter.customerId = req.user!.sub;
 
     const invoice = await InvoiceModel.findOne(filter).lean();
@@ -168,7 +170,7 @@ financeRouter.get(
   asyncHandler(async (req, res) => {
     const filter: Record<string, unknown> = {};
     if (typeof req.query.customerId === 'string' && req.query.customerId) {
-      filter.customerId = req.query.customerId;
+      filter.customerId = parseObjectId(req.query.customerId, 'customer ID');
     }
     const payments = await PaymentModel.find(filter)
       .populate('customerId', 'name companyName customerCode mobile')
@@ -184,8 +186,11 @@ financeRouter.post(
   requireRole(ROLES.SUPER_ADMIN),
   validateBody(recordPaymentSchema),
   asyncHandler(async (req, res) => {
-    const idempotencyKey =
-      (req.headers['idempotency-key'] as string | undefined) || req.body.idempotencyKey;
+    const rawHeaderKey = req.headers['idempotency-key'] as string | undefined;
+    if (rawHeaderKey && (rawHeaderKey.trim().length < 8 || rawHeaderKey.trim().length > 128)) {
+      throw AppError.badRequest('Invalid Idempotency-Key header');
+    }
+    const idempotencyKey = rawHeaderKey?.trim() || req.body.idempotencyKey;
     const result = await PaymentService.recordPayment(req.user!.sub, {
       ...req.body,
       idempotencyKey,

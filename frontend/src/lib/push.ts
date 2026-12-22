@@ -11,7 +11,10 @@ export function isPushSupported(): boolean {
 
 export function isIosDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
-  return /iPad|iPhone|iPod/.test(navigator.userAgent);
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
 }
 
 export function isAndroidDevice(): boolean {
@@ -27,6 +30,23 @@ export function isStandalonePwa(): boolean {
   );
 }
 
+/** Resolves the active Service Worker registration with a hard timeout so UI toggles never hang. */
+async function getReadyServiceWorker(timeoutMs = 5000): Promise<ServiceWorkerRegistration> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    throw new Error('Service Worker is not available in this browser.');
+  }
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (!existing) {
+    await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => undefined);
+  }
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Service Worker did not activate in time. Reload and retry.')), timeoutMs),
+    ),
+  ]);
+}
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -39,17 +59,20 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 export interface PushStatusSnapshot {
+  checked: boolean;
   supported: boolean;
   permission: NotificationPermission | 'unsupported';
   serverConfigured: boolean;
   activeOnDevice: boolean;
   activeDevicesCount: number;
+  statusError?: string;
 }
 
 export async function getDevicePushStatus(): Promise<PushStatusSnapshot> {
   const supported = isPushSupported();
   if (!supported) {
     return {
+      checked: true,
       supported: false,
       permission: 'unsupported',
       serverConfigured: false,
@@ -61,7 +84,7 @@ export async function getDevicePushStatus(): Promise<PushStatusSnapshot> {
   const permission = Notification.permission;
   let endpoint = '';
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await getReadyServiceWorker(4000);
     const sub = await reg.pushManager.getSubscription();
     endpoint = sub?.endpoint ?? '';
   } catch {
@@ -77,19 +100,22 @@ export async function getDevicePushStatus(): Promise<PushStatusSnapshot> {
       `/api/v1/notifications/push/status${endpoint ? `?endpoint=${encodeURIComponent(endpoint)}` : ''}`,
     );
     return {
+      checked: true,
       supported: true,
       permission,
       serverConfigured: status.serverConfigured,
       activeOnDevice: permission === 'granted' && Boolean(endpoint) && status.activeOnDevice,
       activeDevicesCount: status.activeDevicesCount,
     };
-  } catch {
+  } catch (err) {
     return {
+      checked: true,
       supported: true,
       permission,
-      serverConfigured: true,
-      activeOnDevice: permission === 'granted' && Boolean(endpoint),
+      serverConfigured: false,
+      activeOnDevice: false,
       activeDevicesCount: 0,
+      statusError: (err as Error)?.message || 'Unable to verify push status with server',
     };
   }
 }
@@ -103,15 +129,15 @@ export async function subscribeDeviceToPush(deviceLabel?: string): Promise<boole
     '/api/v1/notifications/vapid-public-key',
   );
   if (!keyResp.enabled || !keyResp.publicKey) {
-    throw new Error('Push notifications are not configured on the server yet (VAPID keys missing).');
+    throw new Error('Push notifications are not configured on the server yet.');
   }
 
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
-    throw new Error('Notification permission was denied. Enable it in browser settings.');
+    throw new Error('Notification permission was denied. Enable notifications in browser/site settings.');
   }
 
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await getReadyServiceWorker(6000);
   const applicationServerKey = urlBase64ToUint8Array(keyResp.publicKey) as BufferSource;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
@@ -120,7 +146,6 @@ export async function subscribeDeviceToPush(deviceLabel?: string): Promise<boole
       applicationServerKey,
     });
   } else {
-    // Ensure subscription keys remain valid; re-subscribe if keys are missing
     const existingJson = sub.toJSON();
     if (!existingJson.keys?.p256dh || !existingJson.keys?.auth) {
       await sub.unsubscribe().catch(() => undefined);
@@ -145,7 +170,7 @@ export async function subscribeDeviceToPush(deviceLabel?: string): Promise<boole
 
 export async function unsubscribeDeviceFromPush(): Promise<void> {
   if (!isPushSupported()) return;
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await getReadyServiceWorker(5000);
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return;
   await apiRequest('/api/v1/notifications/push/unsubscribe', {
@@ -159,7 +184,7 @@ export async function sendTestPushAlert(): Promise<{ sent: number; failed: numbe
   let endpoint = '';
   if (isPushSupported()) {
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await getReadyServiceWorker(4000);
       const sub = await reg.pushManager.getSubscription();
       endpoint = sub?.endpoint ?? '';
     } catch {
@@ -194,7 +219,7 @@ export async function showLocalAppNotification(params: {
     return false;
   }
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await getReadyServiceWorker(3000);
     await reg.showNotification(params.title, {
       body: params.body,
       icon: '/icon-192.png',

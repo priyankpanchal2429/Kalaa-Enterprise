@@ -19,9 +19,10 @@ export function usePushToggle() {
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [snapshot, setSnapshot] = useState<PushStatusSnapshot>(() => ({
+    checked: false,
     supported: isPushSupported(),
     permission: isPushSupported() ? Notification.permission : 'unsupported',
-    serverConfigured: true,
+    serverConfigured: false,
     activeOnDevice: false,
     activeDevicesCount: 0,
   }));
@@ -36,6 +37,17 @@ export function usePushToggle() {
 
   useEffect(() => {
     void refreshStatus();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshStatus();
+      }
+    };
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    window.addEventListener('focus', onFocusOrVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      window.removeEventListener('focus', onFocusOrVisible);
+    };
   }, [refreshStatus]);
 
   const enabled = snapshot.supported && snapshot.activeOnDevice;
@@ -50,12 +62,17 @@ export function usePushToggle() {
       toast('Push notifications are not supported in this browser', 'info');
       return;
     }
+    if (snapshot.statusError && !enabled) {
+      toast(snapshot.statusError, 'error');
+      await refreshStatus();
+      return;
+    }
     if (!snapshot.serverConfigured && !enabled) {
-      toast('Push server keys (VAPID) are not configured on Render yet', 'error');
+      toast('Push notifications are not configured on the server yet (VAPID keys required)', 'error');
       return;
     }
     if (snapshot.permission === 'denied') {
-      toast('Notifications are blocked in browser settings', 'error');
+      toast('Notifications are blocked — allow notifications for this site in your browser settings', 'error');
       return;
     }
     setBusy(true);
@@ -81,7 +98,7 @@ export function usePushToggle() {
     try {
       const res = await sendTestPushAlert();
       if (res.sent > 0) {
-        toast('Test alert sent — check your notifications', 'success');
+        toast('Test alert sent — check your device notification tray', 'success');
       } else {
         toast(res.reason || 'No active push subscription found on this device', 'error');
       }
@@ -92,18 +109,21 @@ export function usePushToggle() {
     }
   };
 
-  const statusLabel =
-    ios && !standalone
+  const statusLabel = !snapshot.checked
+    ? '...'
+    : ios && !standalone
       ? 'Install'
       : !snapshot.supported
         ? 'N/A'
-        : !snapshot.serverConfigured
-          ? 'Setup'
-          : snapshot.permission === 'denied'
-            ? 'Blocked'
-            : enabled
-              ? 'On'
-              : 'Off';
+        : snapshot.statusError
+          ? 'Retry'
+          : !snapshot.serverConfigured
+            ? 'Setup'
+            : snapshot.permission === 'denied'
+              ? 'Blocked'
+              : enabled
+                ? 'On'
+                : 'Off';
 
   return {
     busy,
@@ -119,35 +139,42 @@ export function usePushToggle() {
 }
 
 export function PushPreferenceRow() {
-  const { busy, enabled, statusLabel, toggle } = usePushToggle();
+  const { busy, testing, enabled, statusLabel, toggle, sendTest } = usePushToggle();
 
   return (
-    <button
-      type="button"
-      onClick={() => void toggle()}
-      disabled={busy}
-      className="flex h-11 w-full items-center justify-between px-4 text-left transition-colors hover:bg-[var(--fintech-surface-soft)]/70 disabled:opacity-60 cursor-pointer"
-    >
-      <span className="flex items-center gap-3 text-[14px] font-medium text-text-primary">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
-          {enabled ? (
-            <RiNotification3Line className="h-3.5 w-3.5" />
-          ) : (
-            <RiNotificationOffLine className="h-3.5 w-3.5 text-text-secondary" />
-          )}
-        </span>
-        <span>Push alerts</span>
-      </span>
-      <span
-        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-          enabled
-            ? 'fintech-black-card text-white'
-            : 'bg-[var(--fintech-surface-soft)] text-text-secondary'
-        }`}
+    <div className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-1.5">
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        disabled={busy}
+        className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left transition-opacity hover:opacity-85 disabled:opacity-60 cursor-pointer"
       >
-        {busy ? '...' : statusLabel}
-      </span>
-    </button>
+        <span className="flex items-center gap-3 text-[14px] font-medium text-text-primary">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
+            {enabled ? (
+              <RiNotification3Line className="h-3.5 w-3.5" />
+            ) : (
+              <RiNotificationOffLine className="h-3.5 w-3.5 text-text-secondary" />
+            )}
+          </span>
+          <span>Push alerts</span>
+        </span>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+            enabled
+              ? 'fintech-black-card text-white'
+              : 'bg-[var(--fintech-surface-soft)] text-text-secondary'
+          }`}
+        >
+          {busy ? '...' : statusLabel}
+        </span>
+      </button>
+      {enabled && (
+        <Button size="sm" variant="secondary" loading={testing} onClick={() => void sendTest()}>
+          Test
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -176,8 +203,8 @@ export function PushOptInCard() {
 
   return (
     <Card className="space-y-3 p-4 lg:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
             {enabled ? (
               <RiNotification3Line className="h-4 w-4" />
@@ -198,14 +225,18 @@ export function PushOptInCard() {
                 {statusLabel}
               </span>
             </div>
-            <p className="truncate text-caption-1-regular text-text-secondary">
-              {!snapshot.serverConfigured
-                ? 'Set VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY on Render'
-                : enabled
-                  ? `Active on this device (${snapshot.activeDevicesCount} subscribed)`
-                  : snapshot.permission === 'denied'
-                    ? 'Blocked in browser settings'
-                    : 'Currently off · tap Enable to receive alerts'}
+            <p className="mt-0.5 text-caption-1-regular text-text-secondary">
+              {!snapshot.checked
+                ? 'Checking device push status...'
+                : snapshot.statusError
+                  ? snapshot.statusError
+                  : !snapshot.serverConfigured
+                    ? 'Push server keys (VAPID) are not configured yet'
+                    : enabled
+                      ? `Active on this device (${snapshot.activeDevicesCount} subscribed)`
+                      : snapshot.permission === 'denied'
+                        ? 'Blocked in browser settings — allow notifications for this site to re-enable'
+                        : 'Currently off · tap Turn On to receive alerts'}
             </p>
           </div>
         </div>
@@ -226,9 +257,8 @@ export function PushOptInCard() {
               size="sm"
               loading={busy}
               onClick={() => void toggle()}
-              disabled={(!enabled && snapshot.permission === 'denied') || !snapshot.serverConfigured}
             >
-              {enabled ? 'Turn Off' : 'Turn On'}
+              {enabled ? 'Turn Off' : snapshot.permission === 'denied' ? 'How to Allow' : 'Turn On'}
             </Button>
           </div>
         )}

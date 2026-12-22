@@ -50,37 +50,48 @@ export class ApiError extends Error {
   }
 }
 
-/** Single-flight refresh shared by AppContext and API retries so concurrent calls never race rotation. */
+/** Single-flight refresh shared by AppContext and API retries with transient cold-start resilience. */
 export async function performSilentRefresh(): Promise<{
   accessToken: string;
   user?: unknown;
   status: number;
 } | null> {
   if (!refreshPromise) {
-    refreshPromise = fetch(getApiUrl('/api/v1/auth/refresh'), {
-      method: 'POST',
-      headers: { 'X-App-Portal': getAppPortal() },
-      credentials: 'include',
-    })
-      .then(async (res) => {
+    const attemptRefresh = async () =>
+      fetch(getApiUrl('/api/v1/auth/refresh'), {
+        method: 'POST',
+        headers: { 'X-App-Portal': getAppPortal() },
+        credentials: 'include',
+      });
+
+    refreshPromise = (async () => {
+      try {
+        let res = await attemptRefresh();
+        if (res.status >= 500 || res.status === 429) {
+          await new Promise((r) => setTimeout(r, 1200));
+          res = await attemptRefresh();
+        }
         if (!res.ok) return { accessToken: '', status: res.status };
         const json = await res.json();
         const token = json?.data?.accessToken as string | undefined;
         if (!token) return { accessToken: '', status: 401 };
         inMemoryAccessToken = token;
         return { accessToken: token, user: json?.data?.user, status: res.status };
-      })
-      .catch(() => null)
-      .finally(() => {
+      } catch {
+        return null;
+      } finally {
         refreshPromise = null;
-      });
+      }
+    })();
   }
   return refreshPromise;
 }
 
-async function silentRefresh(): Promise<string | null> {
+async function silentRefresh(): Promise<{ accessToken: string | null; expired: boolean }> {
   const result = await performSilentRefresh();
-  return result?.accessToken ? result.accessToken : null;
+  if (!result) return { accessToken: null, expired: false };
+  if (result.accessToken) return { accessToken: result.accessToken, expired: false };
+  return { accessToken: null, expired: result.status === 401 };
 }
 
 export async function apiRequest<T>(
@@ -89,8 +100,9 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('X-App-Portal', getAppPortal());
-  if (inMemoryAccessToken) {
-    headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
+  const usedToken = inMemoryAccessToken;
+  if (usedToken) {
+    headers.set('Authorization', `Bearer ${usedToken}`);
   }
   if (options.idempotencyKey) {
     headers.set('Idempotency-Key', options.idempotencyKey);
@@ -109,13 +121,19 @@ export async function apiRequest<T>(
   let res = await doFetch();
 
   if (res.status === 401 && !options.skipAuthRetry && !path.includes('/auth/')) {
-    const newToken = await silentRefresh();
-    if (newToken) {
-      headers.set('Authorization', `Bearer ${newToken}`);
+    // If another concurrent call already updated the access token while this request was in flight, retry once directly
+    if (inMemoryAccessToken && inMemoryAccessToken !== usedToken) {
+      headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
       res = await doFetch();
     } else {
-      inMemoryAccessToken = null;
-      onSessionExpiredCb?.();
+      const refreshed = await silentRefresh();
+      if (refreshed.accessToken) {
+        headers.set('Authorization', `Bearer ${refreshed.accessToken}`);
+        res = await doFetch();
+      } else if (refreshed.expired) {
+        inMemoryAccessToken = null;
+        onSessionExpiredCb?.();
+      }
     }
   }
 
@@ -146,15 +164,22 @@ export async function downloadAuthorizedFile(path: string, filename: string): Pr
     return fetch(getApiUrl(path), { headers, credentials: 'include' });
   };
 
+  const usedToken = inMemoryAccessToken;
   let res = await buildFetch();
   if (res.status === 401) {
-    const newToken = await silentRefresh();
-    if (newToken) {
+    if (inMemoryAccessToken && inMemoryAccessToken !== usedToken) {
       res = await buildFetch();
     } else {
-      inMemoryAccessToken = null;
-      onSessionExpiredCb?.();
-      throw new ApiError(401, 'Session expired. Please sign in again.', 'UNAUTHORIZED');
+      const refreshed = await silentRefresh();
+      if (refreshed.accessToken) {
+        res = await buildFetch();
+      } else if (refreshed.expired) {
+        inMemoryAccessToken = null;
+        onSessionExpiredCb?.();
+        throw new ApiError(401, 'Session expired. Please sign in again.', 'UNAUTHORIZED');
+      } else {
+        throw new ApiError(503, 'Server temporarily unavailable. Please retry.', 'SERVICE_UNAVAILABLE');
+      }
     }
   }
 
@@ -181,7 +206,10 @@ export async function downloadAuthorizedFile(path: string, filename: string): Pr
 /** Saves or shares a Blob safely across desktop, Android Chrome, and standalone iOS PWAs. */
 export async function saveBlobAsFile(blob: Blob, filename: string): Promise<void> {
   const mimeType = blob.type || 'application/pdf';
-  const isIos = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isIos =
+    typeof navigator !== 'undefined' &&
+    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   const isStandalone =
     typeof window !== 'undefined' &&
     (window.matchMedia('(display-mode: standalone)').matches ||
