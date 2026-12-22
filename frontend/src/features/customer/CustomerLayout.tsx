@@ -18,7 +18,6 @@ import {
 } from '@remixicon/react';
 import { useApp } from '@/contexts/AppContext';
 import { BrandLockup } from '@/components/BrandLogo';
-import { Counter } from '@/components/base/badges/counter';
 import { Avatar } from '@/components/base/avatar/avatar';
 import { MobileDock } from '@/components/MobileDock';
 import { PullToRefresh } from '@/components/PullToRefresh';
@@ -151,11 +150,29 @@ export function CustomerLayout() {
         </div>
       </aside>
 
-      {/* Mobile PWA Header: all top actions consolidated into 3-dot menu on right */}
+      {/* Mobile PWA Header: Cart button directly before 3-dot menu */}
       <header className="pt-safe z-30 shrink-0 bg-[var(--fintech-canvas)] lg:hidden">
         <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 pb-2">
           <BrandLockup size="sm" />
-          <div className="relative flex shrink-0 items-center" ref={menuRef}>
+          <div className="relative flex shrink-0 items-center gap-2" ref={menuRef}>
+            <button
+              type="button"
+              onPointerDown={() => prefetchRoute('/customer/products')}
+              onClick={() => {
+                setMenuOpen(false);
+                navigate('/customer/products?cart=open');
+              }}
+              className="relative flex h-11 w-11 items-center justify-center rounded-full bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
+              aria-label={cartCount > 0 ? `Open cart (${cartCount} items)` : 'Open cart'}
+            >
+              <RiShoppingCart2Line className="h-5 w-5" />
+              {cartCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-text-primary px-1 text-[10px] font-bold leading-none text-[var(--fintech-canvas)] ring-2 ring-[var(--fintech-canvas)] tabular-nums">
+                  {cartCount > 99 ? '99+' : cartCount}
+                </span>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
@@ -164,9 +181,6 @@ export function CustomerLayout() {
               aria-expanded={menuOpen}
             >
               <RiMore2Fill className="h-5 w-5" />
-              {cartCount > 0 && (
-                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-text-primary" />
-              )}
             </button>
 
             {menuOpen && (
@@ -174,22 +188,6 @@ export function CustomerLayout() {
                 role="menu"
                 className="animate-page absolute right-0 top-12 z-50 w-56 rounded-2xl border border-black/[0.06] bg-[var(--fintech-surface)] p-1.5 shadow-xl dark:border-white/[0.1]"
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onPointerDown={() => prefetchRoute('/customer/products')}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    navigate('/customer/products?cart=open');
-                  }}
-                  className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-body-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <RiShoppingCart2Line className="h-4 w-4 text-text-secondary" />
-                    <span>Cart</span>
-                  </span>
-                  <Counter color="neutral">{cartCount}</Counter>
-                </button>
                 <button
                   type="button"
                   role="menuitem"

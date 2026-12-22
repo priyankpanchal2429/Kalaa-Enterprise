@@ -17,7 +17,6 @@ import {
   RiArrowRightSLine,
   RiCheckDoubleLine,
   RiComputerLine,
-  RiEqualizerLine,
   RiEyeLine,
   RiEyeOffLine,
   RiLockPasswordLine,
@@ -128,7 +127,6 @@ export function CustomerHomePage() {
   const { user, liveTick, toast } = useApp();
   const navigate = useNavigate();
   const [hideBalance, setHideBalance] = useState(false);
-  const [quickSearch, setQuickSearch] = useState('');
 
   const { data, loading, error, refetch } = useCachedQuery<CustomerHomeData>(
     'customer:home',
@@ -182,34 +180,6 @@ export function CustomerHomePage() {
         </div>
 
         <InstallAppBanner compact />
-
-        {/* Top Pill Search Bar */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            navigate(
-              quickSearch.trim()
-                ? `/customer/products?q=${encodeURIComponent(quickSearch.trim())}`
-                : '/customer/products',
-            );
-          }}
-          className="flex items-center gap-2 rounded-full bg-[var(--fintech-surface)] p-1.5 pl-4 shadow-[var(--fintech-card-shadow)]"
-        >
-          <RiSearchLine className="h-4 w-4 shrink-0 text-text-tertiary" />
-          <input
-            value={quickSearch}
-            onChange={(e) => setQuickSearch(e.target.value)}
-            placeholder="Search products or SKU"
-            className="h-9 flex-1 bg-transparent text-[14px] text-text-primary placeholder:text-text-placeholder outline-none"
-          />
-          <button
-            type="submit"
-            aria-label="Browse and filter products"
-            className="fintech-black-card flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white transition-opacity hover:opacity-90 cursor-pointer"
-          >
-            <RiEqualizerLine className="h-4 w-4" />
-          </button>
-        </form>
 
         {/* Glossy Black Balance Card */}
         <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:rounded-3xl sm:p-6">
@@ -874,16 +844,17 @@ export function CustomerProductsPage() {
           description="Try a different search term or category."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
           {products.map((p) => {
             const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
+            const activeVariants = p.variants.filter((v) => v.isActive).length;
             return (
               <Card
                 key={p._id}
                 onClick={() => openProduct(p)}
-                className="flex gap-4 border border-border-default/70 p-4 lg:flex-col lg:gap-3"
+                className="flex items-center gap-3 rounded-[14px] border border-border-default/70 p-2.5 sm:p-3 lg:flex-col lg:items-stretch lg:gap-3 lg:rounded-[18px] lg:p-3.5"
               >
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-[var(--fintech-surface-soft)] lg:h-36 lg:w-full">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[var(--fintech-surface-soft)] lg:h-32 lg:w-full lg:rounded-[12px]">
                   {p.images[0]?.url ? (
                     <img
                       src={p.images[0].url}
@@ -891,24 +862,22 @@ export function CustomerProductsPage() {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <RiBox3Line className="h-7 w-7 text-text-secondary" />
+                    <RiBox3Line className="h-5 w-5 text-text-secondary lg:h-7 lg:w-7" />
                   )}
                 </div>
-                <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
-                  <div>
-                    <p className="truncate text-[15px] font-semibold text-text-primary">{p.name}</p>
-                    <p className="text-[12px] text-text-secondary">
+                <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 lg:justify-between lg:gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold leading-snug text-text-primary lg:text-[15px]">
+                      {p.name}
+                    </p>
+                    <p className="truncate text-[11.5px] text-text-secondary">
                       {p.brand ? `${p.brand} · ` : ''}
                       MOQ {p.minOrderQty} {p.unit}
+                      {activeVariants > 0 ? ` · ${activeVariants} variants` : ''}
                     </p>
-                    {p.variants.length > 0 && (
-                      <p className="mt-0.5 text-[11px] font-medium text-status-blue-text">
-                        {p.variants.filter((v) => v.isActive).length} variants
-                      </p>
-                    )}
                   </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-[15px] font-bold tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[14px] font-bold leading-tight tabular-nums text-text-primary lg:text-[15px]">
                       <Money paise={displayPrice} />
                       <span className="text-[11px] font-normal text-text-secondary">
                         /{p.unit}
@@ -925,19 +894,29 @@ export function CustomerProductsPage() {
         </div>
       )}
 
-      {/* Floating Cart Bar */}
+      {/* Floating Cart Bar: 1 item | Amount | High-contrast View Cart Pill */}
       {cart.length > 0 && (
-        <div className="fixed bottom-[calc(82px+env(safe-area-inset-bottom))] left-1/2 z-30 w-[92%] max-w-md -translate-x-1/2 lg:bottom-6">
+        <div className="fixed bottom-[calc(82px+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-24px)] max-w-md -translate-x-1/2 lg:bottom-6">
           <button
+            type="button"
             onClick={() => setCartOpen(true)}
-            className="fintech-black-card flex min-h-[52px] w-full items-center justify-between rounded-[16px] px-5 text-white shadow-lg cursor-pointer"
+            className="fintech-black-card flex min-h-[54px] w-full items-center justify-between gap-2.5 rounded-[16px] py-2 pl-3.5 pr-2 text-white shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
           >
-            <span className="flex items-center gap-2 text-[15px] font-semibold">
-              <RiShoppingCart2Line className="h-4 w-4" />
-              {cart.length} {cart.length === 1 ? 'item' : 'items'}
-            </span>
-            <span className="text-[15px] font-bold">
-              <Money paise={cartTotalPaise} /> · View Cart
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-white/80 shrink-0 sm:text-[13px]">
+                <RiShoppingCart2Line className="h-4 w-4 text-white" />
+                <span>
+                  {cart.length} {cart.length === 1 ? 'item' : 'items'}
+                </span>
+              </span>
+              <span className="h-4 w-px shrink-0 bg-white/20" aria-hidden />
+              <span className="truncate text-[15px] font-bold tabular-nums text-white sm:text-[15.5px]">
+                <Money paise={cartTotalPaise} />
+              </span>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-[11px] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#111317] shadow-xs">
+              <span>View Cart</span>
+              <RiArrowRightSLine className="h-4 w-4" />
             </span>
           </button>
         </div>
