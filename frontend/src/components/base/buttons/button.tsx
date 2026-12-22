@@ -137,20 +137,20 @@ const styles = sortCx({
 
   variant: {
     primary: [
-      "fintech-black-card text-white shadow-xs",
-      "hover:opacity-92 active:opacity-85",
+      "bg-[#111317] text-white shadow-xs dark:bg-white dark:text-[#111317]",
+      "hover:opacity-90 active:opacity-85",
       "disabled:opacity-45 disabled:shadow-none",
       "aria-disabled:opacity-45 aria-disabled:shadow-none",
     ].join(" "),
     danger: [
-      "bg-[var(--fintech-surface-soft)] text-[#dc2626] dark:text-[#f87171]",
+      "border border-[#dc2626]/20 bg-status-rose-background text-[#dc2626] dark:border-[#f87171]/25 dark:text-[#f87171]",
       "hover:opacity-85 active:opacity-75",
       "disabled:opacity-45 disabled:shadow-none",
       "aria-disabled:opacity-45 aria-disabled:shadow-none",
     ].join(" "),
     secondary: [
-      "bg-[var(--fintech-surface-soft)] text-text-primary",
-      "hover:opacity-85 active:opacity-75",
+      "border border-border-default bg-[var(--fintech-surface-soft)] text-text-primary",
+      "hover:border-border-strong hover:opacity-90 active:opacity-75",
       "disabled:opacity-45 disabled:shadow-none",
       "aria-disabled:opacity-45 aria-disabled:shadow-none",
     ].join(" "),

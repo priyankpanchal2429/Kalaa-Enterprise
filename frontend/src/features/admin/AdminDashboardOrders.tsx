@@ -789,10 +789,10 @@ export function AdminOrdersPage() {
 
         {showSummary && (
           <>
-            <div className="space-y-3 rounded-2xl bg-[var(--fintech-surface-soft)] p-4">
+            <div className="space-y-3 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11.5px] text-text-secondary">Order ID</p>
+                  <p className="text-[11.5px] font-medium text-text-secondary">Order ID</p>
                   <CopyCode code={detail.order.orderNumber} />
                 </div>
                 <Badge tone={orderStatusTone(detail.order.status)}>
@@ -802,46 +802,66 @@ export function AdminOrdersPage() {
               <OrderStepper status={detail.order.status} />
             </div>
 
-            <div className="space-y-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] p-4 text-[13px]">
+            <div className="space-y-2 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-4 text-[13px]">
               <div className="flex justify-between gap-2">
                 <span className="text-text-secondary">Company</span>
-                <span className="text-right font-medium">{detail.order.customerSnapshot.companyName}</span>
+                <span className="text-right font-semibold text-text-primary">
+                  {detail.order.customerSnapshot.companyName}
+                </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-text-secondary">Customer</span>
-                <span className="text-right font-medium">{detail.order.customerSnapshot.name}</span>
+                <span className="text-right font-medium text-text-primary">
+                  {detail.order.customerSnapshot.name}
+                </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-text-secondary">Mobile</span>
-                <span className="doc-code text-right font-medium">{detail.order.customerSnapshot.mobile}</span>
+                <span className="doc-code text-right font-medium text-text-primary">
+                  {detail.order.customerSnapshot.mobile}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2">
+                <span className="text-text-secondary">Order Total</span>
+                <span className="text-[14px] font-bold text-text-primary tabular-nums">
+                  <Money paise={detail.order.totalPaise} />
+                </span>
               </div>
               {detail.order.customerNotes && (
-                <div className="flex justify-between gap-2 border-t border-separator-border pt-1.5">
+                <div className="flex justify-between gap-2 border-t border-separator-border pt-2">
                   <span className="text-text-secondary">Note</span>
-                  <span className="text-right font-medium">{detail.order.customerNotes}</span>
+                  <span className="text-right font-medium text-text-primary">
+                    {detail.order.customerNotes}
+                  </span>
                 </div>
               )}
             </div>
 
             {/* Status Transitions */}
-            <div>
-              <p className="mb-2 text-[12px] font-medium text-text-secondary">
-                Current: {ORDER_STATUS_LABELS[detail.order.status]} ·{' '}
-                {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {ORDER_STATUS_TRANSITIONS[detail.order.status].map((next) => (
-                  <Button
-                    key={next}
-                    size="sm"
-                    variant={next === 'CANCELLED' ? 'danger' : 'primary'}
-                    loading={busy}
-                    onClick={() => changeStatus(next)}
-                  >
-                    Mark {ORDER_STATUS_LABELS[next]}
-                  </Button>
-                ))}
+            <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-medium text-text-secondary">Order &amp; Payment</span>
+                <div className="flex items-center gap-1.5">
+                  <Badge tone={orderStatusTone(detail.order.paymentStatus)}>
+                    {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
+                  </Badge>
+                </div>
               </div>
+              {ORDER_STATUS_TRANSITIONS[detail.order.status].length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {ORDER_STATUS_TRANSITIONS[detail.order.status].map((next) => (
+                    <Button
+                      key={next}
+                      size="sm"
+                      variant={next === 'CANCELLED' ? 'danger' : 'primary'}
+                      loading={busy}
+                      onClick={() => changeStatus(next)}
+                    >
+                      Mark {ORDER_STATUS_LABELS[next]}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -1003,7 +1023,8 @@ export function AdminOrdersPage() {
                   <div className="min-w-0">
                     <p className="text-[15px] font-bold tabular-nums">{o.orderNumber}</p>
                     <p className="truncate text-[13px] text-text-secondary">
-                      {o.customerSnapshot.companyName} · {o.customerSnapshot.mobile}
+                      {o.customerSnapshot.companyName} ·{' '}
+                      {new Date(o.createdAt).toLocaleDateString('en-IN')}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1057,7 +1078,8 @@ export function AdminOrdersPage() {
                             {o.customerSnapshot.companyName}
                           </p>
                           <p className="text-[11.5px] text-text-secondary">
-                            {new Date(o.createdAt).toLocaleDateString('en-IN')} · {o.customerSnapshot.mobile}
+                            {new Date(o.createdAt).toLocaleDateString('en-IN')} ·{' '}
+                            {o.customerSnapshot.name}
                           </p>
                         </td>
                         <td className="px-4 py-3.5">

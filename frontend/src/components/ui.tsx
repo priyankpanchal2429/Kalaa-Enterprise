@@ -232,7 +232,7 @@ export function Money({
     }
     const from = fromRef.current;
     if (from === paise) return;
-    const duration = 520;
+    const duration = 1150;
     const start = performance.now();
     let raf = 0;
     const tick = (now: number) => {
@@ -298,7 +298,7 @@ export function OrderStepper({ status }: { status: string }) {
   return (
     <div className="w-full pt-1">
       <div className="relative flex items-center justify-between">
-        <div className="absolute left-3 right-3 top-1/2 h-[2px] -translate-y-1/2 bg-background-tertiary-default" />
+        <div className="absolute left-3 right-3 top-1/2 h-[2px] -translate-y-1/2 bg-border-strong/60" />
         <div
           className="absolute left-3 top-1/2 h-[2px] -translate-y-1/2 bg-text-primary transition-[width] duration-300"
           style={{
@@ -314,11 +314,15 @@ export function OrderStepper({ status }: { status: string }) {
                 className={cx(
                   'flex h-6 w-6 items-center justify-center rounded-full transition-colors',
                   done
-                    ? 'bg-text-primary text-background-primary-default'
-                    : 'bg-background-tertiary-default text-transparent',
+                    ? 'bg-text-primary text-[var(--fintech-canvas)] shadow-xs'
+                    : 'border-2 border-border-strong bg-[var(--fintech-surface)] text-transparent',
                 )}
               >
-                <RiCheckLine className="h-3.5 w-3.5" />
+                {done ? (
+                  <RiCheckLine className="h-3.5 w-3.5" />
+                ) : (
+                  <span className="h-1.5 w-1.5 rounded-full bg-border-strong" />
+                )}
               </div>
             </div>
           );
@@ -328,7 +332,7 @@ export function OrderStepper({ status }: { status: string }) {
         {steps.map((label, idx) => (
           <span
             key={label}
-            className={idx <= stepIndex ? 'text-text-primary' : 'text-text-tertiary'}
+            className={idx <= stepIndex ? 'font-semibold text-text-primary' : 'text-text-tertiary'}
           >
             {label}
           </span>
@@ -441,7 +445,7 @@ export function Sheet({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default text-foreground-icon-secondary transition-colors hover:bg-background-secondary-hover cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary cursor-pointer"
             aria-label="Close dialog"
           >
             <RiCloseLine className="h-4.5 w-4.5" />
@@ -498,7 +502,7 @@ export function StepProgress({
                 clickable && onSelectStep ? 'cursor-pointer' : 'cursor-default',
               )}
             >
-              <span className="h-1 w-full overflow-hidden rounded-full bg-[var(--fintech-surface-soft)]">
+              <span className="h-1.5 w-full overflow-hidden rounded-full bg-border-default/70">
                 <span
                   className={cx(
                     'block h-full rounded-full bg-text-primary transition-[width] duration-200',
