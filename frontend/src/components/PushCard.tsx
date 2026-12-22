@@ -102,7 +102,7 @@ export function PushOptInCard() {
 
   if (ios && !standalone) {
     return (
-      <Card className="p-3.5">
+      <Card className="p-4 lg:p-5">
         <div className="flex items-start gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">
             <RiShareLine className="h-4 w-4" />
@@ -120,7 +120,7 @@ export function PushOptInCard() {
   }
 
   return (
-    <Card className="p-3.5">
+    <Card className="p-4 lg:p-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-primary">

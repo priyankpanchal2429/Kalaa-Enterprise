@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Switch as AriaSwitch } from 'react-aria-components';
 import { RiCheckLine, RiCloseLine, RiFileCopyLine } from '@remixicon/react';
 import { formatINR } from '@kalaa/shared';
 import { Button as BoardButton } from '@/components/base/buttons/button';
@@ -33,9 +34,9 @@ export function Card({
           : undefined
       }
       className={cx(
-        'rounded-[20px] bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]',
+        'rounded-[20px] bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)] lg:rounded-2xl lg:border lg:border-border-default lg:p-5',
         onClick &&
-          'cursor-pointer transition-opacity duration-150 active:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+          'cursor-pointer transition-colors duration-150 hover:border-border-strong active:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
         className,
       )}
     >
@@ -84,7 +85,8 @@ export function Button({
   const mappedVariant = variant === 'primary' ? 'primary' : variant === 'danger' ? 'danger' : variant === 'ghost' ? 'ghost' : 'secondary';
   const mappedSize = size === 'sm' ? 'small' : 'medium';
 
-  const roundedClass = size === 'sm' ? 'rounded-full px-3.5' : 'rounded-xl';
+  const roundedClass =
+    size === 'sm' ? 'rounded-full px-3.5 lg:rounded-[8px]' : 'rounded-xl lg:rounded-[10px]';
 
   return (
     <BoardButton
@@ -420,6 +422,57 @@ export function Sheet({
         <div className="smooth-scroll overflow-y-auto px-5 py-4">{children}</div>
       </div>
     </div>
+  );
+}
+
+/** Accessible monochrome switch toggle built on React Aria for settings and product forms. */
+export function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+  description,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  description?: string;
+}) {
+  return (
+    <AriaSwitch
+      isSelected={checked}
+      onChange={onChange}
+      className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+    >
+      {({ isSelected, isFocusVisible }) => (
+        <>
+          <div className="min-w-0">
+            <span className="block text-[13.5px] font-medium text-text-primary">{label}</span>
+            {description && (
+              <span className="block text-[11.5px] text-text-secondary">{description}</span>
+            )}
+          </div>
+          <span
+            aria-hidden="true"
+            className={cx(
+              'relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-150',
+              isSelected
+                ? 'bg-text-primary'
+                : 'border border-border-default bg-[var(--fintech-surface)]',
+              isFocusVisible && 'ring-2 ring-border-focus ring-offset-2',
+            )}
+          >
+            <span
+              className={cx(
+                'h-4.5 w-4.5 rounded-full transition-transform duration-150 shadow-xs',
+                isSelected
+                  ? 'translate-x-4 bg-background-primary-default'
+                  : 'translate-x-0 bg-text-tertiary',
+              )}
+            />
+          </span>
+        </>
+      )}
+    </AriaSwitch>
   );
 }
 

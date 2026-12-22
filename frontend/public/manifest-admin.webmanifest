@@ -1,10 +1,10 @@
 {
-  "id": "/admin/login",
+  "id": "/admin",
   "name": "Kalaa Admin",
   "short_name": "Kalaa Admin",
   "description": "Kalaa Enterprise Admin Management Console",
   "start_url": "/admin/login",
-  "scope": "/",
+  "scope": "/admin",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#ffffff",

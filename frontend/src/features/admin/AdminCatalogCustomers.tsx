@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine } from '@remixicon/react';
 import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
 import { useCachedQuery } from '@/hooks/use-cached-query';
+import { DesktopToolbar } from '@/components/DesktopToolbar';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -15,6 +16,7 @@ import {
   Select,
   Sheet,
   Textarea,
+  ToggleSwitch,
   orderStatusTone,
 } from '../../components/ui';
 
@@ -46,6 +48,8 @@ export function AdminProductsPage() {
   const { liveTick, toast } = useApp();
   const [catOpen, setCatOpen] = useState(false);
   const [catName, setCatName] = useState('');
+  const [catFilter, setCatFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [prodOpen, setProdOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -214,13 +218,22 @@ export function AdminProductsPage() {
 
   if (loading && !catalogData) return <PageLoader />;
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredProducts = products.filter((p) => {
+    const prodCatId = typeof p.categoryId === 'string' ? p.categoryId : p.categoryId?._id ?? '';
+    if (catFilter && prodCatId !== catFilter) return false;
+    if (!normalizedQuery) return true;
+    return (
+      p.name.toLowerCase().includes(normalizedQuery) ||
+      p.sku.toLowerCase().includes(normalizedQuery) ||
+      p.brand.toLowerCase().includes(normalizedQuery)
+    );
+  });
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em] lg:hidden">Products ({products.length})</h1>
-        <p className="hidden text-[13px] font-medium text-text-secondary lg:block tabular-nums">
-          {products.length} SKU{products.length === 1 ? '' : 's'} · {categories.length} categories
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
+        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Products ({products.length})</h1>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
             <RiAddLine className="h-4 w-4" /> Category
@@ -231,16 +244,43 @@ export function AdminProductsPage() {
         </div>
       </div>
 
-      {products.length === 0 ? (
+      <DesktopToolbar
+        filters={[
+          { key: '', label: 'All Categories' },
+          ...categories.map((c) => ({ key: c._id, label: c.name })),
+        ]}
+        activeFilter={catFilter}
+        onFilterChange={setCatFilter}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search product or SKU..."
+        countLabel={`${filteredProducts.length} SKU${filteredProducts.length === 1 ? '' : 's'}`}
+        actions={
+          <div className="hidden items-center gap-2 lg:flex">
+            <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
+              <RiAddLine className="h-4 w-4" /> Category
+            </Button>
+            <Button size="sm" onClick={openNewProduct}>
+              <RiAddLine className="h-4 w-4" /> Product
+            </Button>
+          </div>
+        }
+      />
+
+      {filteredProducts.length === 0 ? (
         <EmptyState
           icon={<RiBox3Line className="h-6 w-6" />}
-          title="No products yet"
-          description="Add a category and product to start building your catalogue."
+          title={products.length === 0 ? 'No products yet' : 'No matching products'}
+          description={
+            products.length === 0
+              ? 'Add a category and product to start building your catalogue.'
+              : 'Try clearing your search or category filter.'
+          }
         />
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
-          {products.map((p) => (
-            <Card key={p._id} className="flex flex-col justify-between space-y-3 border border-border-default/70 lg:p-4">
+          {filteredProducts.map((p) => (
+            <Card key={p._id} className="flex flex-col justify-between space-y-3 lg:p-4">
               <div className="space-y-3">
                 {/* Desktop Clean Image Frame */}
                 <div className="hidden h-32 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)] lg:flex">
@@ -280,7 +320,7 @@ export function AdminProductsPage() {
                 <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
                   Edit
                 </Button>
-                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--fintech-surface-soft)] px-3.5 text-[13px] font-medium text-text-primary transition-opacity hover:opacity-85">
+                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--fintech-surface-soft)] px-3.5 text-[13px] font-medium text-text-primary transition-opacity hover:opacity-85 lg:rounded-[8px]">
                   <RiUpload2Line className="h-3.5 w-3.5" /> Photo
                   <input
                     type="file"
@@ -350,15 +390,17 @@ export function AdminProductsPage() {
             <Input label="Size" value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} />
           </div>
           <Textarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <div className="flex gap-4 text-[14px]">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={form.isAvailable} onChange={(e) => setForm({ ...form, isAvailable: e.target.checked })} />
-              Available
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
-              Active (visible)
-            </label>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <ToggleSwitch
+              checked={form.isAvailable}
+              onChange={(next) => setForm({ ...form, isAvailable: next })}
+              label="Available for ordering"
+            />
+            <ToggleSwitch
+              checked={form.isActive}
+              onChange={(next) => setForm({ ...form, isActive: next })}
+              label="Visible in catalogue"
+            />
           </div>
           <Button type="submit" loading={saving} className="w-full" size="lg">
             {editingId ? 'Save Changes' : 'Create Product'}
@@ -387,6 +429,7 @@ interface CustomerRow {
 export function AdminCustomersPage() {
   const { liveTick, toast } = useApp();
   const [statusFilter, setStatusFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<CustomerRow | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<CustomerRow | null>(null);
@@ -499,45 +542,56 @@ export function AdminCustomersPage() {
     }
   };
 
+  const normalizedCustQuery = searchQuery.trim().toLowerCase();
+  const filteredCustomers = normalizedCustQuery
+    ? customers.filter(
+        (c) =>
+          c.companyName.toLowerCase().includes(normalizedCustQuery) ||
+          c.name.toLowerCase().includes(normalizedCustQuery) ||
+          c.mobile.toLowerCase().includes(normalizedCustQuery) ||
+          c.customerCode.toLowerCase().includes(normalizedCustQuery),
+      )
+    : customers;
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em] lg:hidden">Customers</h1>
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-          {[
-            { key: '', label: 'All' },
-            { key: 'PENDING', label: 'Pending' },
-            { key: 'APPROVED', label: 'Approved' },
-            { key: 'REJECTED', label: 'Rejected' },
-            { key: 'SUSPENDED', label: 'Suspended' },
-          ].map((s) => (
-            <button
-              key={s.key}
-              onClick={() => setStatusFilter(s.key)}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
-                statusFilter === s.key
-                  ? 'fintech-black-card text-white shadow-xs'
-                  : 'border border-border-default bg-[var(--fintech-surface)] text-text-secondary'
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Customers</h1>
         <Button size="sm" onClick={() => setCreateOpen(true)}>
           <RiAddLine className="h-4 w-4" /> Add Customer
         </Button>
       </div>
 
+      <DesktopToolbar
+        filters={[
+          { key: '', label: 'All' },
+          { key: 'PENDING', label: 'Pending' },
+          { key: 'APPROVED', label: 'Approved' },
+          { key: 'REJECTED', label: 'Rejected' },
+          { key: 'SUSPENDED', label: 'Suspended' },
+        ]}
+        activeFilter={statusFilter}
+        onFilterChange={setStatusFilter}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search company, name, code..."
+        countLabel={`${filteredCustomers.length} client${filteredCustomers.length === 1 ? '' : 's'}`}
+        actions={
+          <Button size="sm" className="hidden lg:inline-flex" onClick={() => setCreateOpen(true)}>
+            <RiAddLine className="h-4 w-4" /> Add Customer
+          </Button>
+        }
+      />
+
       {loading && customers.length === 0 ? (
         <PageLoader />
-      ) : customers.length === 0 ? (
-        <EmptyState icon={<RiGroupLine className="h-6 w-6" />} title="No customers found" />
+      ) : filteredCustomers.length === 0 ? (
+        <EmptyState icon={<RiGroupLine className="h-6 w-6" />} title="No matching customers" />
       ) : (
         <>
           {/* Mobile Customer Cards */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden">
-            {customers.map((c) => {
+            {filteredCustomers.map((c) => {
               const statusLabel = c.status.charAt(0) + c.status.slice(1).toLowerCase();
               return (
                 <Card key={c._id} className="space-y-3.5">
@@ -618,7 +672,7 @@ export function AdminCustomersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-separator-border">
-                {customers.map((c) => {
+                {filteredCustomers.map((c) => {
                   const statusLabel = c.status.charAt(0) + c.status.slice(1).toLowerCase();
                   return (
                     <tr key={c._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
@@ -716,7 +770,7 @@ export function AdminCustomersPage() {
               No active device sessions.
             </p>
           ) : (
-            <div className="divide-y divide-separator-border rounded-xl bg-background-primary-default px-4">
+            <div className="divide-y divide-separator-border rounded-xl bg-[var(--fintech-surface-soft)] px-4">
               {customerSessions.map((s) => (
                 <div key={s.sessionId} className="flex items-center justify-between gap-3 py-3">
                   <div>

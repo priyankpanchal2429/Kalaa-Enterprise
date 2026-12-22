@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
+import { DesktopToolbar } from '@/components/DesktopToolbar';
 import {
   RiFileTextLine,
   RiTruckLine,
@@ -326,9 +327,15 @@ export function AdminDashboardPage() {
 
           <div
             onClick={() => navigate('/admin/orders')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                navigate('/admin/orders');
+              }
+            }}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
+            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
           >
             <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
               <span>Total Sales (Billed)</span>
@@ -345,9 +352,15 @@ export function AdminDashboardPage() {
 
           <div
             onClick={() => navigate('/admin/payments')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                navigate('/admin/payments');
+              }
+            }}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
+            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
           >
             <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
               <span>Payments Received</span>
@@ -364,9 +377,15 @@ export function AdminDashboardPage() {
 
           <div
             onClick={() => navigate('/admin/orders')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                navigate('/admin/orders');
+              }
+            }}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
+            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
           >
             <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
               <span>Active Pipeline</span>
@@ -563,6 +582,7 @@ export function AdminDashboardPage() {
 export function AdminOrdersPage() {
   const { liveTick, toast } = useApp();
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [detail, setDetail] = useState<{
     order: OrderSummary & { customerNotes?: string; internalNotes?: string };
     items: Array<{
@@ -597,7 +617,19 @@ export function AdminOrdersPage() {
     },
   );
 
-  const openOrder = async (id: string) => {
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredOrders = normalizedQuery
+    ? orders.filter(
+        (o) =>
+          o.orderNumber.toLowerCase().includes(normalizedQuery) ||
+          o.customerSnapshot.companyName.toLowerCase().includes(normalizedQuery) ||
+          o.customerSnapshot.name.toLowerCase().includes(normalizedQuery) ||
+          o.customerSnapshot.mobile.toLowerCase().includes(normalizedQuery) ||
+          o.customerSnapshot.customerCode.toLowerCase().includes(normalizedQuery),
+      )
+    : orders;
+
+  const openOrder = useCallback(async (id: string) => {
     const resp = await apiRequest<typeof detail>(`/api/v1/orders/${id}`);
     setDetail(resp);
     const map: Record<string, { dispatchedQty: number; deliveredQty: number }> = {};
@@ -606,7 +638,18 @@ export function AdminOrdersPage() {
     });
     setDeliveryInputs(map);
     setDeliveryNotes('');
-  };
+  }, []);
+
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.innerWidth >= 1024 &&
+      !detail &&
+      filteredOrders[0]
+    ) {
+      void openOrder(filteredOrders[0]._id).catch(() => undefined);
+    }
+  }, [detail, filteredOrders, openOrder]);
 
   const changeStatus = async (status: OrderStatus) => {
     if (!detail) return;
@@ -838,36 +881,31 @@ export function AdminOrdersPage() {
     <div className="space-y-4">
       <h1 className="text-[24px] font-bold lg:hidden">Orders</h1>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-          {filters.map((f) => (
-            <button
-              key={f}
-              onClick={() => setStatusFilter(f)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer ${
-                statusFilter === f
-                  ? 'fintech-black-card text-white shadow-xs'
-                  : 'border border-border-default bg-[var(--fintech-surface)] text-text-secondary'
-              }`}
-            >
-              {f === 'ALL' ? 'All' : ORDER_STATUS_LABELS[f as OrderStatus]}
-            </button>
-          ))}
-        </div>
-        <span className="hidden text-[12px] font-medium text-text-tertiary tabular-nums lg:inline">
-          {orders.length} order{orders.length === 1 ? '' : 's'}
-        </span>
-      </div>
+      <DesktopToolbar
+        filters={filters.map((f) => ({
+          key: f,
+          label: f === 'ALL' ? 'All' : ORDER_STATUS_LABELS[f as OrderStatus],
+        }))}
+        activeFilter={statusFilter}
+        onFilterChange={(f) => {
+          setStatusFilter(f);
+          setDetail(null);
+        }}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search order #, company, mobile..."
+        countLabel={`${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'}`}
+      />
 
       {loading && orders.length === 0 ? (
         <PageLoader />
-      ) : orders.length === 0 ? (
-        <EmptyState icon={<RiFileTextLine className="h-6 w-6" />} title="No orders in this filter" />
+      ) : filteredOrders.length === 0 ? (
+        <EmptyState icon={<RiFileTextLine className="h-6 w-6" />} title="No matching orders" />
       ) : (
         <>
           {/* Mobile Orders List */}
           <div className="space-y-2.5 lg:hidden">
-            {orders.map((o) => (
+            {filteredOrders.map((o) => (
               <Card key={o._id} onClick={() => openOrder(o._id)}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -907,7 +945,7 @@ export function AdminOrdersPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-separator-border">
-                  {orders.map((o) => {
+                  {filteredOrders.map((o) => {
                     const selected = detail?.order._id === o._id;
                     return (
                       <tr

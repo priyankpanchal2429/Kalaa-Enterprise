@@ -35,7 +35,7 @@ function RequireRole({
   }
   if (!user) return <Navigate to={role === 'SUPER_ADMIN' ? '/admin/login' : '/'} replace />;
   if (user.role !== role) {
-    return <Navigate to={user.role === 'SUPER_ADMIN' ? '/admin' : '/customer'} replace />;
+    return <Navigate to={role === 'SUPER_ADMIN' ? '/admin/login' : '/'} replace />;
   }
   return <>{children}</>;
 }
@@ -66,7 +66,6 @@ function AdminLoginRoute() {
     );
   }
   if (user?.role === 'SUPER_ADMIN') return <Navigate to="/admin" replace />;
-  if (user?.role === 'CUSTOMER') return <Navigate to="/customer" replace />;
   return <AdminLoginPage />;
 }
 

@@ -10,7 +10,6 @@ import {
   RiLogoutBoxRLine,
   RiMoonLine,
   RiMore2Fill,
-  RiSearchLine,
   RiSettings3Line,
   RiSunLine,
   RiWallet3Line,
@@ -236,19 +235,6 @@ export function AdminLayout() {
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => navigate('/admin/orders')}
-              className="flex h-9 w-64 items-center justify-between rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] text-text-tertiary transition-colors hover:border-border-strong hover:text-text-primary cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <RiSearchLine className="h-3.5 w-3.5" />
-                <span>Search orders or clients</span>
-              </span>
-              <span className="rounded border border-border-default bg-[var(--fintech-surface-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-text-tertiary">
-                /
-              </span>
-            </button>
-            <button
-              type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
               title="Toggle theme"
@@ -256,22 +242,26 @@ export function AdminLayout() {
             >
               <RiContrast2Line className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/orders')}
-              className="flex h-9 items-center gap-1.5 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] font-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
-            >
-              <RiFileList3Line className="h-3.5 w-3.5 text-text-secondary" />
-              <span>Orders</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/payments')}
-              className="fintech-black-card flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
-            >
-              <RiAddLine className="h-4 w-4" />
-              <span>Record Payment</span>
-            </button>
+            {location.pathname !== '/admin/orders' && (
+              <button
+                type="button"
+                onClick={() => navigate('/admin/orders')}
+                className="flex h-9 items-center gap-1.5 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] font-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+              >
+                <RiFileList3Line className="h-3.5 w-3.5 text-text-secondary" />
+                <span>Orders</span>
+              </button>
+            )}
+            {location.pathname !== '/admin/payments' && (
+              <button
+                type="button"
+                onClick={() => navigate('/admin/payments')}
+                className="fintech-black-card flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
+              >
+                <RiAddLine className="h-4 w-4" />
+                <span>Record Payment</span>
+              </button>
+            )}
           </div>
         </header>
 

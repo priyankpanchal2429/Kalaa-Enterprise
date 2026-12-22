@@ -106,5 +106,5 @@ export function SessionsCard({ embedded = false }: { embedded?: boolean }) {
   );
 
   if (embedded) return inner;
-  return <Card className="p-4">{inner}</Card>;
+  return <Card className="p-4 lg:p-5">{inner}</Card>;
 }

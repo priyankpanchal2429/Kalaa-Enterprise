@@ -8,6 +8,7 @@ import {
   type ReminderTemplateKey,
 } from '@kalaa/shared';
 import { useCachedQuery } from '@/hooks/use-cached-query';
+import { DesktopToolbar } from '@/components/DesktopToolbar';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -21,6 +22,7 @@ import {
   Select,
   Sheet,
   Textarea,
+  ToggleSwitch,
 } from '../../components/ui';
 import { PushOptInCard } from '../../components/PushCard';
 import { SessionsCard } from '../../components/SessionsCard';
@@ -53,6 +55,7 @@ export function AdminPaymentsPage() {
   const { liveTick, toast } = useApp();
   const [tab, setTab] = useState<'outstanding' | 'payments'>('outstanding');
   const [sort, setSort] = useState('highest');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const [payOpen, setPayOpen] = useState(false);
   const [payForm, setPayForm] = useState({
@@ -162,83 +165,120 @@ export function AdminPaymentsPage() {
 
   if (loading && !financeData) return <PageLoader />;
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredOutstanding = normalizedQuery
+    ? outstanding.filter(
+        (c) =>
+          c.companyName.toLowerCase().includes(normalizedQuery) ||
+          c.name.toLowerCase().includes(normalizedQuery) ||
+          c.mobile.toLowerCase().includes(normalizedQuery) ||
+          c.customerCode.toLowerCase().includes(normalizedQuery),
+      )
+    : outstanding;
+  const filteredPayments = normalizedQuery
+    ? payments.filter(
+        (p) =>
+          p.paymentNumber.toLowerCase().includes(normalizedQuery) ||
+          (p.customerId?.companyName ?? '').toLowerCase().includes(normalizedQuery) ||
+          (p.reference ?? '').toLowerCase().includes(normalizedQuery),
+      )
+    : payments;
+
+  const totalOutstandingPaise = outstanding.reduce((sum, c) => sum + c.cachedOutstandingPaise, 0);
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em] lg:hidden">Payments & outstanding</h1>
-        <div className="grid w-full grid-cols-2 rounded-full bg-[var(--fintech-surface)] p-1 shadow-xs lg:w-80">
-          <button
-            onClick={() => setTab('outstanding')}
-            className={`h-9 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
-              tab === 'outstanding'
-                ? 'fintech-black-card text-white'
-                : 'text-text-secondary'
-            }`}
-          >
-            Outstanding ({outstanding.length})
-          </button>
-          <button
-            onClick={() => setTab('payments')}
-            className={`h-9 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
-              tab === 'payments'
-                ? 'fintech-black-card text-white'
-                : 'text-text-secondary'
-            }`}
-          >
-            Payment history
-          </button>
+    <div className="space-y-4 lg:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
+        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Payments & outstanding</h1>
+        <Button
+          size="sm"
+          onClick={() => {
+            setPayForm((p) => ({ ...p, customerId: p.customerId || allCustomers[0]?._id || '' }));
+            setPayOpen(true);
+          }}
+        >
+          <RiWallet3Line className="h-4 w-4" /> Record Payment
+        </Button>
+      </div>
+
+      {/* Desktop 3-Card Summary Strip */}
+      <div className="hidden grid-cols-3 gap-4 lg:grid">
+        <div className="fintech-black-card rounded-2xl p-5 shadow-md">
+          <p className="text-[12px] font-medium text-white/70">Total Outstanding</p>
+          <p className="mt-2 text-[28px] font-semibold leading-none text-white tabular-nums">
+            <Money paise={totalOutstandingPaise} compact />
+          </p>
+          <p className="mt-2.5 text-[11.5px] text-white/65">Receivables across pending client accounts</p>
         </div>
-        <div className="flex items-center gap-2">
-          {tab === 'outstanding' && (
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              aria-label="Sort outstanding customers"
-              className="hidden h-9 rounded-full border border-border-default bg-[var(--fintech-surface)] px-3.5 text-[12.5px] font-medium text-text-primary outline-none lg:block"
-            >
-              <option value="highest">Highest Outstanding</option>
-              <option value="lowest">Lowest Outstanding</option>
-              <option value="oldest">Oldest Pending</option>
-              <option value="name">Customer Name</option>
-            </select>
-          )}
-          <Button
-            size="sm"
-            onClick={() => {
-              setPayForm((p) => ({ ...p, customerId: p.customerId || allCustomers[0]?._id || '' }));
-              setPayOpen(true);
-            }}
-          >
-            <RiWallet3Line className="h-4 w-4" /> Record Payment
-          </Button>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <p className="text-[12px] font-medium text-text-secondary">Accounts With Dues</p>
+          <p className="mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+            {outstanding.length} Clients
+          </p>
+          <p className="mt-2.5 text-[11.5px] text-text-tertiary">Active receivables queue</p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <p className="text-[12px] font-medium text-text-secondary">Recorded Receipts</p>
+          <p className="mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+            {payments.length} Entries
+          </p>
+          <p className="mt-2.5 text-[11.5px] font-medium text-status-lime-text">Auditable ledger</p>
         </div>
       </div>
 
+      <DesktopToolbar
+        filters={[
+          { key: 'outstanding', label: `Outstanding (${filteredOutstanding.length})` },
+          { key: 'payments', label: `Payment History (${filteredPayments.length})` },
+        ]}
+        activeFilter={tab}
+        onFilterChange={(k) => setTab(k as 'outstanding' | 'payments')}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={
+          tab === 'outstanding' ? 'Search customer, mobile, code...' : 'Search receipt # or customer...'
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            {tab === 'outstanding' && (
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                aria-label="Sort outstanding customers"
+                className="h-9 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[12.5px] font-medium text-text-primary outline-none focus:border-border-focus"
+              >
+                <option value="highest">Highest Outstanding</option>
+                <option value="lowest">Lowest Outstanding</option>
+                <option value="oldest">Oldest Pending</option>
+                <option value="name">Customer Name</option>
+              </select>
+            )}
+            <Button
+              size="sm"
+              className="hidden lg:inline-flex"
+              onClick={() => {
+                setPayForm((p) => ({ ...p, customerId: p.customerId || allCustomers[0]?._id || '' }));
+                setPayOpen(true);
+              }}
+            >
+              <RiWallet3Line className="h-4 w-4" /> Record Payment
+            </Button>
+          </div>
+        }
+      />
+
       {tab === 'outstanding' && (
         <div className="space-y-3">
-          <div className="flex justify-end lg:hidden">
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              aria-label="Sort outstanding customers"
-              className="h-10 rounded-full bg-[var(--fintech-surface)] px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
-            >
-              <option value="highest">Highest Outstanding</option>
-              <option value="lowest">Lowest Outstanding</option>
-              <option value="oldest">Oldest Pending</option>
-              <option value="name">Customer Name</option>
-            </select>
-          </div>
-          {outstanding.length === 0 ? (
+          {filteredOutstanding.length === 0 ? (
             <EmptyState
               icon={<RiWallet3Line className="h-6 w-6" />}
               title="No pending balances"
-              description="No customers have an outstanding balance right now."
+              description="No customers match this filter right now."
             />
           ) : (
             <>
               <div className="space-y-3 lg:hidden">
-                {outstanding.map((c) => (
+                {filteredOutstanding.map((c) => (
                   <Card key={c._id} className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -286,7 +326,7 @@ export function AdminPaymentsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-separator-border">
-                    {outstanding.map((c) => (
+                    {filteredOutstanding.map((c) => (
                       <tr key={c._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
                         <td className="px-5 py-3.5">
                           <p className="font-semibold text-text-primary">{c.companyName}</p>
@@ -336,12 +376,12 @@ export function AdminPaymentsPage() {
 
       {tab === 'payments' && (
         <div className="space-y-2.5">
-          {payments.length === 0 ? (
-            <EmptyState icon={<RiWallet3Line className="h-6 w-6" />} title="No payments recorded yet" />
+          {filteredPayments.length === 0 ? (
+            <EmptyState icon={<RiWallet3Line className="h-6 w-6" />} title="No payments found" />
           ) : (
             <>
               <div className="space-y-2.5 lg:hidden">
-                {payments.map((p) => (
+                {filteredPayments.map((p) => (
                   <Card key={p._id} className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -395,7 +435,7 @@ export function AdminPaymentsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-separator-border">
-                    {payments.map((p) => (
+                    {filteredPayments.map((p) => (
                       <tr key={p._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
                         <td className="doc-code px-5 py-3.5 font-semibold">{p.paymentNumber}</td>
                         <td className="px-5 py-3.5 font-medium text-text-primary">
@@ -659,14 +699,12 @@ export function AdminSettingsPage() {
                 <Input label="GST Number" value={form.gstNumber} onChange={(e) => setForm({ ...form, gstNumber: e.target.value })} />
                 <Input label="Default GST (%)" type="number" step="0.01" min={0} max={50} value={form.defaultGstRatePercent} onChange={(e) => setForm({ ...form, defaultGstRatePercent: e.target.value })} />
               </div>
-              <label className="flex items-center gap-2 text-[14px]">
-                <input
-                  type="checkbox"
-                  checked={form.allowSelfRegistration}
-                  onChange={(e) => setForm({ ...form, allowSelfRegistration: e.target.checked })}
-                />
-                Allow new customer self-registration (requires approval)
-              </label>
+              <ToggleSwitch
+                checked={form.allowSelfRegistration}
+                onChange={(next) => setForm({ ...form, allowSelfRegistration: next })}
+                label="Allow new customer self-registration"
+                description="New signups wait for admin approval before ordering"
+              />
               <Button type="submit" loading={saving} className="w-full sm:w-auto">
                 Save Business Settings
               </Button>
