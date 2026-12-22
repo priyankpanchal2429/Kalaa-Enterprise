@@ -190,6 +190,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('ke-theme', theme);
     localStorage.setItem('boardui:theme', theme);
+    const themeMeta = document.getElementById('app-theme-color');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', theme === 'dark' ? '#0e1014' : '#f6f7f9');
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -521,8 +525,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {!isOnline && (
-        <div className="pt-safe fixed top-0 inset-x-0 z-[100] bg-status-rose-text px-4 pb-2 text-center text-body-medium text-white shadow-md">
-          You are offline — live balances and orders cannot update.
+        <div
+          role="status"
+          className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+56px)] z-[90] w-[calc(100vw-32px)] max-w-sm -translate-x-1/2 rounded-full bg-status-rose-text px-4 py-1.5 text-center text-caption-1-semibold text-white shadow-md lg:top-4"
+        >
+          Offline — live orders and balances paused.
         </div>
       )}
       {children}

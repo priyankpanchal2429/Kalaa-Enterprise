@@ -19,7 +19,7 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   html,
@@ -32,13 +32,21 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
-    scroll-behavior: smooth;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea,
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   main,
   .smooth-scroll {
-    scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -278,20 +286,20 @@
 }
 
 .app-gutter {
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
 }
 
 @media (min-width: 1024px) {
   .app-gutter {
-    padding-left: 28px;
-    padding-right: 28px;
+    padding-left: max(28px, env(safe-area-inset-left));
+    padding-right: max(28px, env(safe-area-inset-right));
   }
 }
 
 .pwa-main-scroll {
   padding-top: 12px;
-  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  padding-bottom: calc(96px + max(12px, env(safe-area-inset-bottom)));
 }
 
 @media (min-width: 1024px) {

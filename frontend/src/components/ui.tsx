@@ -246,7 +246,7 @@ export function Input({
         )}
         <div
           className={cx(
-            'relative flex min-h-[40px] w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-[var(--fintech-surface-soft)] px-3 text-body-regular transition-colors duration-150 focus-within:border-border-focus',
+            'relative flex min-h-[40px] w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-[var(--fintech-surface-soft)] px-3 text-body-regular transition-colors duration-150 focus-within:border-border-focus focus-within:ring-2 focus-within:ring-border-focus-ring/25',
             error ? 'border-status-rose-text' : 'border-border-default',
             className,
           )}
@@ -673,12 +673,24 @@ export function Sheet({
 }) {
   const prefersReducedMotion = useReducedMotion();
   const { progress: scrollProgress, onScroll: onBodyScroll, reset: resetScrollFade } = useScrollFade();
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) {
       resetScrollFade();
+      setViewportHeight(null);
       return;
     }
+    const updateViewport = () => {
+      const vv = window.visualViewport;
+      if (vv && vv.height > 0) {
+        setViewportHeight(Math.floor(vv.height));
+      }
+    };
+    updateViewport();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', updateViewport);
+    window.addEventListener('resize', updateViewport);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -686,6 +698,8 @@ export function Sheet({
     document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      vv?.removeEventListener('resize', updateViewport);
+      window.removeEventListener('resize', updateViewport);
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKeyDown);
     };
@@ -694,6 +708,7 @@ export function Sheet({
   if (typeof document === 'undefined') return null;
 
   const duration = prefersReducedMotion ? 0 : 0.22;
+  const maxDialogHeight = viewportHeight ? `${Math.max(320, Math.floor(viewportHeight * 0.92))}px` : '90dvh';
 
   return createPortal(
     <AnimatePresence>
@@ -713,8 +728,9 @@ export function Sheet({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.985 }}
             transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
+            style={{ maxHeight: maxDialogHeight }}
             className={cx(
-              'relative z-10 flex max-h-[90dvh] w-full flex-col rounded-t-3xl border border-border-default bg-[var(--fintech-surface)] shadow-2xl sm:rounded-3xl',
+              'relative z-10 flex w-full flex-col rounded-t-3xl border border-border-default bg-[var(--fintech-surface)] shadow-2xl sm:rounded-3xl',
               size === 'lg' ? 'max-w-2xl' : 'max-w-lg',
               !footer && 'pb-safe',
             )}

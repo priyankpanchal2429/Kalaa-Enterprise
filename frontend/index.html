@@ -4,10 +4,9 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f7f9" id="app-theme-color" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -29,6 +28,8 @@
       try {
         if (localStorage.getItem('boardui:theme') === 'dark' || localStorage.getItem('ke-theme') === 'dark') {
           document.documentElement.classList.add('dark');
+          var tc = document.getElementById('app-theme-color');
+          if (tc) tc.setAttribute('content', '#0e1014');
         }
       } catch (e) {}
     </script>

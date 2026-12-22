@@ -12,7 +12,11 @@ import {
 } from './features/customer/CustomerPages';
 import { CustomerOrderDetailPage } from './features/customer/CustomerOrderDetailPage';
 import { AdminLayout } from './features/admin/AdminLayout';
-import { AdminDashboardPage, AdminOrdersPage } from './features/admin/AdminDashboardOrders';
+import {
+  AdminDashboardPage,
+  AdminOrderDetailPage,
+  AdminOrdersPage,
+} from './features/admin/AdminDashboardOrders';
 import { AdminCustomersPage, AdminProductsPage } from './features/admin/AdminCatalogCustomers';
 import { AdminPaymentsPage, AdminSettingsPage } from './features/admin/AdminFinanceSettings';
 import { PageLoader } from './components/ui';
@@ -113,7 +117,7 @@ export function App() {
           <Route path="/admin" element={<RequireRole role="SUPER_ADMIN"><AdminLayout /></RequireRole>}>
             <Route index element={<AdminDashboardPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
-            <Route path="orders/:id" element={<AdminOrdersPage />} />
+            <Route path="orders/:id" element={<AdminOrderDetailPage />} />
             <Route path="products" element={<AdminProductsPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />
             <Route path="payments" element={<AdminPaymentsPage />} />

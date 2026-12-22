@@ -782,14 +782,14 @@ export function CustomerProductsPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search products or SKU"
-            className="h-9 w-full rounded-[10px] border border-border-default bg-[var(--fintech-surface)] pl-9 pr-3.5 text-body-2-regular text-text-primary placeholder:text-text-placeholder outline-none focus:border-border-focus"
+            className="h-10 w-full rounded-[10px] border border-border-default bg-[var(--fintech-surface)] pl-9 pr-3.5 text-body-2-regular text-text-primary placeholder:text-text-placeholder outline-none focus:border-border-focus lg:h-9"
           />
         </div>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
           aria-label="Sort products"
-          className="h-9 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-body-2-medium text-text-primary outline-none focus:border-border-focus"
+          className="h-10 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-body-2-medium text-text-primary outline-none focus:border-border-focus lg:h-9"
         >
           <option value="name_asc">A–Z</option>
           <option value="price_asc">Price ↑</option>
@@ -1051,7 +1051,7 @@ export function CustomerProductsPage() {
       {cart.length > 0 &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed bottom-[calc(82px+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-24px)] max-w-md -translate-x-1/2 lg:bottom-6">
+          <div className="fixed bottom-[calc(76px+max(12px,env(safe-area-inset-bottom)))] left-1/2 z-30 w-[calc(100%-24px)] max-w-md -translate-x-1/2 lg:bottom-6">
             <button
               type="button"
               onClick={() => setCartOpen(true)}

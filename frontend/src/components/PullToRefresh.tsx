@@ -45,6 +45,7 @@ export function PullToRefresh({
 
     const onTouchStart = (e: TouchEvent) => {
       if (refreshingRef.current || e.touches.length !== 1) return;
+      if (document.body.style.overflow === 'hidden' || document.querySelector('[role="dialog"]')) return;
       if (!isAtTop()) return;
       startYRef.current = e.touches[0]?.clientY ?? null;
       startXRef.current = e.touches[0]?.clientX ?? null;
@@ -64,12 +65,12 @@ export function PullToRefresh({
       const deltaX = Math.abs(currentX - (startXRef.current ?? currentX));
 
       if (!draggingRef.current) {
-        if (deltaX > Math.abs(delta) && deltaX > 4) {
+        if (deltaX > 6 && deltaX >= delta * 0.75) {
           reset();
           return;
         }
-        // Capture vertical downward pull before iOS WebKit hands off to native bounce
-        if (delta > 1) {
+        // Require intentional downward pull so horizontal pills / tiny taps never trigger PTR
+        if (delta > 8 && delta > deltaX * 1.4) {
           draggingRef.current = true;
           setIsDragging(true);
         } else {

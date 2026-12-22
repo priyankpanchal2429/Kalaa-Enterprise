@@ -5,37 +5,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Offline — Kalaa Enterprise</title>
     <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #0f1115;
+        --muted: #5b616e;
+        --border: #e5e7eb;
+        --btn-bg: #111317;
+        --btn-fg: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e1014;
+          --surface: #171a20;
+          --text: #fafafa;
+          --muted: #a1a1aa;
+          --border: #272b34;
+          --btn-bg: #ffffff;
+          --btn-fg: #111317;
+        }
+      }
       body {
         margin: 0;
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-        background: #f2f2f7;
-        color: #000000;
+        font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
         display: flex;
         min-height: 100dvh;
         align-items: center;
         justify-content: center;
-        padding: 24px;
+        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
         text-align: center;
+        box-sizing: border-box;
       }
       .card {
-        background: #ffffff;
-        border-radius: 22px;
-        padding: 32px 24px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px 24px;
         max-width: 360px;
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        width: 100%;
+        box-shadow: 0 4px 16px rgba(15, 17, 21, 0.06);
+        box-sizing: border-box;
       }
-      h1 { font-size: 20px; margin: 0 0 8px; }
-      p { font-size: 15px; color: rgba(60, 60, 67, 0.73); margin: 0 0 20px; line-height: 1.45; }
+      h1 { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+      p { font-size: 14px; color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
       button {
-        background: #0071ec;
-        color: #ffffff;
+        background: var(--btn-bg);
+        color: var(--btn-fg);
         border: none;
-        border-radius: 14px;
-        padding: 12px 24px;
-        font-size: 15px;
+        border-radius: 10px;
+        padding: 10px 20px;
+        font-size: 14px;
         font-weight: 600;
         min-height: 44px;
+        width: 100%;
         cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
       }
     </style>
   </head>

@@ -1,12 +1,12 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { invalidateCache } from '@/lib/cache';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
-import { ScrollFade, useScrollFade } from '@/components/foundations/scroll-fade/scroll-fade';
 import {
   RiAddLine,
   RiArrowDownSLine,
+  RiArrowLeftLine,
   RiCheckLine,
   RiCloseLine,
   RiEditLine,
@@ -651,40 +651,16 @@ export function AdminDashboardPage() {
   );
 }
 
-/* ─── Admin Orders + Delivery + Invoice ───────────────────────────────────── */
+/* ─── Admin Orders Listing (Full-Width Dashboard Style) ───────────────────── */
 
 export function AdminOrdersPage() {
-  const { id: routeOrderId } = useParams();
   const navigate = useNavigate();
   const { liveTick, toast } = useApp();
-  const inspectorFade = useScrollFade();
 
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grouped' | 'list'>('grouped');
   const [expandedCustomers, setExpandedCustomers] = useState<Record<string, boolean>>({});
-  const [detail, setDetail] = useState<OrderDetailPayload | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
-  const [deliveryInputs, setDeliveryInputs] = useState<
-    Record<string, { dispatchedQty: string; deliveredQty: string }>
-  >({});
-  const [deliveryNotes, setDeliveryNotes] = useState('');
-  const [internalNotesDraft, setInternalNotesDraft] = useState('');
-  const [editingItems, setEditingItems] = useState(false);
-  const [itemEdits, setItemEdits] = useState<
-    Record<string, { orderedQty: string; unitPriceRupees: string }>
-  >({});
-  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
-  const [cancelReasonDraft, setCancelReasonDraft] = useState('');
-  const [showDeliveries, setShowDeliveries] = useState(false);
-  const [showDeliveryForm, setShowDeliveryForm] = useState(false);
-  const [justUpdatedId, setJustUpdatedId] = useState<string | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [downloadingInv, setDownloadingInv] = useState(false);
-  const [viewingInvoiceId, setViewingInvoiceId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const latestOrderReqRef = useRef(0);
-  const activeOrderIdRef = useRef<string | null>(null);
 
   const params = statusFilter !== 'ALL' ? `?status=${statusFilter}` : '';
   const {
@@ -779,839 +755,27 @@ export function AdminOrdersPage() {
     return 'bg-[#ea580c] dark:bg-[#fb923c]';
   };
 
-  const newCount = orders.filter((o) => o.status === 'NEW_ORDER').length;
-  const dispatchCount = orders.filter((o) =>
-    ['CONFIRMED', 'PROCESSING', 'READY_FOR_DISPATCH', 'DISPATCHED', 'PARTIALLY_DELIVERED'].includes(o.status),
+  const newCount = filteredOrders.filter((o) => o.status === 'NEW_ORDER').length;
+  const confirmedCount = filteredOrders.filter((o) => o.status === 'CONFIRMED').length;
+  const processingCount = filteredOrders.filter((o) =>
+    ['PROCESSING', 'READY_FOR_DISPATCH'].includes(o.status),
   ).length;
-  const deliveredCount = orders.filter((o) => o.status === 'DELIVERED').length;
-
-  const seedItemEditsFromDetail = useCallback((resp: OrderDetailPayload) => {
-    const nextEdits: Record<string, { orderedQty: string; unitPriceRupees: string }> = {};
-    for (const i of resp.items) {
-      nextEdits[i._id] = {
-        orderedQty: String(i.orderedQty),
-        unitPriceRupees: paiseToRupees(i.unitPricePaise).toFixed(2),
-      };
-    }
-    setItemEdits(nextEdits);
-  }, []);
-
-  const flashUpdated = useCallback((orderId: string) => {
-    setJustUpdatedId(orderId);
-    setTimeout(() => {
-      setJustUpdatedId((prev) => (prev === orderId ? null : prev));
-    }, 900);
-  }, []);
-
-  const syncOrderCaches = useCallback(() => {
-    invalidateCache('admin:orders:');
-    invalidateCache('admin:dashboard');
-    invalidateCache('admin:payments:');
-    invalidateCache('admin:customers:');
-    void load();
-  }, [load]);
-
-  const openOrder = useCallback(
-    async (id: string, opts?: { preserveUiState?: boolean; silent?: boolean }) => {
-      const reqId = ++latestOrderReqRef.current;
-      const isSameOrder = activeOrderIdRef.current === id;
-      activeOrderIdRef.current = id;
-      setDetailError(null);
-      if (!opts?.silent) setDetailLoading(true);
-      try {
-        const resp = await apiRequest<OrderDetailPayload>(`/api/v1/orders/${id}`);
-        if (reqId !== latestOrderReqRef.current) return;
-        setDetail(resp);
-        setInternalNotesDraft(resp.order.internalNotes ?? '');
-
-        if (!opts?.preserveUiState || !isSameOrder) {
-          setEditingItems(false);
-          setShowDeliveries(false);
-          setShowDeliveryForm(false);
-          setDeliveryNotes('');
-          const map: Record<string, { dispatchedQty: string; deliveredQty: string }> = {};
-          resp.items.forEach((i) => {
-            map[i._id] = { dispatchedQty: '0', deliveredQty: '0' };
-          });
-          setDeliveryInputs(map);
-          seedItemEditsFromDetail(resp);
-        } else {
-          // Keep active step, and only refresh delivery/item defaults if not actively editing items
-          setDeliveryInputs((prev) => {
-            const map: Record<string, { dispatchedQty: string; deliveredQty: string }> = {};
-            resp.items.forEach((i) => {
-              map[i._id] = prev[i._id] ?? { dispatchedQty: '0', deliveredQty: '0' };
-            });
-            return map;
-          });
-        }
-      } catch (err) {
-        if (reqId === latestOrderReqRef.current) {
-          const msg = (err as Error).message || 'Unable to load order details';
-          setDetailError(msg);
-          if (!opts?.silent) toast(msg, 'error');
-        }
-      } finally {
-        if (reqId === latestOrderReqRef.current && !opts?.silent) {
-          setDetailLoading(false);
-        }
-      }
-    },
-    [toast, seedItemEditsFromDetail],
-  );
-
-  const selectOrder = useCallback(
-    (id: string) => {
-      if (routeOrderId && routeOrderId !== id) {
-        navigate(`/admin/orders/${id}`);
-      } else {
-        void openOrder(id);
-      }
-    },
-    [routeOrderId, navigate, openOrder],
-  );
-
-  const closeDetail = useCallback(() => {
-    activeOrderIdRef.current = null;
-    setDetail(null);
-    setDetailError(null);
-    setEditingItems(false);
-    setCancelConfirmOpen(false);
-    if (routeOrderId) navigate('/admin/orders', { replace: true });
-  }, [routeOrderId, navigate]);
-
-  useEffect(() => {
-    if (routeOrderId) {
-      void openOrder(routeOrderId);
-    }
-  }, [routeOrderId, openOrder]);
-
-  useEffect(() => {
-    if (
-      !routeOrderId &&
-      typeof window !== 'undefined' &&
-      window.innerWidth >= 1024 &&
-      !detail &&
-      !detailError &&
-      filteredOrders[0]
-    ) {
-      void openOrder(filteredOrders[0]._id);
-    }
-  }, [routeOrderId, detail, detailError, filteredOrders, openOrder]);
-
-  // Keep open inspector synchronized on real-time SSE / resume refreshes
-  useEffect(() => {
-    if (liveTick === 0 || !activeOrderIdRef.current) return;
-    void openOrder(activeOrderIdRef.current, { preserveUiState: true, silent: true });
-  }, [liveTick, openOrder]);
-
-  const changeStatus = async (status: OrderStatus, cancelReason?: string) => {
-    if (!detail) return;
-    setBusy(true);
-    try {
-      await apiRequest(`/api/v1/orders/${detail.order._id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status,
-          ...(cancelReason !== undefined ? { cancelReason } : {}),
-        }),
-      });
-      setCancelConfirmOpen(false);
-      setCancelReasonDraft('');
-      toast(`Order updated to ${ORDER_STATUS_LABELS[status]}`, 'success');
-      flashUpdated(detail.order._id);
-      await openOrder(detail.order._id, { preserveUiState: true });
-      syncOrderCaches();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveInternalNotes = async () => {
-    if (!detail) return;
-    setBusy(true);
-    try {
-      await apiRequest(`/api/v1/orders/${detail.order._id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status: detail.order.status,
-          internalNotes: internalNotesDraft.trim(),
-        }),
-      });
-      toast('Internal notes saved', 'success');
-      flashUpdated(detail.order._id);
-      await openOrder(detail.order._id, { preserveUiState: true });
-      syncOrderCaches();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const parsedItemEdits = useMemo(() => {
-    if (!detail) return { valid: false, lines: [], subtotalPaise: 0, error: '' };
-    const lines: Array<{ orderItemId: string; orderedQty: number; unitPricePaise: number; lineTotalPaise: number }> = [];
-    let subtotalPaise = 0;
-
-    for (const item of detail.items) {
-      const draft = itemEdits[item._id];
-      const qty = Number(draft?.orderedQty ?? item.orderedQty);
-      const priceRupees = Number(draft?.unitPriceRupees ?? paiseToRupees(item.unitPricePaise));
-
-      if (!Number.isFinite(qty) || qty <= 0) {
-        return {
-          valid: false,
-          lines: [],
-          subtotalPaise: 0,
-          error: `Quantity for ${item.productSnapshot.name} must be greater than 0`,
-        };
-      }
-      const minAllowed = Math.max(item.dispatchedQty, item.deliveredQty);
-      if (qty < minAllowed) {
-        return {
-          valid: false,
-          lines: [],
-          subtotalPaise: 0,
-          error: `${item.productSnapshot.name} quantity cannot be less than ${minAllowed} (already dispatched/delivered)`,
-        };
-      }
-      if (!Number.isFinite(priceRupees) || priceRupees < 0) {
-        return {
-          valid: false,
-          lines: [],
-          subtotalPaise: 0,
-          error: `Price for ${item.productSnapshot.name} cannot be negative`,
-        };
-      }
-      const unitPricePaise = rupeesToPaise(priceRupees);
-      const lineTotalPaise = calcLineTotalPaise(unitPricePaise, qty);
-      subtotalPaise += lineTotalPaise;
-      lines.push({ orderItemId: item._id, orderedQty: qty, unitPricePaise, lineTotalPaise });
-    }
-
-    return { valid: true, lines, subtotalPaise, error: '' };
-  }, [detail, itemEdits]);
-
-  const saveOrderItems = async () => {
-    if (!detail) return;
-    if (!parsedItemEdits.valid) {
-      toast(parsedItemEdits.error || 'Check item quantities and prices', 'error');
-      return;
-    }
-    setBusy(true);
-    try {
-      await apiRequest(`/api/v1/orders/${detail.order._id}/items`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          items: parsedItemEdits.lines.map((l) => ({
-            orderItemId: l.orderItemId,
-            orderedQty: l.orderedQty,
-            unitPricePaise: l.unitPricePaise,
-          })),
-          internalNotes: internalNotesDraft.trim(),
-        }),
-      });
-      setEditingItems(false);
-      toast('Order items & totals updated', 'success');
-      flashUpdated(detail.order._id);
-      await openOrder(detail.order._id, { preserveUiState: true });
-      syncOrderCaches();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const recordDelivery = async () => {
-    if (!detail) return;
-    const items = Object.entries(deliveryInputs)
-      .map(([orderItemId, v]) => ({
-        orderItemId,
-        dispatchedQty: Math.max(0, Number(v.dispatchedQty) || 0),
-        deliveredQty: Math.max(0, Number(v.deliveredQty) || 0),
-      }))
-      .filter((i) => i.dispatchedQty > 0 || i.deliveredQty > 0);
-    if (items.length === 0) {
-      toast('Enter dispatched or delivered quantity first', 'error');
-      return;
-    }
-    for (const entry of items) {
-      const target = detail.items.find((it) => it._id === entry.orderItemId);
-      if (!target) continue;
-      const maxDispatch = Math.max(0, target.orderedQty - target.dispatchedQty);
-      if (entry.dispatchedQty > maxDispatch) {
-        toast(`Max dispatchable qty for ${target.productSnapshot.name} is ${maxDispatch}`, 'error');
-        return;
-      }
-      if (entry.deliveredQty > target.remainingQty) {
-        toast(`Max deliverable qty for ${target.productSnapshot.name} is ${target.remainingQty}`, 'error');
-        return;
-      }
-    }
-    setBusy(true);
-    try {
-      await apiRequest(`/api/v1/orders/${detail.order._id}/deliveries`, {
-        method: 'POST',
-        body: JSON.stringify({
-          deliveryDate: new Date().toISOString().slice(0, 10),
-          notes: deliveryNotes,
-          items,
-        }),
-      });
-      setDeliveryNotes('');
-      setShowDeliveryForm(false);
-      const resetMap: Record<string, { dispatchedQty: string; deliveredQty: string }> = {};
-      detail.items.forEach((i) => {
-        resetMap[i._id] = { dispatchedQty: '0', deliveredQty: '0' };
-      });
-      setDeliveryInputs(resetMap);
-      toast('Delivery recorded', 'success');
-      flashUpdated(detail.order._id);
-      await openOrder(detail.order._id, { preserveUiState: true });
-      syncOrderCaches();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const generateInvoice = async () => {
-    if (!detail) return;
-    setBusy(true);
-    try {
-      await apiRequest('/api/v1/finance/invoices', {
-        method: 'POST',
-        body: JSON.stringify({ orderId: detail.order._id }),
-      });
-      toast('Invoice issued & added to customer ledger', 'success');
-      flashUpdated(detail.order._id);
-      await openOrder(detail.order._id, { preserveUiState: true });
-      syncOrderCaches();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const dispatchedCount = filteredOrders.filter((o) =>
+    ['DISPATCHED', 'PARTIALLY_DELIVERED'].includes(o.status),
+  ).length;
+  const inProgressCount = confirmedCount + processingCount + dispatchedCount;
+  const deliveredCount = filteredOrders.filter((o) => o.status === 'DELIVERED').length;
+  const nonCancelledOrders = filteredOrders.filter((o) => o.status !== 'CANCELLED');
+  const filteredVolumePaise = nonCancelledOrders.reduce((sum, o) => sum + o.totalPaise, 0);
+  const deliveredPct = calculateRatioPercent(deliveredCount, nonCancelledOrders.length);
+  const sparkValues = filteredOrders.slice(0, 10).map((o) => o.totalPaise);
+  const pipelineSegments = [
+    { label: 'New', count: newCount, colorClass: 'bg-[#2563eb] dark:bg-[#60a5fa]' },
+    { label: 'In Progress', count: inProgressCount, colorClass: 'bg-[#d97706] dark:bg-[#fbbf24]' },
+    { label: 'Delivered', count: deliveredCount, colorClass: 'bg-[#16a34a] dark:bg-[#4ade80]' },
+  ];
 
   const filters = ['ALL', ...ORDER_FILTER_STATUSES];
-
-  const transitionActionLabel = (next: OrderStatus): string => {
-    switch (next) {
-      case 'CONFIRMED':
-        return 'Confirm Order';
-      case 'PROCESSING':
-        return 'Start Processing';
-      case 'DISPATCHED':
-        return 'Mark Dispatched';
-      case 'DELIVERED':
-        return 'Mark Delivered';
-      case 'CANCELLED':
-        return 'Cancel Order';
-      default:
-        return `Mark ${ORDER_STATUS_LABELS[next]}`;
-    }
-  };
-
-  const renderInspectorContent = () => {
-    if (!detail) return null;
-    const transitions = ORDER_STATUS_TRANSITIONS[detail.order.status] ?? [];
-    const canEditItems =
-      !detail.invoice &&
-      detail.order.status !== 'DELIVERED' &&
-      detail.order.status !== 'CANCELLED';
-    const canRecordPartialDelivery =
-      ['CONFIRMED', 'PROCESSING', 'READY_FOR_DISPATCH', 'DISPATCHED', 'PARTIALLY_DELIVERED'].includes(
-        detail.order.status,
-      ) && detail.items.some((i) => i.remainingQty > 0);
-    const hasDeliveryInput = Object.values(deliveryInputs).some(
-      (v) => (Number(v.dispatchedQty) || 0) > 0 || (Number(v.deliveredQty) || 0) > 0,
-    );
-    const notesChanged = internalNotesDraft.trim() !== (detail.order.internalNotes ?? '').trim();
-    const isPulse = justUpdatedId === detail.order._id;
-
-    return (
-      <div className={`space-y-4 ${isPulse ? 'anim-success-pulse rounded-2xl' : ''}`}>
-        {/* 1. Order Status, 5-Step Progress & Quick Actions */}
-        <div className="space-y-3.5 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-caption-1-medium text-text-secondary">Order ID</p>
-              <CopyCode code={detail.order.orderNumber} />
-            </div>
-            <StatusDot
-              key={detail.order.status}
-              tone={orderStatusTone(detail.order.status)}
-              pulse={!['DELIVERED', 'CANCELLED'].includes(detail.order.status)}
-              className="anim-status-pop text-caption-1-semibold"
-            >
-              {ORDER_STATUS_LABELS[detail.order.status]}
-            </StatusDot>
-          </div>
-          <OrderStepper status={detail.order.status} cancelReason={detail.order.cancelReason} />
-
-          {transitions.length > 0 && (
-            <div className="flex flex-wrap gap-2 border-t border-separator-border pt-3">
-              {transitions.map((next, idx) => {
-                const isCancel = next === 'CANCELLED';
-                const canCancel = !isCancel || !detail.invoice;
-                const isPrimary = !isCancel && idx === 0;
-                return (
-                  <Button
-                    key={next}
-                    size="sm"
-                    wrap
-                    className="min-h-[36px] flex-1 basis-[128px]"
-                    variant={isCancel ? 'danger' : isPrimary ? 'primary' : 'secondary'}
-                    disabled={busy || !canCancel}
-                    loading={busy}
-                    onClick={() => {
-                      if (isCancel) {
-                        setCancelReasonDraft('');
-                        setCancelConfirmOpen(true);
-                      } else {
-                        void changeStatus(next);
-                      }
-                    }}
-                  >
-                    {transitionActionLabel(next)}
-                  </Button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* 2. Customer & Billing Summary */}
-        <div className="space-y-2 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-4 text-body-2-regular">
-          <div className="flex justify-between gap-3">
-            <span className="shrink-0 text-text-secondary">Company</span>
-            <span className="min-w-0 break-words text-right font-semibold text-text-primary">
-              {detail.order.customerSnapshot.companyName}
-            </span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="shrink-0 text-text-secondary">Customer</span>
-            <span className="min-w-0 break-words text-right font-medium text-text-primary">
-              {detail.order.customerSnapshot.name}
-            </span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="shrink-0 text-text-secondary">Mobile</span>
-            <span className="doc-code text-right font-medium text-text-primary">
-              {detail.order.customerSnapshot.mobile}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-text-secondary">Payment</span>
-            <StatusDot tone={orderStatusTone(detail.order.paymentStatus)} className="text-caption-1-semibold">
-              {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
-            </StatusDot>
-          </div>
-          {detail.order.gstPaise > 0 && (
-            <>
-              <div className="flex items-center justify-between gap-3 border-t border-separator-border pt-2">
-                <span className="text-text-secondary">Subtotal</span>
-                <span className="font-medium text-text-primary tabular-nums">
-                  <Money paise={detail.order.subtotalPaise} />
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-text-secondary">GST</span>
-                <span className="font-medium text-text-primary tabular-nums">
-                  <Money paise={detail.order.gstPaise} />
-                </span>
-              </div>
-            </>
-          )}
-          <div className="flex items-center justify-between gap-3 border-t border-separator-border pt-2">
-            <span className="text-text-secondary">Order Total</span>
-            <span className="text-body-bold text-text-primary tabular-nums">
-              <Money paise={detail.order.totalPaise} />
-            </span>
-          </div>
-          {detail.order.customerNotes && (
-            <div className="space-y-1 border-t border-separator-border pt-2">
-              <span className="text-caption-1-medium text-text-secondary">Customer Note</span>
-              <p className="break-words rounded-xl bg-[var(--fintech-surface)] px-3 py-2 text-body-2-medium text-text-primary">
-                {detail.order.customerNotes}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* 3. Items & Delivery */}
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-body-semibold text-text-primary">
-              <RiTruckLine className="h-4 w-4 text-text-secondary" />
-              <span>Order Items ({detail.items.length})</span>
-            </p>
-            <div className="flex items-center gap-1.5">
-              {canRecordPartialDelivery && !editingItems && (
-                <Button
-                  size="sm"
-                  variant={showDeliveryForm ? 'primary' : 'secondary'}
-                  onClick={() => setShowDeliveryForm((v) => !v)}
-                >
-                  {showDeliveryForm ? 'Hide Partial' : 'Partial Delivery'}
-                </Button>
-              )}
-              {canEditItems && !editingItems && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    seedItemEditsFromDetail(detail);
-                    setShowDeliveryForm(false);
-                    setEditingItems(true);
-                  }}
-                >
-                  <RiEditLine className="h-3.5 w-3.5" /> Edit Qty / Price
-                </Button>
-              )}
-              {editingItems && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      seedItemEditsFromDetail(detail);
-                      setEditingItems(false);
-                    }}
-                  >
-                    <RiCloseLine className="h-3.5 w-3.5" /> Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    loading={busy}
-                    disabled={!parsedItemEdits.valid}
-                    onClick={() => void saveOrderItems()}
-                  >
-                    <RiCheckLine className="h-3.5 w-3.5" /> Save
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {editingItems && (
-            <div className="anim-status-pop rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3 py-2.5 text-caption-1-medium">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-text-secondary">
-                  Editing pre-invoice quantities &amp; rates
-                </span>
-                <span className="font-bold text-text-primary tabular-nums">
-                  New Subtotal: <Money paise={parsedItemEdits.subtotalPaise} />
-                </span>
-              </div>
-              {!parsedItemEdits.valid && parsedItemEdits.error && (
-                <p className="mt-1 text-status-rose-text">{parsedItemEdits.error}</p>
-              )}
-            </div>
-          )}
-
-          {detail.items.map((item) => {
-            const draft = itemEdits[item._id];
-            const draftQty = Number(draft?.orderedQty ?? item.orderedQty);
-            const draftPriceRupees = Number(
-              draft?.unitPriceRupees ?? paiseToRupees(item.unitPricePaise),
-            );
-            const previewUnitPaise =
-              Number.isFinite(draftPriceRupees) && draftPriceRupees >= 0
-                ? rupeesToPaise(draftPriceRupees)
-                : item.unitPricePaise;
-            const previewLineTotal =
-              Number.isFinite(draftQty) && draftQty > 0
-                ? calcLineTotalPaise(previewUnitPaise, draftQty)
-                : 0;
-            const maxDispatch = Math.max(0, item.orderedQty - item.dispatchedQty);
-            const minEditableQty = Math.max(1, item.dispatchedQty, item.deliveredQty);
-
-            return (
-              <div
-                key={item._id}
-                className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 transition-colors"
-              >
-                <div className="flex items-start justify-between gap-2 text-body-semibold">
-                  <div className="min-w-0">
-                    <p className="break-words text-text-primary">
-                      {item.productSnapshot.name}
-                      {item.productSnapshot.variantLabel ? ` (${item.productSnapshot.variantLabel})` : ''}
-                    </p>
-                    <p className="mt-0.5 text-caption-1-regular text-text-secondary tabular-nums">
-                      {editingItems ? draftQty || 0 : item.orderedQty} {item.productSnapshot.unit} ×{' '}
-                      <Money paise={editingItems ? previewUnitPaise : item.unitPricePaise} />
-                      {item.productSnapshot.sku ? ` · ${item.productSnapshot.sku}` : ''}
-                    </p>
-                  </div>
-                  <span className="shrink-0 tabular-nums text-text-primary">
-                    <Money paise={editingItems ? previewLineTotal : item.lineTotalPaise} />
-                  </span>
-                </div>
-
-                {editingItems ? (
-                  <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                    <Input
-                      label={`Qty (${item.productSnapshot.unit})`}
-                      type="number"
-                      min={minEditableQty}
-                      step="any"
-                      className="min-h-[38px]"
-                      value={draft?.orderedQty ?? String(item.orderedQty)}
-                      onChange={(e) =>
-                        setItemEdits((prev) => ({
-                          ...prev,
-                          [item._id]: {
-                            orderedQty: e.target.value,
-                            unitPriceRupees:
-                              prev[item._id]?.unitPriceRupees ??
-                              paiseToRupees(item.unitPricePaise).toFixed(2),
-                          },
-                        }))
-                      }
-                    />
-                    <Input
-                      label="Unit Price (₹)"
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      className="min-h-[38px]"
-                      value={
-                        draft?.unitPriceRupees ?? paiseToRupees(item.unitPricePaise).toFixed(2)
-                      }
-                      onChange={(e) =>
-                        setItemEdits((prev) => ({
-                          ...prev,
-                          [item._id]: {
-                            orderedQty: prev[item._id]?.orderedQty ?? String(item.orderedQty),
-                            unitPriceRupees: e.target.value,
-                          },
-                        }))
-                      }
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl bg-[var(--fintech-surface-soft)] px-2 py-2 text-center tabular-nums">
-                      <div>
-                        <p className="text-caption-2-medium text-text-tertiary">Ordered</p>
-                        <p className="mt-0.5 text-body-2-bold text-text-primary">
-                          {item.orderedQty}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-caption-2-medium text-text-tertiary">Sent</p>
-                        <p className="mt-0.5 text-body-2-bold text-text-primary">
-                          {item.dispatchedQty}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-caption-2-medium text-text-tertiary">Delivered</p>
-                        <p className="mt-0.5 text-body-2-bold text-text-primary">
-                          {item.deliveredQty}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-caption-2-medium text-text-tertiary">Left</p>
-                        <p className="mt-0.5 text-body-2-bold text-text-primary">
-                          {item.remainingQty}
-                        </p>
-                      </div>
-                    </div>
-
-                    {showDeliveryForm && canRecordPartialDelivery && item.remainingQty > 0 && (
-                      <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-                        <Input
-                          label={maxDispatch > 0 ? `Dispatch (max ${maxDispatch})` : 'Dispatched'}
-                          type="number"
-                          min={0}
-                          max={maxDispatch}
-                          disabled={maxDispatch === 0}
-                          className="min-h-[38px]"
-                          value={deliveryInputs[item._id]?.dispatchedQty ?? '0'}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            const num = Math.min(maxDispatch, Math.max(0, Number(raw) || 0));
-                            setDeliveryInputs((prev) => ({
-                              ...prev,
-                              [item._id]: {
-                                dispatchedQty: raw === '' ? '' : String(num),
-                                deliveredQty: prev[item._id]?.deliveredQty ?? '0',
-                              },
-                            }));
-                          }}
-                        />
-                        <Input
-                          label={`Deliver (max ${item.remainingQty})`}
-                          type="number"
-                          min={0}
-                          max={item.remainingQty}
-                          className="min-h-[38px]"
-                          value={deliveryInputs[item._id]?.deliveredQty ?? '0'}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            const num = Math.min(
-                              item.remainingQty,
-                              Math.max(0, Number(raw) || 0),
-                            );
-                            setDeliveryInputs((prev) => ({
-                              ...prev,
-                              [item._id]: {
-                                dispatchedQty: prev[item._id]?.dispatchedQty ?? '0',
-                                deliveredQty: raw === '' ? '' : String(num),
-                              },
-                            }));
-                          }}
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
-
-          {showDeliveryForm && canRecordPartialDelivery && !editingItems && (
-            <div className="space-y-2.5 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5">
-              <Textarea
-                className="min-h-[54px] bg-[var(--fintech-surface)] py-2"
-                placeholder="Delivery notes (vehicle #, driver, etc.)"
-                value={deliveryNotes}
-                onChange={(e) => setDeliveryNotes(e.target.value)}
-              />
-              <Button
-                variant={hasDeliveryInput ? 'primary' : 'secondary'}
-                className="w-full"
-                loading={busy}
-                onClick={recordDelivery}
-              >
-                Save Partial Delivery
-              </Button>
-            </div>
-          )}
-
-          {detail.deliveries.length > 0 && (
-            <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)]">
-              <button
-                type="button"
-                aria-expanded={showDeliveries}
-                onClick={() => setShowDeliveries((v) => !v)}
-                className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-caption-1-semibold text-text-primary cursor-pointer"
-              >
-                <span className="flex items-center gap-1.5">
-                  <RiHistoryLine className="h-3.5 w-3.5 text-text-secondary" />
-                  Delivery Log ({detail.deliveries.length})
-                </span>
-                <RiArrowDownSLine
-                  className={`h-4 w-4 text-text-secondary transition-transform duration-200 ${
-                    showDeliveries ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-              <div className="anim-collapse" data-open={showDeliveries ? 'true' : 'false'}>
-                <div>
-                  <div className="divide-y divide-separator-border border-t border-separator-border px-3.5">
-                    {detail.deliveries.map((del) => (
-                      <div key={del._id} className="space-y-1 py-2.5 text-caption-1-regular">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-text-primary tabular-nums">
-                            {formatDateShort(del.deliveryDate)}
-                          </span>
-                          {del.notes && (
-                            <span className="truncate text-text-secondary">{del.notes}</span>
-                          )}
-                        </div>
-                        <div className="space-y-0.5 text-[11.5px] text-text-secondary tabular-nums">
-                          {del.items.map((di, idx) => (
-                            <p key={`${di.orderItemId}-${idx}`}>
-                              {di.productName}:{' '}
-                              {di.dispatchedQty > 0 ? `+${di.dispatchedQty} sent` : ''}
-                              {di.dispatchedQty > 0 && di.deliveredQty > 0 ? ' · ' : ''}
-                              {di.deliveredQty > 0 ? `+${di.deliveredQty} delivered` : ''}
-                            </p>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* 4. Invoice */}
-        {(detail.invoice || detail.order.status !== 'CANCELLED') && (
-          <div className="border-t border-separator-border pt-3.5">
-            {detail.invoice ? (
-              <div className="grid grid-cols-2 gap-2.5">
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() => setViewingInvoiceId(detail.invoice!._id)}
-                >
-                  <RiEyeLine className="h-4 w-4" /> View Invoice
-                </Button>
-                <Button
-                  className="w-full"
-                  loading={downloadingInv}
-                  onClick={() => {
-                    const inv = detail.invoice!;
-                    setDownloadingInv(true);
-                    void downloadAuthorizedFile(
-                      `/api/v1/finance/invoices/${inv._id}/pdf`,
-                      `${inv.invoiceNumber}.pdf`,
-                    )
-                      .catch((err) => toast((err as Error).message || 'Could not download invoice PDF', 'error'))
-                      .finally(() => setDownloadingInv(false));
-                  }}
-                >
-                  <RiDownloadLine className="h-4 w-4" /> Download PDF
-                </Button>
-              </div>
-            ) : (
-              <Button
-                className="w-full"
-                loading={busy}
-                disabled={editingItems}
-                onClick={generateInvoice}
-              >
-                <RiFileTextLine className="h-4 w-4" />
-                {editingItems ? 'Save item edits before invoicing' : 'Generate Invoice (Add to Ledger)'}
-              </Button>
-            )}
-          </div>
-        )}
-
-        {/* 5. Admin Internal Notes */}
-        <div className="space-y-2 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-caption-1-semibold text-text-secondary">
-              <RiStickyNoteLine className="h-3.5 w-3.5" /> Internal Notes (Admin only)
-            </span>
-            {notesChanged && (
-              <Button size="sm" loading={busy} onClick={() => void saveInternalNotes()}>
-                Save Note
-              </Button>
-            )}
-          </div>
-          <Textarea
-            className="min-h-[54px] bg-[var(--fintech-surface)] py-2 text-body-2-regular"
-            placeholder="Add dispatch instructions, internal remarks, or packing notes..."
-            value={internalNotesDraft}
-            onChange={(e) => setInternalNotesDraft(e.target.value)}
-          />
-        </div>
-      </div>
-    );
-  };
 
   return (
     <div className="stagger-page space-y-4 lg:space-y-5">
@@ -1623,12 +787,12 @@ export function AdminOrdersPage() {
           <div
             role="group"
             aria-label="Order view mode"
-            className="inline-flex rounded-lg border border-border-default bg-[var(--fintech-surface)] p-0.5"
+            className="inline-flex h-9 items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] p-0.5"
           >
             <button
               type="button"
               onClick={() => setViewMode('grouped')}
-              className={`rounded-md px-3 py-1.5 text-[12px] font-semibold transition-all duration-150 cursor-pointer ${
+              className={`h-full rounded-[8px] px-3 text-caption-1-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
                 viewMode === 'grouped'
                   ? 'bg-[#111317] text-white shadow-2xs dark:bg-white dark:text-[#111317]'
                   : 'text-text-secondary hover:text-text-primary'
@@ -1639,7 +803,7 @@ export function AdminOrdersPage() {
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className={`rounded-md px-3 py-1.5 text-[12px] font-semibold transition-all duration-150 cursor-pointer ${
+              className={`h-full rounded-[8px] px-3 text-caption-1-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
                 viewMode === 'list'
                   ? 'bg-[#111317] text-white shadow-2xs dark:bg-white dark:text-[#111317]'
                   : 'text-text-secondary hover:text-text-primary'
@@ -1656,12 +820,12 @@ export function AdminOrdersPage() {
         <div
           role="group"
           aria-label="Order view mode"
-          className="inline-flex rounded-lg border border-border-default bg-[var(--fintech-surface)] p-0.5"
+          className="inline-flex h-8 items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] p-0.5"
         >
           <button
             type="button"
             onClick={() => setViewMode('grouped')}
-            className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-all duration-150 cursor-pointer ${
+            className={`h-full rounded-[8px] px-2.5 text-[11.5px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
               viewMode === 'grouped'
                 ? 'bg-[#111317] text-white shadow-2xs dark:bg-white dark:text-[#111317]'
                 : 'text-text-secondary'
@@ -1672,7 +836,7 @@ export function AdminOrdersPage() {
           <button
             type="button"
             onClick={() => setViewMode('list')}
-            className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-all duration-150 cursor-pointer ${
+            className={`h-full rounded-[8px] px-2.5 text-[11.5px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
               viewMode === 'list'
                 ? 'bg-[#111317] text-white shadow-2xs dark:bg-white dark:text-[#111317]'
                 : 'text-text-secondary'
@@ -1683,21 +847,95 @@ export function AdminOrdersPage() {
         </div>
       </div>
 
-      {/* Compact Mobile Queue Summary */}
+      {/* Mobile Compact 3-Up Summary Strip */}
       <div className="grid grid-cols-3 gap-2 lg:hidden">
-        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
           <p className="text-[11px] font-medium text-text-secondary">New</p>
-          <p className="mt-0.5 text-[15px] font-semibold text-text-primary tabular-nums">{newCount}</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">{newCount}</p>
         </div>
-        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
-          <p className="text-[11px] font-medium text-text-secondary">In Dispatch</p>
-          <p className="mt-0.5 text-[15px] font-semibold text-text-primary tabular-nums">{dispatchCount}</p>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">In Progress</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">{inProgressCount}</p>
         </div>
-        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
           <p className="text-[11px] font-medium text-text-secondary">Delivered</p>
-          <p className="mt-0.5 text-[15px] font-semibold text-text-primary tabular-nums">{deliveredCount}</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">{deliveredCount}</p>
         </div>
       </div>
+
+      {/* Desktop 4-Column Dashboard-Matched KPI Row */}
+      <section className="stagger-grid hidden grid-cols-2 gap-4 xl:grid-cols-4 lg:grid">
+        <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
+          <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
+            <span>Order Volume</span>
+            <span className="tabular-nums">{nonCancelledOrders.length} active</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <Money paise={filteredVolumePaise} compact animate />
+          </div>
+          <div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                style={{ width: `${deliveredPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+              <span>{customerGroups.length} client{customerGroups.length === 1 ? '' : 's'}</span>
+              <span className="tabular-nums">{deliveredPct}% delivered</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>New Orders</span>
+            <MiniSparkline values={sparkValues} />
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={String(newCount)} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>Awaiting confirmation</span>
+            <StatusDot tone={newCount > 0 ? 'blue' : 'neutral'} className="text-[11.5px]">
+              {newCount > 0 ? 'Review' : 'Clear'}
+            </StatusDot>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>In Progress</span>
+            <span className="text-[11px] text-text-tertiary">Confirmed → Dispatched</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={`${inProgressCount} Orders`} />
+          </div>
+          <div>
+            <PipelineStageBar segments={pipelineSegments} className="mt-3" />
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-text-tertiary">
+              <span>{confirmedCount + processingCount} processing</span>
+              <span className="font-semibold text-text-primary">{dispatchedCount} dispatched</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[12px] font-medium text-text-secondary">Delivered</p>
+              <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+                <OdometerText value={String(deliveredCount)} />
+              </div>
+            </div>
+            <CollectionDonut percent={deliveredPct} size={50} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>Completion rate</span>
+            <span className="font-semibold text-status-lime-text tabular-nums">{deliveredPct}%</span>
+          </div>
+        </div>
+      </section>
 
       <DesktopToolbar
         filters={filters.map((f) => ({
@@ -1705,13 +943,7 @@ export function AdminOrdersPage() {
           label: f === 'ALL' ? 'All' : ORDER_STATUS_LABELS[f as OrderStatus],
         }))}
         activeFilter={statusFilter}
-        onFilterChange={(f) => {
-          setStatusFilter(f);
-          activeOrderIdRef.current = null;
-          setDetail(null);
-          setDetailError(null);
-          if (routeOrderId) navigate('/admin/orders', { replace: true });
-        }}
+        onFilterChange={(f) => setStatusFilter(f)}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search order #, company, mobile..."
@@ -1797,7 +1029,7 @@ export function AdminOrdersPage() {
                               <button
                                 key={o._id}
                                 type="button"
-                                onClick={() => selectOrder(o._id)}
+                                onClick={() => navigate(`/admin/orders/${o._id}`)}
                                 className="flex w-full items-center justify-between gap-2 py-2.5 pl-4 pr-3.5 text-left transition-colors active:bg-[var(--fintech-surface-soft)] cursor-pointer"
                               >
                                 <div className="min-w-0 flex-1">
@@ -1833,7 +1065,7 @@ export function AdminOrdersPage() {
                   <button
                     key={o._id}
                     type="button"
-                    onClick={() => selectOrder(o._id)}
+                    onClick={() => navigate(`/admin/orders/${o._id}`)}
                     className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left transition-colors active:bg-[var(--fintech-surface-soft)] cursor-pointer"
                   >
                     <div className="min-w-0 flex-1">
@@ -1861,16 +1093,37 @@ export function AdminOrdersPage() {
                 ))}
           </div>
 
-          {/* Desktop 7/5 Master-Detail Workspace */}
-          <div className="hidden lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
-            <div className="col-span-7 overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
+          {/* Desktop Full-Width Orders Table (Matching Dashboard Table Design) */}
+          <section className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+            <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+              <div>
+                <h2 className="text-[15px] font-semibold text-text-primary">
+                  {viewMode === 'grouped' ? 'Orders by Client' : 'All Orders'}
+                </h2>
+                <p className="text-[12px] text-text-secondary">
+                  {viewMode === 'grouped'
+                    ? 'Expand a client account and click any order to view items, dispatch status, and invoice'
+                    : 'Click any order row to view items, update status, record deliveries, and issue invoices'}
+                </p>
+              </div>
+              <span className="text-caption-1-medium text-text-tertiary tabular-nums">
+                {viewMode === 'grouped'
+                  ? `${customerGroups.length} client${customerGroups.length === 1 ? '' : 's'}`
+                  : `${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'}`}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
               <table className="w-full text-left text-[13.5px]">
                 <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                   <tr>
-                    <th className="px-4 py-3">{viewMode === 'grouped' ? 'Customer / Order' : 'Order'}</th>
-                    <th className="px-4 py-3">{viewMode === 'grouped' ? 'Latest / Payment' : 'Customer'}</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Total</th>
+                    <th className="px-5 py-3">{viewMode === 'grouped' ? 'Client / Order ID' : 'Order ID'}</th>
+                    <th className="px-5 py-3">{viewMode === 'grouped' ? 'Contact / Note' : 'Customer'}</th>
+                    <th className="px-5 py-3">Date</th>
+                    <th className="px-5 py-3">Payment</th>
+                    <th className="px-5 py-3">Status</th>
+                    <th className="px-5 py-3 text-right">Amount</th>
+                    <th className="w-10 px-3 py-3" aria-label="Open" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-separator-border">
@@ -1887,210 +1140,1009 @@ export function AdminOrdersPage() {
                                   : 'hover:bg-[var(--fintech-surface-soft)]/70'
                               }`}
                             >
-                              <td className="max-w-[200px] px-4 py-3">
+                              <td className="px-5 py-3.5">
                                 <div className="flex items-center gap-2">
                                   <RiArrowDownSLine
                                     className={`h-4 w-4 shrink-0 text-text-secondary transition-transform duration-200 ${
                                       isOpen ? 'rotate-180' : ''
                                     }`}
                                   />
-                                  <span className="truncate font-semibold text-text-primary">{g.companyName}</span>
+                                  <span className="font-semibold text-text-primary">{g.companyName}</span>
                                 </div>
                               </td>
-                              <td className="px-4 py-3 text-[12px] text-text-secondary tabular-nums whitespace-nowrap">
+                              <td className="px-5 py-3.5 text-[12.5px] text-text-secondary">
+                                {g.customerName}
+                              </td>
+                              <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
                                 Latest {formatDateShort(g.latestDate)}
                               </td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <span className="text-[12px] font-medium text-text-secondary tabular-nums">
-                                  {g.orders.length} order{g.orders.length === 1 ? '' : 's'}
-                                </span>
+                              <td className="px-5 py-3.5 text-[12px] text-text-tertiary">
+                                {g.orders.length} order{g.orders.length === 1 ? '' : 's'}
                               </td>
-                              <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                              <td className="px-5 py-3.5 text-[12px] text-text-secondary">
+                                {isOpen ? 'Expanded' : 'Click to expand'}
+                              </td>
+                              <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
                                 <Money paise={g.totalPaise} />
                               </td>
+                              <td className="px-3 py-3.5 text-right text-text-tertiary" />
                             </tr>
                             {isOpen &&
-                              g.orders.map((o) => {
-                                const selected = detail?.order._id === o._id;
-                                return (
-                                  <tr
-                                    key={o._id}
-                                    onClick={() => selectOrder(o._id)}
-                                    className={`cursor-pointer transition-colors duration-150 ${
-                                      selected
-                                        ? 'bg-[var(--fintech-surface-soft)]'
-                                        : 'hover:bg-[var(--fintech-surface-soft)]/50'
-                                    }`}
-                                  >
-                                    <td className="doc-code py-2.5 pl-10 pr-4 font-semibold text-text-primary whitespace-nowrap">
-                                      {o.orderNumber}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-[12px] text-text-secondary tabular-nums whitespace-nowrap">
-                                      {formatDateShort(o.createdAt)} · {PAYMENT_STATUS_LABELS[o.paymentStatus]}
-                                    </td>
-                                    <td className="px-4 py-2.5 whitespace-nowrap">
-                                      <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
-                                        {ORDER_STATUS_LABELS[o.status]}
-                                      </StatusDot>
-                                    </td>
-                                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums whitespace-nowrap">
-                                      <Money paise={o.totalPaise} />
-                                    </td>
-                                  </tr>
-                                );
-                              })}
+                              g.orders.map((o) => (
+                                <tr
+                                  key={o._id}
+                                  onClick={() => navigate(`/admin/orders/${o._id}`)}
+                                  className="cursor-pointer bg-[var(--fintech-surface)] transition-colors duration-150 hover:bg-[var(--fintech-surface-soft)]/70"
+                                >
+                                  <td className="doc-code py-3 pl-11 pr-5 font-semibold text-text-primary whitespace-nowrap">
+                                    {o.orderNumber}
+                                  </td>
+                                  <td className="max-w-[240px] truncate px-5 py-3 text-[12.5px] text-text-secondary">
+                                    {o.customerNotes || '—'}
+                                  </td>
+                                  <td className="px-5 py-3 text-text-secondary tabular-nums whitespace-nowrap">
+                                    {formatDateShort(o.createdAt)}
+                                  </td>
+                                  <td className="px-5 py-3 whitespace-nowrap">
+                                    <StatusDot tone={orderStatusTone(o.paymentStatus)} className="text-[12px]">
+                                      {PAYMENT_STATUS_LABELS[o.paymentStatus]}
+                                    </StatusDot>
+                                  </td>
+                                  <td className="px-5 py-3 whitespace-nowrap">
+                                    <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
+                                      {ORDER_STATUS_LABELS[o.status]}
+                                    </StatusDot>
+                                  </td>
+                                  <td className="px-5 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                                    <Money paise={o.totalPaise} />
+                                  </td>
+                                  <td className="px-3 py-3 text-right text-text-tertiary">
+                                    <RiArrowRightSLine className="inline h-4 w-4" />
+                                  </td>
+                                </tr>
+                              ))}
                           </Fragment>
                         );
                       })
-                    : filteredOrders.map((o) => {
-                        const selected = detail?.order._id === o._id;
-                        return (
-                          <tr
-                            key={o._id}
-                            onClick={() => selectOrder(o._id)}
-                            className={`cursor-pointer transition-colors duration-150 ${
-                              selected
-                                ? 'bg-[var(--fintech-surface-soft)]'
-                                : 'hover:bg-[var(--fintech-surface-soft)]/70'
-                            }`}
-                          >
-                            <td className="doc-code px-4 py-3 font-semibold text-text-primary whitespace-nowrap">
-                              {o.orderNumber}
-                            </td>
-                            <td className="max-w-[220px] px-4 py-3">
-                              <p className="truncate font-semibold text-text-primary">
-                                {o.customerSnapshot.companyName}
-                              </p>
-                              <p className="truncate text-[11.5px] text-text-secondary">
-                                {formatDateShort(o.createdAt)} · {o.customerSnapshot.name}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
-                                {ORDER_STATUS_LABELS[o.status]}
-                              </StatusDot>
-                            </td>
-                            <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
-                              <Money paise={o.totalPaise} />
-                            </td>
-                          </tr>
-                        );
-                      })}
+                    : filteredOrders.map((o) => (
+                        <tr
+                          key={o._id}
+                          onClick={() => navigate(`/admin/orders/${o._id}`)}
+                          className="cursor-pointer transition-colors duration-150 hover:bg-[var(--fintech-surface-soft)]/70"
+                        >
+                          <td className="doc-code px-5 py-3.5 font-semibold text-text-primary whitespace-nowrap">
+                            {o.orderNumber}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <p className="font-semibold text-text-primary">
+                              {o.customerSnapshot.companyName}
+                            </p>
+                            <p className="text-[12px] text-text-secondary">
+                              {o.customerSnapshot.name}
+                            </p>
+                          </td>
+                          <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
+                            {formatDateShort(o.createdAt)}
+                          </td>
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            <StatusDot tone={orderStatusTone(o.paymentStatus)} className="text-[12px]">
+                              {PAYMENT_STATUS_LABELS[o.paymentStatus]}
+                            </StatusDot>
+                          </td>
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
+                              {ORDER_STATUS_LABELS[o.status]}
+                            </StatusDot>
+                          </td>
+                          <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                            <Money paise={o.totalPaise} />
+                          </td>
+                          <td className="px-3 py-3.5 text-right text-text-tertiary">
+                            <RiArrowRightSLine className="inline h-4 w-4" />
+                          </td>
+                        </tr>
+                      ))}
                 </tbody>
               </table>
             </div>
-
-            <div className="sticky top-5 col-span-5 relative overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
-              <div
-                onScroll={inspectorFade.onScroll}
-                className="max-h-[calc(100dvh-40px)] overflow-y-auto p-5"
-              >
-                {detailLoading && !detail ? (
-                  <PageLoader />
-                ) : detailError && !detail ? (
-                  <EmptyState
-                    icon={<RiErrorWarningLine className="h-6 w-6" />}
-                    title="Unable to load order"
-                    description={detailError}
-                    action={
-                      <div className="flex items-center gap-2">
-                        {routeOrderId && (
-                          <Button onClick={() => void openOrder(routeOrderId)}>Retry</Button>
-                        )}
-                        <Button variant="secondary" onClick={closeDetail}>
-                          Clear
-                        </Button>
-                      </div>
-                    }
-                  />
-                ) : detail ? (
-                  renderInspectorContent()
-                ) : (
-                  <div className="flex min-h-[260px] flex-col items-center justify-center text-center">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--fintech-surface-soft)] text-text-secondary">
-                      <RiFileTextLine className="h-5 w-5" />
-                    </div>
-                    <p className="mt-3 text-[14px] font-semibold text-text-primary">
-                      Select an order to inspect
-                    </p>
-                    <p className="mt-1 max-w-xs text-[12.5px] text-text-secondary">
-                      Edit quantities or prices before invoicing, record deliveries, and issue PDF invoices.
-                    </p>
-                  </div>
-                )}
-              </div>
-              <ScrollFade progress={inspectorFade.progress} surfaceClassName="from-[var(--fintech-surface)]" />
-            </div>
-          </div>
+          </section>
         </>
       )}
+    </div>
+  );
+}
 
-      {/* Mobile Sheet Inspector */}
-      <div className="lg:hidden">
-        <Sheet
-          open={Boolean(detail || (routeOrderId && detailError))}
-          onClose={closeDetail}
-          title={detail?.order.orderNumber ?? 'Order'}
-          footer={
-            detail ? (
-              <Button type="button" variant="secondary" className="w-full" onClick={closeDetail}>
-                Done
-              </Button>
-            ) : undefined
-          }
+/* ─── Admin Order Detail Page (Dedicated /admin/orders/:id Route) ─────────── */
+
+export function AdminOrderDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { liveTick, toast } = useApp();
+
+  const [deliveryInputs, setDeliveryInputs] = useState<
+    Record<string, { dispatchedQty: string; deliveredQty: string }>
+  >({});
+  const [deliveryNotes, setDeliveryNotes] = useState('');
+  const [internalNotesDraft, setInternalNotesDraft] = useState('');
+  const [editingItems, setEditingItems] = useState(false);
+  const [itemEdits, setItemEdits] = useState<
+    Record<string, { orderedQty: string; unitPriceRupees: string }>
+  >({});
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [cancelReasonDraft, setCancelReasonDraft] = useState('');
+  const [showDeliveries, setShowDeliveries] = useState(false);
+  const [showDeliveryForm, setShowDeliveryForm] = useState(false);
+  const [justUpdated, setJustUpdated] = useState(false);
+  const [downloadingInv, setDownloadingInv] = useState(false);
+  const [viewingInvoiceId, setViewingInvoiceId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const {
+    data: detail,
+    loading,
+    error,
+    refetch: reloadOrder,
+  } = useCachedQuery<OrderDetailPayload>(
+    id ? `admin:order:${id}` : null,
+    () => apiRequest<OrderDetailPayload>(`/api/v1/orders/${id}`),
+    {
+      refreshToken: liveTick,
+      onError: (err) => toast(err.message, 'error'),
+    },
+  );
+
+  const seedItemEditsFromDetail = useCallback((resp: OrderDetailPayload) => {
+    const nextEdits: Record<string, { orderedQty: string; unitPriceRupees: string }> = {};
+    for (const i of resp.items) {
+      nextEdits[i._id] = {
+        orderedQty: String(i.orderedQty),
+        unitPriceRupees: paiseToRupees(i.unitPricePaise).toFixed(2),
+      };
+    }
+    setItemEdits(nextEdits);
+  }, []);
+
+  useEffect(() => {
+    if (!detail) return;
+    setInternalNotesDraft(detail.order.internalNotes ?? '');
+    setDeliveryInputs((prev) => {
+      const map: Record<string, { dispatchedQty: string; deliveredQty: string }> = {};
+      detail.items.forEach((i) => {
+        map[i._id] = prev[i._id] ?? { dispatchedQty: '0', deliveredQty: '0' };
+      });
+      return map;
+    });
+    if (!editingItems) {
+      seedItemEditsFromDetail(detail);
+    }
+  }, [detail, editingItems, seedItemEditsFromDetail]);
+
+  const flashUpdated = useCallback(() => {
+    setJustUpdated(true);
+    setTimeout(() => setJustUpdated(false), 900);
+  }, []);
+
+  const syncOrderCaches = useCallback(async () => {
+    invalidateCache('admin:orders:');
+    invalidateCache('admin:dashboard');
+    invalidateCache('admin:payments:');
+    invalidateCache('admin:customers:');
+    if (id) invalidateCache(`admin:order:${id}`);
+    await reloadOrder();
+  }, [id, reloadOrder]);
+
+  const changeStatus = async (status: OrderStatus, cancelReason?: string) => {
+    if (!detail) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/orders/${detail.order._id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status,
+          ...(cancelReason !== undefined ? { cancelReason } : {}),
+        }),
+      });
+      setCancelConfirmOpen(false);
+      setCancelReasonDraft('');
+      toast(`Order updated to ${ORDER_STATUS_LABELS[status]}`, 'success');
+      flashUpdated();
+      await syncOrderCaches();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveInternalNotes = async () => {
+    if (!detail) return;
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/orders/${detail.order._id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: detail.order.status,
+          internalNotes: internalNotesDraft.trim(),
+        }),
+      });
+      toast('Internal notes saved', 'success');
+      flashUpdated();
+      await syncOrderCaches();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const parsedItemEdits = useMemo(() => {
+    if (!detail) return { valid: false, lines: [], subtotalPaise: 0, error: '' };
+    const lines: Array<{
+      orderItemId: string;
+      orderedQty: number;
+      unitPricePaise: number;
+      lineTotalPaise: number;
+    }> = [];
+    let subtotalPaise = 0;
+
+    for (const item of detail.items) {
+      const draft = itemEdits[item._id];
+      const qty = Number(draft?.orderedQty ?? item.orderedQty);
+      const priceRupees = Number(draft?.unitPriceRupees ?? paiseToRupees(item.unitPricePaise));
+
+      if (!Number.isFinite(qty) || qty <= 0) {
+        return {
+          valid: false,
+          lines: [],
+          subtotalPaise: 0,
+          error: `Quantity for ${item.productSnapshot.name} must be greater than 0`,
+        };
+      }
+      const minAllowed = Math.max(item.dispatchedQty, item.deliveredQty);
+      if (qty < minAllowed) {
+        return {
+          valid: false,
+          lines: [],
+          subtotalPaise: 0,
+          error: `${item.productSnapshot.name} quantity cannot be less than ${minAllowed} (already dispatched/delivered)`,
+        };
+      }
+      if (!Number.isFinite(priceRupees) || priceRupees < 0) {
+        return {
+          valid: false,
+          lines: [],
+          subtotalPaise: 0,
+          error: `Price for ${item.productSnapshot.name} cannot be negative`,
+        };
+      }
+      const unitPricePaise = rupeesToPaise(priceRupees);
+      const lineTotalPaise = calcLineTotalPaise(unitPricePaise, qty);
+      subtotalPaise += lineTotalPaise;
+      lines.push({ orderItemId: item._id, orderedQty: qty, unitPricePaise, lineTotalPaise });
+    }
+
+    return { valid: true, lines, subtotalPaise, error: '' };
+  }, [detail, itemEdits]);
+
+  const saveOrderItems = async () => {
+    if (!detail) return;
+    if (!parsedItemEdits.valid) {
+      toast(parsedItemEdits.error || 'Check item quantities and prices', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/orders/${detail.order._id}/items`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          items: parsedItemEdits.lines.map((l) => ({
+            orderItemId: l.orderItemId,
+            orderedQty: l.orderedQty,
+            unitPricePaise: l.unitPricePaise,
+          })),
+          internalNotes: internalNotesDraft.trim(),
+        }),
+      });
+      setEditingItems(false);
+      toast('Order items & totals updated', 'success');
+      flashUpdated();
+      await syncOrderCaches();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recordDelivery = async () => {
+    if (!detail) return;
+    const items = Object.entries(deliveryInputs)
+      .map(([orderItemId, v]) => ({
+        orderItemId,
+        dispatchedQty: Math.max(0, Number(v.dispatchedQty) || 0),
+        deliveredQty: Math.max(0, Number(v.deliveredQty) || 0),
+      }))
+      .filter((i) => i.dispatchedQty > 0 || i.deliveredQty > 0);
+    if (items.length === 0) {
+      toast('Enter dispatched or delivered quantity first', 'error');
+      return;
+    }
+    for (const entry of items) {
+      const target = detail.items.find((it) => it._id === entry.orderItemId);
+      if (!target) continue;
+      const maxDispatch = Math.max(0, target.orderedQty - target.dispatchedQty);
+      if (entry.dispatchedQty > maxDispatch) {
+        toast(`Max dispatchable qty for ${target.productSnapshot.name} is ${maxDispatch}`, 'error');
+        return;
+      }
+      if (entry.deliveredQty > target.remainingQty) {
+        toast(`Max deliverable qty for ${target.productSnapshot.name} is ${target.remainingQty}`, 'error');
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      await apiRequest(`/api/v1/orders/${detail.order._id}/deliveries`, {
+        method: 'POST',
+        body: JSON.stringify({
+          deliveryDate: new Date().toISOString().slice(0, 10),
+          notes: deliveryNotes,
+          items,
+        }),
+      });
+      setDeliveryNotes('');
+      setShowDeliveryForm(false);
+      const resetMap: Record<string, { dispatchedQty: string; deliveredQty: string }> = {};
+      detail.items.forEach((i) => {
+        resetMap[i._id] = { dispatchedQty: '0', deliveredQty: '0' };
+      });
+      setDeliveryInputs(resetMap);
+      toast('Delivery recorded', 'success');
+      flashUpdated();
+      await syncOrderCaches();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const generateInvoice = async () => {
+    if (!detail) return;
+    setBusy(true);
+    try {
+      await apiRequest('/api/v1/finance/invoices', {
+        method: 'POST',
+        body: JSON.stringify({ orderId: detail.order._id }),
+      });
+      toast('Invoice issued & added to customer ledger', 'success');
+      flashUpdated();
+      await syncOrderCaches();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const transitionActionLabel = (next: OrderStatus): string => {
+    switch (next) {
+      case 'CONFIRMED':
+        return 'Confirm Order';
+      case 'PROCESSING':
+        return 'Start Processing';
+      case 'DISPATCHED':
+        return 'Mark Dispatched';
+      case 'DELIVERED':
+        return 'Mark Delivered';
+      case 'CANCELLED':
+        return 'Cancel Order';
+      default:
+        return `Mark ${ORDER_STATUS_LABELS[next]}`;
+    }
+  };
+
+  if (loading && !detail) return <PageLoader />;
+  if (!detail) {
+    return (
+      <div className="space-y-4">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="h-9 w-9 px-0"
+          aria-label="Back to orders"
+          onClick={() => navigate('/admin/orders')}
         >
-          {detailError && !detail ? (
-            <EmptyState
-              icon={<RiErrorWarningLine className="h-6 w-6" />}
-              title="Unable to load order"
-              description={detailError}
-              action={
-                routeOrderId ? (
-                  <Button onClick={() => void openOrder(routeOrderId)}>Retry</Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            renderInspectorContent()
+          <RiArrowLeftLine className="h-4 w-4" />
+        </Button>
+        <EmptyState
+          icon={<RiErrorWarningLine className="h-6 w-6" />}
+          title="Unable to load order"
+          description={error?.message || 'Check your connection or return to all orders.'}
+          action={
+            <div className="flex items-center gap-2">
+              <Button onClick={() => void reloadOrder()}>Retry</Button>
+              <Button variant="secondary" onClick={() => navigate('/admin/orders')}>
+                All Orders
+              </Button>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
+  const transitions = ORDER_STATUS_TRANSITIONS[detail.order.status] ?? [];
+  const canEditItems =
+    !detail.invoice &&
+    detail.order.status !== 'DELIVERED' &&
+    detail.order.status !== 'CANCELLED';
+  const canRecordPartialDelivery =
+    ['CONFIRMED', 'PROCESSING', 'READY_FOR_DISPATCH', 'DISPATCHED', 'PARTIALLY_DELIVERED'].includes(
+      detail.order.status,
+    ) && detail.items.some((i) => i.remainingQty > 0);
+  const hasDeliveryInput = Object.values(deliveryInputs).some(
+    (v) => (Number(v.dispatchedQty) || 0) > 0 || (Number(v.deliveredQty) || 0) > 0,
+  );
+  const notesChanged = internalNotesDraft.trim() !== (detail.order.internalNotes ?? '').trim();
+  const totalOrdered = detail.items.reduce((s, i) => s + i.orderedQty, 0);
+
+  return (
+    <div className="stagger-page w-full space-y-4 lg:space-y-5">
+      <DesktopPageHeader
+        icon={<RiFileList3Line className="h-5 w-5" />}
+        title={detail.order.orderNumber}
+        countLabel={`${detail.order.customerSnapshot.companyName} · ${totalOrdered} ordered · ${ORDER_STATUS_LABELS[detail.order.status]}`}
+        actions={
+          <Button variant="secondary" onClick={() => navigate('/admin/orders')}>
+            <RiArrowLeftLine className="h-4 w-4" /> All Orders
+          </Button>
+        }
+      />
+
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="h-9 w-9 px-0"
+          aria-label="Back to orders"
+          onClick={() => navigate('/admin/orders')}
+        >
+          <RiArrowLeftLine className="h-4 w-4" />
+        </Button>
+        <PageHeading>Order Details</PageHeading>
+        <div className="w-9" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+        {/* Left Column: Status, Customer Summary, Invoice & Notes */}
+        <div className="space-y-4 lg:col-span-5">
+          <Card className={`space-y-4 ${justUpdated ? 'anim-success-pulse' : ''}`}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-caption-1-regular text-text-secondary">Order ID</p>
+                <CopyCode code={detail.order.orderNumber} />
+              </div>
+              <StatusDot
+                key={detail.order.status}
+                tone={orderStatusTone(detail.order.status)}
+                pulse={!['DELIVERED', 'CANCELLED'].includes(detail.order.status)}
+                className="anim-status-pop text-caption-1-semibold"
+              >
+                {ORDER_STATUS_LABELS[detail.order.status]}
+              </StatusDot>
+            </div>
+
+            <OrderStepper status={detail.order.status} cancelReason={detail.order.cancelReason} />
+
+            {transitions.length > 0 && (
+              <div className="flex flex-wrap gap-2 border-t border-separator-border pt-3.5">
+                {transitions.map((next, idx) => {
+                  const isCancel = next === 'CANCELLED';
+                  const canCancel = !isCancel || !detail.invoice;
+                  const isPrimary = !isCancel && idx === 0;
+                  return (
+                    <Button
+                      key={next}
+                      size="sm"
+                      wrap
+                      className="min-h-[36px] flex-1 basis-[128px]"
+                      variant={isCancel ? 'danger' : isPrimary ? 'primary' : 'secondary'}
+                      disabled={busy || !canCancel}
+                      loading={busy}
+                      onClick={() => {
+                        if (isCancel) {
+                          setCancelReasonDraft('');
+                          setCancelConfirmOpen(true);
+                        } else {
+                          void changeStatus(next);
+                        }
+                      }}
+                    >
+                      {transitionActionLabel(next)}
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          {(detail.invoice || detail.order.status !== 'CANCELLED') && (
+            <div>
+              {detail.invoice ? (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => setViewingInvoiceId(detail.invoice!._id)}
+                  >
+                    <RiEyeLine className="h-4 w-4" /> View Invoice
+                  </Button>
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    loading={downloadingInv}
+                    onClick={() => {
+                      const inv = detail.invoice!;
+                      setDownloadingInv(true);
+                      void downloadAuthorizedFile(
+                        `/api/v1/finance/invoices/${inv._id}/pdf`,
+                        `${inv.invoiceNumber}.pdf`,
+                      )
+                        .catch((err) =>
+                          toast((err as Error).message || 'Could not download invoice PDF', 'error'),
+                        )
+                        .finally(() => setDownloadingInv(false));
+                    }}
+                  >
+                    <RiDownloadLine className="h-4 w-4" /> Download PDF
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  size="lg"
+                  className="w-full"
+                  loading={busy}
+                  disabled={editingItems}
+                  onClick={generateInvoice}
+                >
+                  <RiFileTextLine className="h-4 w-4" />
+                  {editingItems ? 'Save item edits before invoicing' : 'Generate Invoice (Add to Ledger)'}
+                </Button>
+              )}
+            </div>
           )}
-        </Sheet>
+
+          <Card>
+            <div className="mb-2.5 flex items-center gap-2 px-1 text-caption-1-medium text-text-secondary">
+              <RiFileList3Line className="h-4 w-4" />
+              <span>Customer &amp; Billing</span>
+            </div>
+            <div className="divide-y divide-separator-border rounded-xl bg-[var(--fintech-surface-soft)] px-4 text-body-regular">
+              <div className="flex items-center justify-between gap-3 py-3">
+                <span className="text-text-secondary">Company</span>
+                <span className="text-right font-medium text-text-primary">
+                  {detail.order.customerSnapshot.companyName}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <span className="text-text-secondary">Customer</span>
+                <span className="text-right font-medium text-text-primary">
+                  {detail.order.customerSnapshot.name}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <span className="text-text-secondary">Mobile</span>
+                <span className="doc-code text-right font-medium text-text-primary">
+                  {detail.order.customerSnapshot.mobile}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <span className="text-text-secondary">Placed On</span>
+                <span className="text-right font-medium text-text-primary tabular-nums">
+                  {formatDateShort(detail.order.createdAt)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 py-3">
+                <span className="text-text-secondary">Payment</span>
+                <StatusDot tone={orderStatusTone(detail.order.paymentStatus)} className="text-caption-1-semibold">
+                  {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
+                </StatusDot>
+              </div>
+              {detail.order.gstPaise > 0 && (
+                <>
+                  <div className="flex items-center justify-between gap-3 py-3">
+                    <span className="text-text-secondary">Subtotal</span>
+                    <span className="font-medium text-text-primary tabular-nums">
+                      <Money paise={detail.order.subtotalPaise} />
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-3">
+                    <span className="text-text-secondary">GST</span>
+                    <span className="font-medium text-text-primary tabular-nums">
+                      <Money paise={detail.order.gstPaise} />
+                    </span>
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-between gap-3 py-3">
+                <span className="text-text-secondary">Order Total</span>
+                <span className="font-bold text-text-primary tabular-nums">
+                  <Money paise={detail.order.totalPaise} />
+                </span>
+              </div>
+              {detail.order.customerNotes && (
+                <div className="space-y-1 py-3">
+                  <span className="block text-caption-1-medium text-text-secondary">Customer Note</span>
+                  <p className="break-words text-body-2-medium text-text-primary">
+                    {detail.order.customerNotes}
+                  </p>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          <Card className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-caption-1-semibold text-text-secondary">
+                <RiStickyNoteLine className="h-4 w-4" /> Internal Notes (Admin only)
+              </span>
+              {notesChanged && (
+                <Button size="sm" loading={busy} onClick={() => void saveInternalNotes()}>
+                  Save Note
+                </Button>
+              )}
+            </div>
+            <Textarea
+              className="min-h-[68px]"
+              placeholder="Add dispatch instructions, internal remarks, or packing notes..."
+              value={internalNotesDraft}
+              onChange={(e) => setInternalNotesDraft(e.target.value)}
+            />
+          </Card>
+        </div>
+
+        {/* Right Column: Items, Pre-Invoice Edits & Delivery */}
+        <div className="space-y-4 lg:col-span-7">
+          <Card className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="flex items-center gap-1.5 text-caption-1-medium text-text-secondary">
+                <RiTruckLine className="h-4 w-4" />
+                <span>Order Items ({detail.items.length})</span>
+              </p>
+              <div className="flex items-center gap-2">
+                {canRecordPartialDelivery && !editingItems && (
+                  <Button
+                    size="sm"
+                    variant={showDeliveryForm ? 'primary' : 'secondary'}
+                    onClick={() => setShowDeliveryForm((v) => !v)}
+                  >
+                    {showDeliveryForm ? 'Hide Partial' : 'Partial Delivery'}
+                  </Button>
+                )}
+                {canEditItems && !editingItems && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      seedItemEditsFromDetail(detail);
+                      setShowDeliveryForm(false);
+                      setEditingItems(true);
+                    }}
+                  >
+                    <RiEditLine className="h-3.5 w-3.5" /> Edit Qty / Price
+                  </Button>
+                )}
+                {editingItems && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        seedItemEditsFromDetail(detail);
+                        setEditingItems(false);
+                      }}
+                    >
+                      <RiCloseLine className="h-3.5 w-3.5" /> Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      loading={busy}
+                      disabled={!parsedItemEdits.valid}
+                      onClick={() => void saveOrderItems()}
+                    >
+                      <RiCheckLine className="h-3.5 w-3.5" /> Save
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {editingItems && (
+              <div className="anim-status-pop rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-caption-1-medium">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-text-secondary">
+                    Editing pre-invoice quantities &amp; wholesale rates
+                  </span>
+                  <span className="font-bold text-text-primary tabular-nums">
+                    New Subtotal: <Money paise={parsedItemEdits.subtotalPaise} />
+                  </span>
+                </div>
+                {!parsedItemEdits.valid && parsedItemEdits.error && (
+                  <p className="mt-1 text-status-rose-text">{parsedItemEdits.error}</p>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {detail.items.map((item) => {
+                const draft = itemEdits[item._id];
+                const draftQty = Number(draft?.orderedQty ?? item.orderedQty);
+                const draftPriceRupees = Number(
+                  draft?.unitPriceRupees ?? paiseToRupees(item.unitPricePaise),
+                );
+                const previewUnitPaise =
+                  Number.isFinite(draftPriceRupees) && draftPriceRupees >= 0
+                    ? rupeesToPaise(draftPriceRupees)
+                    : item.unitPricePaise;
+                const previewLineTotal =
+                  Number.isFinite(draftQty) && draftQty > 0
+                    ? calcLineTotalPaise(previewUnitPaise, draftQty)
+                    : 0;
+                const maxDispatch = Math.max(0, item.orderedQty - item.dispatchedQty);
+                const minEditableQty = Math.max(1, item.dispatchedQty, item.deliveredQty);
+
+                return (
+                  <div
+                    key={item._id}
+                    className="rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-body-semibold text-text-primary">
+                          {item.productSnapshot.name}
+                          {item.productSnapshot.variantLabel ? ` (${item.productSnapshot.variantLabel})` : ''}
+                        </p>
+                        <p className="mt-0.5 text-[11.5px] text-text-secondary tabular-nums">
+                          {editingItems ? draftQty || 0 : item.orderedQty} {item.productSnapshot.unit} ×{' '}
+                          <Money paise={editingItems ? previewUnitPaise : item.unitPricePaise} />
+                          {item.productSnapshot.sku ? ` · ${item.productSnapshot.sku}` : ''}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-body-semibold text-text-primary tabular-nums">
+                        <Money paise={editingItems ? previewLineTotal : item.lineTotalPaise} />
+                      </p>
+                    </div>
+
+                    {editingItems ? (
+                      <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                        <Input
+                          label={`Qty (${item.productSnapshot.unit})`}
+                          type="number"
+                          min={minEditableQty}
+                          step="any"
+                          className="min-h-[38px] bg-[var(--fintech-surface)]"
+                          value={draft?.orderedQty ?? String(item.orderedQty)}
+                          onChange={(e) =>
+                            setItemEdits((prev) => ({
+                              ...prev,
+                              [item._id]: {
+                                orderedQty: e.target.value,
+                                unitPriceRupees:
+                                  prev[item._id]?.unitPriceRupees ??
+                                  paiseToRupees(item.unitPricePaise).toFixed(2),
+                              },
+                            }))
+                          }
+                        />
+                        <Input
+                          label="Unit Price (₹)"
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          className="min-h-[38px] bg-[var(--fintech-surface)]"
+                          value={
+                            draft?.unitPriceRupees ?? paiseToRupees(item.unitPricePaise).toFixed(2)
+                          }
+                          onChange={(e) =>
+                            setItemEdits((prev) => ({
+                              ...prev,
+                              [item._id]: {
+                                orderedQty: prev[item._id]?.orderedQty ?? String(item.orderedQty),
+                                unitPriceRupees: e.target.value,
+                              },
+                            }))
+                          }
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-2 py-2 text-center tabular-nums">
+                          <div>
+                            <p className="text-[10.5px] font-medium text-text-tertiary">Ordered</p>
+                            <p className="mt-0.5 text-[13px] font-bold text-text-primary">
+                              {item.orderedQty}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10.5px] font-medium text-text-tertiary">Sent</p>
+                            <p className="mt-0.5 text-[13px] font-bold text-text-primary">
+                              {item.dispatchedQty}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10.5px] font-medium text-text-tertiary">Delivered</p>
+                            <p className="mt-0.5 text-[13px] font-bold text-text-primary">
+                              {item.deliveredQty}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10.5px] font-medium text-text-tertiary">Left</p>
+                            <p className="mt-0.5 text-[13px] font-bold text-text-primary">
+                              {item.remainingQty}
+                            </p>
+                          </div>
+                        </div>
+
+                        {showDeliveryForm && canRecordPartialDelivery && item.remainingQty > 0 && (
+                          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                            <Input
+                              label={maxDispatch > 0 ? `Dispatch (max ${maxDispatch})` : 'Dispatched'}
+                              type="number"
+                              min={0}
+                              max={maxDispatch}
+                              disabled={maxDispatch === 0}
+                              className="min-h-[38px] bg-[var(--fintech-surface)]"
+                              value={deliveryInputs[item._id]?.dispatchedQty ?? '0'}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const num = Math.min(maxDispatch, Math.max(0, Number(raw) || 0));
+                                setDeliveryInputs((prev) => ({
+                                  ...prev,
+                                  [item._id]: {
+                                    dispatchedQty: raw === '' ? '' : String(num),
+                                    deliveredQty: prev[item._id]?.deliveredQty ?? '0',
+                                  },
+                                }));
+                              }}
+                            />
+                            <Input
+                              label={`Deliver (max ${item.remainingQty})`}
+                              type="number"
+                              min={0}
+                              max={item.remainingQty}
+                              className="min-h-[38px] bg-[var(--fintech-surface)]"
+                              value={deliveryInputs[item._id]?.deliveredQty ?? '0'}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const num = Math.min(
+                                  item.remainingQty,
+                                  Math.max(0, Number(raw) || 0),
+                                );
+                                setDeliveryInputs((prev) => ({
+                                  ...prev,
+                                  [item._id]: {
+                                    dispatchedQty: prev[item._id]?.dispatchedQty ?? '0',
+                                    deliveredQty: raw === '' ? '' : String(num),
+                                  },
+                                }));
+                              }}
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {showDeliveryForm && canRecordPartialDelivery && !editingItems && (
+              <div className="space-y-2.5 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5">
+                <Textarea
+                  className="min-h-[54px] bg-[var(--fintech-surface)] py-2"
+                  placeholder="Delivery notes (vehicle #, driver, etc.)"
+                  value={deliveryNotes}
+                  onChange={(e) => setDeliveryNotes(e.target.value)}
+                />
+                <Button
+                  variant={hasDeliveryInput ? 'primary' : 'secondary'}
+                  className="w-full"
+                  loading={busy}
+                  onClick={recordDelivery}
+                >
+                  Save Partial Delivery
+                </Button>
+              </div>
+            )}
+
+            {detail.deliveries.length > 0 && (
+              <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)]">
+                <button
+                  type="button"
+                  aria-expanded={showDeliveries}
+                  onClick={() => setShowDeliveries((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-caption-1-semibold text-text-primary cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <RiHistoryLine className="h-3.5 w-3.5 text-text-secondary" />
+                    Delivery Log ({detail.deliveries.length})
+                  </span>
+                  <RiArrowDownSLine
+                    className={`h-4 w-4 text-text-secondary transition-transform duration-200 ${
+                      showDeliveries ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                <div className="anim-collapse" data-open={showDeliveries ? 'true' : 'false'}>
+                  <div>
+                    <div className="divide-y divide-separator-border border-t border-separator-border px-3.5">
+                      {detail.deliveries.map((del) => (
+                        <div key={del._id} className="space-y-1 py-2.5 text-caption-1-regular">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-text-primary tabular-nums">
+                              {formatDateShort(del.deliveryDate)}
+                            </span>
+                            {del.notes && (
+                              <span className="truncate text-text-secondary">{del.notes}</span>
+                            )}
+                          </div>
+                          <div className="space-y-0.5 text-[11.5px] text-text-secondary tabular-nums">
+                            {del.items.map((di, idx) => (
+                              <p key={`${di.orderItemId}-${idx}`}>
+                                {di.productName}:{' '}
+                                {di.dispatchedQty > 0 ? `+${di.dispatchedQty} sent` : ''}
+                                {di.dispatchedQty > 0 && di.deliveredQty > 0 ? ' · ' : ''}
+                                {di.deliveredQty > 0 ? `+${di.deliveredQty} delivered` : ''}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
 
       {/* Admin Cancel Confirmation Sheet */}
       <Sheet
         open={cancelConfirmOpen}
         onClose={() => !busy && setCancelConfirmOpen(false)}
-        title={detail ? `Cancel ${detail.order.orderNumber}` : 'Cancel Order'}
+        title={`Cancel ${detail.order.orderNumber}`}
         footer={
-          detail ? (
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => setCancelConfirmOpen(false)}
-              >
-                Keep Order
-              </Button>
-              <Button
-                type="button"
-                variant="danger"
-                loading={busy}
-                onClick={() => void changeStatus('CANCELLED', cancelReasonDraft.trim())}
-              >
-                Confirm Cancel
-              </Button>
-            </div>
-          ) : undefined
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setCancelConfirmOpen(false)}
+            >
+              Keep Order
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              loading={busy}
+              onClick={() => void changeStatus('CANCELLED', cancelReasonDraft.trim())}
+            >
+              Confirm Cancel
+            </Button>
+          </div>
         }
       >
         <div className="space-y-3">
-          <p className="text-[13.5px] leading-relaxed text-text-secondary">
+          <p className="text-body-2-regular leading-relaxed text-text-secondary">
             Cancel order{' '}
             <strong className="font-semibold text-text-primary">
-              {detail?.order.orderNumber}
+              {detail.order.orderNumber}
             </strong>{' '}
-            for {detail?.order.customerSnapshot.companyName}? The customer will be notified
+            for {detail.order.customerSnapshot.companyName}? The customer will be notified
             immediately.
           </p>
           <Textarea
@@ -2105,7 +2157,7 @@ export function AdminOrdersPage() {
       <InvoiceViewSheet
         invoiceId={viewingInvoiceId}
         fallback={
-          detail?.invoice
+          detail.invoice
             ? {
                 invoiceNumber: detail.invoice.invoiceNumber,
                 orderNumber: detail.order.orderNumber,

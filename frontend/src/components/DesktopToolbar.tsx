@@ -50,7 +50,7 @@ export function DesktopToolbar({
 
       <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:justify-end">
         {onSearchChange !== undefined && (
-          <div className="relative flex h-9 flex-1 items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 transition-colors focus-within:border-border-focus sm:w-56 sm:flex-none lg:w-64">
+          <div className="relative flex h-10 flex-1 items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 transition-colors focus-within:border-border-focus sm:w-56 sm:flex-none lg:h-9 lg:w-64">
             <RiSearchLine className="h-4 w-4 shrink-0 text-text-tertiary" />
             <input
               type="text"
