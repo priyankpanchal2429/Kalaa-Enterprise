@@ -12,11 +12,11 @@ import {
   Button,
   Input,
   Money,
-  Select,
   Sheet,
   Textarea,
   formatDateShort,
 } from '@/components/ui';
+import { Select as BoardSelect, SelectItem } from '@/components/base/select/select';
 import { cx } from '@/utils/cx';
 
 export interface RecordPaymentCustomerOption {
@@ -67,9 +67,6 @@ export function RecordPaymentSheet({
 
   const customerList = providedCustomers ?? fetchedCustomers;
   const selectedCustomer = customerList.find((c) => c._id === form.customerId);
-  const parsedAmount = Number(form.amountRupees);
-  const previewPaise =
-    Number.isFinite(parsedAmount) && parsedAmount > 0 ? rupeesToPaise(parsedAmount) : 0;
 
   useEffect(() => {
     if (!open) return;
@@ -157,17 +154,59 @@ export function RecordPaymentSheet({
       }
     >
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
-        {/* Dashboard-Matched Live Summary Card */}
-        <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:p-5">
+        {/* Customer Selection Above Summary Card */}
+        <section className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+          <BoardSelect
+            label={<span className="block truncate text-footnote-medium text-text-secondary">Customer</span>}
+            placeholder={customerList.length === 0 ? 'Loading customers…' : 'Select customer'}
+            selectedKey={form.customerId || null}
+            onSelectionChange={(key) => {
+              if (key == null) return;
+              setForm({ ...form, customerId: String(key) });
+              if (error) setError('');
+            }}
+            className="gap-1.5"
+            triggerClassName="h-10 min-h-[40px] rounded-xl border-border-default bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular shadow-none hover:border-border-focus hover:bg-[var(--fintech-surface-soft)]"
+          >
+            {customerList.map((c) => (
+              <SelectItem key={c._id} id={c._id} textValue={`${c.companyName} (${c.name})`}>
+                <span className="truncate font-medium text-text-primary">{c.companyName}</span>
+                <span className="truncate text-caption-1-regular text-text-secondary">({c.name})</span>
+              </SelectItem>
+            ))}
+          </BoardSelect>
+        </section>
+
+        {/* Dashboard-Matched Interactive Amount Summary Card */}
+        <label className="fintech-black-card block cursor-text rounded-2xl p-4 shadow-md transition-shadow focus-within:ring-2 focus-within:ring-white/35 sm:p-5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] font-medium text-white/70">Amount Received</span>
+            <span className="text-[11.5px] font-medium text-white/70">Amount Received (₹)</span>
             <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
               {PAYMENT_METHOD_LABELS[form.method]}
             </span>
           </div>
-          <p className="font-display mt-2 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
-            <Money paise={previewPaise} />
-          </p>
+
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="font-display text-[28px] font-semibold leading-none text-white/75 select-none">
+              ₹
+            </span>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min={0.01}
+              placeholder="0.00"
+              aria-label="Amount Received (₹)"
+              value={form.amountRupees}
+              onChange={(e) => {
+                setForm({ ...form, amountRupees: e.target.value });
+                if (error) setError('');
+              }}
+              required
+              className="font-display w-full min-w-0 bg-transparent text-[32px] font-semibold leading-none tracking-[-0.025em] text-white placeholder:text-white/35 outline-none tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
+          </div>
+
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/12 pt-2.5 text-[11.5px] text-white/75">
             <span className="min-w-0 truncate font-medium text-white/90">
               {selectedCustomer ? `${selectedCustomer.companyName} (${selectedCustomer.name})` : 'Select a customer'}
@@ -182,7 +221,7 @@ export function RecordPaymentSheet({
               )}
             </span>
           </div>
-        </div>
+        </label>
 
         {error && (
           <div
@@ -193,43 +232,7 @@ export function RecordPaymentSheet({
           </div>
         )}
 
-        {/* Section 1: Customer & Amount */}
-        <section className="space-y-3.5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
-          <h3 className="text-[14px] font-semibold text-text-primary">Customer &amp; Amount</h3>
-          <Select
-            label="Customer"
-            value={form.customerId}
-            onChange={(e) => {
-              setForm({ ...form, customerId: e.target.value });
-              if (error) setError('');
-            }}
-            required
-          >
-            <option value="">Select customer</option>
-            {customerList.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.companyName} ({c.name})
-              </option>
-            ))}
-          </Select>
-
-          <Input
-            label="Amount Received (₹)"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min={0.01}
-            placeholder="0.00"
-            value={form.amountRupees}
-            onChange={(e) => {
-              setForm({ ...form, amountRupees: e.target.value });
-              if (error) setError('');
-            }}
-            required
-          />
-        </section>
-
-        {/* Section 2: Payment Method & Details */}
+        {/* Payment Method & Details */}
         <section className="space-y-3.5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
           <h3 className="text-[14px] font-semibold text-text-primary">Payment Details</h3>
 

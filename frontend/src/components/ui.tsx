@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Switch as AriaSwitch } from 'react-aria-components';
 import {
+  RiArrowDownSLine,
   RiArrowLeftLine,
   RiCalendarLine,
   RiCheckLine,
@@ -316,15 +317,21 @@ export function Select({
           {label}
         </span>
       )}
-      <select
-        className={cx(
-          'w-full min-w-0 min-h-[40px] rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular text-text-primary outline-none transition-colors duration-150 focus:border-border-focus',
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </select>
+      <div className="relative w-full min-w-0">
+        <select
+          className={cx(
+            'h-10 w-full min-w-0 appearance-none rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] pl-3.5 pr-9 text-body-regular text-text-primary outline-none transition-colors duration-150 focus:border-border-focus cursor-pointer',
+            className,
+          )}
+          {...props}
+        >
+          {children}
+        </select>
+        <RiArrowDownSLine
+          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+          aria-hidden="true"
+        />
+      </div>
     </label>
   );
 }

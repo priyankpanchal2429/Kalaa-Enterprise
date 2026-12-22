@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, RiLogoutBoxRLine, RiMessage3Line, RiFileList3Line, RiSettings3Line } from '@remixicon/react';
+import { RiArrowDownSLine, RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, RiLogoutBoxRLine, RiMessage3Line, RiFileList3Line, RiSettings3Line } from '@remixicon/react';
 import {
   PAYMENT_METHOD_LABELS,
   REMINDER_TEMPLATE_KEYS,
@@ -347,17 +347,23 @@ export function AdminPaymentsPage() {
         actions={
           <div className="flex items-center gap-2">
             {tab === 'outstanding' && (
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-                aria-label="Sort outstanding customers"
-                className="h-10 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-body-2-medium text-text-primary outline-none focus:border-border-focus lg:h-9"
-              >
-                <option value="highest">Highest Outstanding</option>
-                <option value="lowest">Lowest Outstanding</option>
-                <option value="oldest">Oldest Pending</option>
-                <option value="name">Customer Name</option>
-              </select>
+              <div className="relative">
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                  aria-label="Sort outstanding customers"
+                  className="h-10 appearance-none rounded-[10px] border border-border-default bg-[var(--fintech-surface)] pl-3 pr-8 text-body-2-medium text-text-primary outline-none transition-colors focus:border-border-focus lg:h-9 cursor-pointer"
+                >
+                  <option value="highest">Highest Outstanding</option>
+                  <option value="lowest">Lowest Outstanding</option>
+                  <option value="oldest">Oldest Pending</option>
+                  <option value="name">Customer Name</option>
+                </select>
+                <RiArrowDownSLine
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+                  aria-hidden="true"
+                />
+              </div>
             )}
             <Button
               className="hidden lg:inline-flex"

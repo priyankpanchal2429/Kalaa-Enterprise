@@ -1004,16 +1004,22 @@ export function CustomerProductsPage({
             className="h-10 w-full rounded-[10px] border border-border-default bg-[var(--fintech-surface)] pl-9 pr-3.5 text-body-2-regular text-text-primary placeholder:text-text-placeholder outline-none focus:border-border-focus lg:h-9"
           />
         </div>
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          aria-label="Sort products"
-          className="h-10 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-body-2-medium text-text-primary outline-none focus:border-border-focus lg:h-9"
-        >
-          <option value="name_asc">A–Z</option>
-          <option value="price_asc">Price ↑</option>
-          <option value="price_desc">Price ↓</option>
-        </select>
+        <div className="relative shrink-0">
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            aria-label="Sort products"
+            className="h-10 appearance-none rounded-[10px] border border-border-default bg-[var(--fintech-surface)] pl-3 pr-8 text-body-2-medium text-text-primary outline-none transition-colors focus:border-border-focus lg:h-9 cursor-pointer"
+          >
+            <option value="name_asc">A–Z</option>
+            <option value="price_asc">Price ↑</option>
+            <option value="price_desc">Price ↓</option>
+          </select>
+          <RiArrowDownSLine
+            className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary"
+            aria-hidden="true"
+          />
+        </div>
       </div>
 
       {/* Category Pills */}
