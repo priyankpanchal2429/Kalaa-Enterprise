@@ -15,11 +15,12 @@ import {
   RiQrCodeLine,
   RiUpload2Line,
 } from '@remixicon/react';
-import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
+import { PRODUCT_UNITS, calculateRatioPercent, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import { CustomerQrShareCard } from '@/components/AppInstallCard';
 import { SendLedgerSheet } from '@/components/SendLedgerSheet';
+import { CollectionDonut, PipelineStageBar } from '@/components/VisualAids';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -29,6 +30,7 @@ import {
   EmptyState,
   Input,
   Money,
+  OdometerText,
   PageHeading,
   PageLoader,
   Select,
@@ -101,6 +103,7 @@ export function AdminProductsPage() {
   const [catError, setCatError] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [prodOpen, setProdOpen] = useState(false);
   const [prodStep, setProdStep] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -458,14 +461,54 @@ export function AdminProductsPage() {
     );
   });
 
+  const activeProducts = products.filter((p) => p.isActive);
+  const availableCount = activeProducts.filter((p) => p.isAvailable).length;
+  const outCount = activeProducts.filter((p) => !p.isAvailable).length;
+  const archivedCount = Math.max(0, products.length - activeProducts.length);
+  const lowStockCount = activeProducts.filter((p) => p.stockQty <= p.minOrderQty).length;
+  const availabilityPct = calculateRatioPercent(availableCount, activeProducts.length);
+  const productSegments = [
+    { label: 'Available', count: availableCount, colorClass: 'bg-[#16a34a] dark:bg-[#4ade80]' },
+    { label: 'Out of Stock', count: outCount, colorClass: 'bg-[#d97706] dark:bg-[#fbbf24]' },
+    { label: 'Archived', count: archivedCount, colorClass: 'bg-[#dc2626] dark:bg-[#f87171]' },
+  ];
+
   return (
     <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
         icon={<RiBox3Line className="h-5 w-5" />}
         title="Products"
-        countLabel={`${filteredProducts.length} item${filteredProducts.length === 1 ? '' : 's'}`}
+        countLabel={`${filteredProducts.length} item${filteredProducts.length === 1 ? '' : 's'} · ${categories.length} categories`}
         actions={
           <>
+            <div
+              role="group"
+              aria-label="Product view mode"
+              className="inline-flex h-9 items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`h-full rounded-[8px] px-3 text-caption-1-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-[#111317] text-white shadow-2xs dark:bg-white dark:text-[#111317]'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Grid
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`h-full rounded-[8px] px-3 text-caption-1-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-[#111317] text-white shadow-2xs dark:bg-white dark:text-[#111317]'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Table
+              </button>
+            </div>
             <Button variant="secondary" onClick={() => setCatOpen(true)}>
               <RiAddLine className="h-4 w-4" /> Category
             </Button>
@@ -489,6 +532,102 @@ export function AdminProductsPage() {
           </Button>
         </div>
       </div>
+
+      {/* Mobile Compact 3-Up Catalogue Strip */}
+      <div className="grid grid-cols-3 gap-2 lg:hidden">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Available</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {availableCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Out of Stock</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {outCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Categories</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {categories.length}
+          </p>
+        </div>
+      </div>
+
+      {/* Desktop 4-Column Dashboard-Matched KPI Row */}
+      <section className="stagger-grid hidden grid-cols-2 gap-4 xl:grid-cols-4 lg:grid">
+        <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
+          <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
+            <span>Active Catalogue</span>
+            <span className="tabular-nums">{products.length} total</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <OdometerText value={`${activeProducts.length} SKUs`} />
+          </div>
+          <div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                style={{ width: `${availabilityPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+              <span>{categories.length} categories</span>
+              <span className="tabular-nums">{availabilityPct}% available</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Catalogue Health</span>
+            <span className="text-[11px] text-text-tertiary">Live stock</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={`${availableCount} Ready`} />
+          </div>
+          <div>
+            <PipelineStageBar segments={productSegments} className="mt-3" />
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-text-tertiary">
+              <span>{outCount} unavailable</span>
+              <span className="font-semibold text-text-primary">{archivedCount} archived</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Stock Alerts</span>
+            <StatusDot tone={outCount > 0 ? 'orange' : 'green'} className="text-[11.5px]">
+              {outCount > 0 ? 'Attention' : 'Healthy'}
+            </StatusDot>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={`${lowStockCount} Low`} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>At or below MOQ</span>
+            <span className="font-semibold text-text-primary tabular-nums">{outCount} out</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[12px] font-medium text-text-secondary">Availability</p>
+              <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+                <OdometerText value={`${availabilityPct}%`} />
+              </div>
+            </div>
+            <CollectionDonut percent={availabilityPct} size={50} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>Visible to customers</span>
+            <span className="font-semibold text-status-lime-text">{availableCount} active</span>
+          </div>
+        </div>
+      </section>
 
       <DesktopToolbar
         filters={[
@@ -600,84 +739,203 @@ export function AdminProductsPage() {
             })}
           </div>
 
-          {/* Desktop Compact Full-Width Product Grid */}
-          <div className="stagger-grid hidden gap-4 lg:grid lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-            {filteredProducts.map((p) => {
-              const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
-              const statusTone: 'red' | 'green' | 'orange' = !p.isActive
-                ? 'red'
-                : p.isAvailable
-                  ? 'green'
-                  : 'orange';
-              const statusText = !p.isActive ? 'Archived' : p.isAvailable ? 'Active' : 'Out';
-              return (
-                <Card key={p._id} className="flex flex-col justify-between gap-3 p-4">
-                  <div className="space-y-2.5">
-                    <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)]">
-                      {p.images[0]?.url ? (
-                        <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <RiBox3Line className="h-6 w-6 text-text-tertiary" />
+          {/* Desktop Full-Width Product Grid or Table */}
+          {viewMode === 'grid' ? (
+            <div className="stagger-grid hidden gap-4 lg:grid lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+              {filteredProducts.map((p) => {
+                const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
+                const statusTone: 'red' | 'green' | 'orange' = !p.isActive
+                  ? 'red'
+                  : p.isAvailable
+                    ? 'green'
+                    : 'orange';
+                const statusText = !p.isActive ? 'Archived' : p.isAvailable ? 'Active' : 'Out';
+                return (
+                  <Card key={p._id} className="flex flex-col justify-between gap-3 p-4">
+                    <div className="space-y-2.5">
+                      <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)]">
+                        {p.images[0]?.url ? (
+                          <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <RiBox3Line className="h-6 w-6 text-text-tertiary" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-[14px] font-semibold text-text-primary">{p.name}</p>
+                          <StatusDot tone={statusTone} className="text-[11px] text-text-secondary">
+                            {statusText}
+                          </StatusDot>
+                        </div>
+                        <p className="mt-0.5 text-[11.5px] text-text-secondary tabular-nums">
+                          {p.sku} · {p.stockQty} {p.unit}
+                        </p>
+                        <p className="mt-1 text-[14px] font-semibold tabular-nums">
+                          <Money paise={displayPrice} />
+                          <span className="text-[11px] font-normal text-text-secondary"> wholesale</span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
+                      <div className="flex items-center gap-2">
+                        <Button size="sm" variant="secondary" className="h-8" onClick={() => openEditProduct(p)}>
+                          Edit
+                        </Button>
+                        <label
+                          className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-border-default bg-[var(--fintech-surface-soft)] px-3 text-[12px] font-medium text-text-primary transition-opacity hover:opacity-85 ${
+                            uploadingId === p._id ? 'pointer-events-none opacity-55' : 'cursor-pointer'
+                          }`}
+                        >
+                          <RiUpload2Line className="h-3.5 w-3.5" />
+                          <span>{uploadingId === p._id ? '...' : 'Photo'}</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            multiple
+                            disabled={uploadingId === p._id}
+                            className="hidden"
+                            onChange={(e) => {
+                              void uploadImages(p._id, e.target.files);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+                      {p.isActive && (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          className="h-8 w-8 px-0"
+                          loading={archivingId === p._id}
+                          aria-label={`Archive ${p.name}`}
+                          onClick={() => archiveProduct(p)}
+                        >
+                          <RiArchiveLine className="h-3.5 w-3.5" />
+                        </Button>
                       )}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-[14px] font-semibold text-text-primary">{p.name}</p>
-                        <StatusDot tone={statusTone} className="text-[11px] text-text-secondary">
-                          {statusText}
-                        </StatusDot>
-                      </div>
-                      <p className="mt-0.5 text-[11.5px] text-text-secondary tabular-nums">
-                        {p.sku} · {p.stockQty} {p.unit}
-                      </p>
-                      <p className="mt-1 text-[14px] font-semibold tabular-nums">
-                        <Money paise={displayPrice} />
-                        <span className="text-[11px] font-normal text-text-secondary"> wholesale</span>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
-                    <div className="flex items-center gap-2">
-                      <Button size="sm" variant="secondary" className="h-8" onClick={() => openEditProduct(p)}>
-                        Edit
-                      </Button>
-                      <label
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-border-default bg-[var(--fintech-surface-soft)] px-3 text-[12px] font-medium text-text-primary transition-opacity hover:opacity-85 ${
-                          uploadingId === p._id ? 'pointer-events-none opacity-55' : 'cursor-pointer'
-                        }`}
-                      >
-                        <RiUpload2Line className="h-3.5 w-3.5" />
-                        <span>{uploadingId === p._id ? '...' : 'Photo'}</span>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          multiple
-                          disabled={uploadingId === p._id}
-                          className="hidden"
-                          onChange={(e) => {
-                            void uploadImages(p._id, e.target.files);
-                            e.target.value = '';
-                          }}
-                        />
-                      </label>
-                    </div>
-                    {p.isActive && (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        className="h-8 w-8 px-0"
-                        loading={archivingId === p._id}
-                        aria-label={`Archive ${p.name}`}
-                        onClick={() => archiveProduct(p)}
-                      >
-                        <RiArchiveLine className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <section className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+              <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-text-primary">Product Catalogue</h2>
+                  <p className="text-[12px] text-text-secondary">
+                    Manage wholesale prices, stock levels, photos, and availability
+                  </p>
+                </div>
+                <span className="text-caption-1-medium text-text-tertiary tabular-nums">
+                  {filteredProducts.length} SKU{filteredProducts.length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[13.5px]">
+                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                    <tr>
+                      <th className="px-5 py-3">Product</th>
+                      <th className="px-5 py-3">SKU</th>
+                      <th className="px-5 py-3">Stock / MOQ</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3 text-right">Wholesale</th>
+                      <th className="px-5 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-separator-border">
+                    {filteredProducts.map((p) => {
+                      const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
+                      const statusTone: 'red' | 'green' | 'orange' = !p.isActive
+                        ? 'red'
+                        : p.isAvailable
+                          ? 'green'
+                          : 'orange';
+                      const statusText = !p.isActive ? 'Archived' : p.isAvailable ? 'Active' : 'Out';
+                      const catName =
+                        typeof p.categoryId === 'string'
+                          ? categories.find((c) => c._id === p.categoryId)?.name
+                          : p.categoryId?.name;
+                      return (
+                        <tr key={p._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-default bg-[var(--fintech-surface-soft)]">
+                                {p.images[0]?.url ? (
+                                  <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
+                                ) : (
+                                  <RiBox3Line className="h-4 w-4 text-text-tertiary" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-text-primary">{p.name}</p>
+                                <p className="truncate text-[12px] text-text-secondary">
+                                  {catName || 'Uncategorized'}
+                                  {p.brand ? ` · ${p.brand}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="doc-code px-5 py-3.5 text-[12.5px] text-text-secondary whitespace-nowrap">
+                            {p.sku}
+                          </td>
+                          <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
+                            {p.stockQty} {p.unit} · MOQ {p.minOrderQty}
+                          </td>
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            <StatusDot tone={statusTone} className="text-[12px]">
+                              {statusText}
+                            </StatusDot>
+                          </td>
+                          <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                            <Money paise={displayPrice} />
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
+                                Edit
+                              </Button>
+                              <label
+                                className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-border-default bg-[var(--fintech-surface-soft)] px-3 text-caption-1-semibold text-text-primary transition-opacity hover:opacity-85 ${
+                                  uploadingId === p._id ? 'pointer-events-none opacity-55' : 'cursor-pointer'
+                                }`}
+                              >
+                                <RiUpload2Line className="h-3.5 w-3.5" />
+                                <span>{uploadingId === p._id ? '...' : 'Photo'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  multiple
+                                  disabled={uploadingId === p._id}
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    void uploadImages(p._id, e.target.files);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                              {p.isActive && (
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  className="w-8 px-0"
+                                  loading={archivingId === p._id}
+                                  aria-label={`Archive ${p.name}`}
+                                  onClick={() => archiveProduct(p)}
+                                >
+                                  <RiArchiveLine className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </>
       )}
 
@@ -1071,9 +1329,9 @@ interface CustomerRow {
   cachedOutstandingPaise: number;
 }
 
-export function AdminCustomersPage() {
+export function AdminCustomersPage({ initialFilter = '' }: { initialFilter?: string } = {}) {
   const { liveTick, toast } = useApp();
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(initialFilter);
   const [searchQuery, setSearchQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [custStep, setCustStep] = useState(0);
@@ -1251,6 +1509,18 @@ export function AdminCustomersPage() {
       )
     : customers;
 
+  const pendingCount = customers.filter((c) => c.status === 'PENDING').length;
+  const approvedCount = customers.filter((c) => c.status === 'APPROVED').length;
+  const inactiveCount = Math.max(0, customers.length - pendingCount - approvedCount);
+  const approvedPct = calculateRatioPercent(approvedCount, customers.length);
+  const totalDuePaise = customers.reduce((sum, c) => sum + Math.max(0, c.cachedOutstandingPaise), 0);
+  const dueAccountsCount = customers.filter((c) => c.cachedOutstandingPaise > 0).length;
+  const customerSegments = [
+    { label: 'Approved', count: approvedCount, colorClass: 'bg-[#16a34a] dark:bg-[#4ade80]' },
+    { label: 'Pending', count: pendingCount, colorClass: 'bg-[#d97706] dark:bg-[#fbbf24]' },
+    { label: 'Inactive', count: inactiveCount, colorClass: 'bg-[#dc2626] dark:bg-[#f87171]' },
+  ];
+
   return (
     <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
@@ -1280,6 +1550,111 @@ export function AdminCustomersPage() {
           </Button>
         </div>
       </div>
+
+      {/* Mobile Compact 3-Up Client Strip */}
+      <div className="grid grid-cols-3 gap-2 lg:hidden">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Pending</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {pendingCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Approved</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {approvedCount}
+          </p>
+        </div>
+        <div className="fintech-black-card rounded-2xl px-3 py-2.5">
+          <p className="text-[11px] font-medium text-white/70">Total Due</p>
+          <p className="font-display mt-0.5 text-[15px] font-semibold text-white tabular-nums">
+            <Money paise={totalDuePaise} compact />
+          </p>
+        </div>
+      </div>
+
+      {/* Desktop 4-Column Dashboard-Matched KPI Row */}
+      <section className="stagger-grid hidden grid-cols-2 gap-4 xl:grid-cols-4 lg:grid">
+        <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
+          <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
+            <span>Total Accounts</span>
+            <span className="tabular-nums">{approvedCount} active</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <OdometerText value={`${customers.length} Clients`} />
+          </div>
+          <div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                style={{ width: `${approvedPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+              <span>{dueAccountsCount} with dues</span>
+              <span className="tabular-nums">{approvedPct}% approved</span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          onClick={() => setStatusFilter(statusFilter === 'PENDING' ? '' : 'PENDING')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setStatusFilter(statusFilter === 'PENDING' ? '' : 'PENDING');
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+        >
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Pending Signups</span>
+            <StatusDot tone={pendingCount > 0 ? 'orange' : 'green'} className="text-[11.5px]">
+              {pendingCount > 0 ? 'Review' : 'Clear'}
+            </StatusDot>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={String(pendingCount)} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>{pendingCount > 0 ? 'Click to filter pending' : 'No signups waiting'}</span>
+            <span className="font-semibold text-text-primary">Approval queue</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Account Status</span>
+            <span className="text-[11px] text-text-tertiary">{customers.length} total</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={`${approvedCount} Approved`} />
+          </div>
+          <div>
+            <PipelineStageBar segments={customerSegments} className="mt-3" />
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-text-tertiary">
+              <span>{pendingCount} pending</span>
+              <span className="font-semibold text-text-primary">{inactiveCount} inactive</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Total Receivables</span>
+            <span className="text-[11px] text-text-tertiary">{dueAccountsCount} due</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <Money paise={totalDuePaise} compact animate />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>Outstanding balance</span>
+            <span className="font-semibold text-text-primary">Synced ledger</span>
+          </div>
+        </div>
+      </section>
 
       <DesktopToolbar
         filters={[
@@ -1407,9 +1782,21 @@ export function AdminCustomersPage() {
             })}
           </div>
 
-          {/* Desktop Pro Data Table (Full-Width, Zero Customer IDs, Single-Line Actions) */}
-          <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
-            <table className="w-full text-left text-[13.5px]">
+          {/* Desktop Pro Data Table (Dashboard-Matched Section Wrapper) */}
+          <section className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+            <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+              <div>
+                <h2 className="text-[15px] font-semibold text-text-primary">Client Accounts</h2>
+                <p className="text-[12px] text-text-secondary">
+                  Review signups, inspect outstanding balances, send ledgers, and manage access
+                </p>
+              </div>
+              <span className="text-caption-1-medium text-text-tertiary tabular-nums">
+                {filteredCustomers.length} account{filteredCustomers.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13.5px]">
               <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                 <tr>
                   <th className="px-5 py-3">Company &amp; Contact</th>
@@ -1497,7 +1884,8 @@ export function AdminCustomersPage() {
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </section>
         </>
       )}
 

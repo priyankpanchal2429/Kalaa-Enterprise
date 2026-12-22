@@ -2,7 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Switch as AriaSwitch } from 'react-aria-components';
-import { RiCalendarLine, RiCheckLine, RiCloseLine, RiFileCopyLine } from '@remixicon/react';
+import {
+  RiArrowLeftLine,
+  RiCalendarLine,
+  RiCheckLine,
+  RiCloseLine,
+  RiFileCopyLine,
+} from '@remixicon/react';
 import { formatINR } from '@kalaa/shared';
 import { Button as BoardButton } from '@/components/base/buttons/button';
 import { Chip, type ChipColor } from '@/components/base/badges/chip';
@@ -656,18 +662,26 @@ export function EmptyState({
   );
 }
 
+const openSheetStack: symbol[] = [];
+
 export function Sheet({
   open,
   onClose,
   title,
+  subtitle,
   size = 'md',
+  onBack,
+  headerActions,
   footer,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
-  size?: 'md' | 'lg';
+  subtitle?: string;
+  size?: 'md' | 'lg' | 'xl';
+  onBack?: () => void;
+  headerActions?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -681,6 +695,10 @@ export function Sheet({
       setViewportHeight(null);
       return;
     }
+
+    const sheetToken = Symbol('sheet');
+    openSheetStack.push(sheetToken);
+
     const updateViewport = () => {
       const vv = window.visualViewport;
       if (vv && vv.height > 0) {
@@ -692,65 +710,107 @@ export function Sheet({
     vv?.addEventListener('resize', updateViewport);
     window.addEventListener('resize', updateViewport);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && openSheetStack[openSheetStack.length - 1] === sheetToken) {
+        onClose();
+      }
     };
     const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (openSheetStack.length === 1) {
+      document.body.style.overflow = 'hidden';
+    }
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      const idx = openSheetStack.lastIndexOf(sheetToken);
+      if (idx !== -1) openSheetStack.splice(idx, 1);
       vv?.removeEventListener('resize', updateViewport);
       window.removeEventListener('resize', updateViewport);
-      document.body.style.overflow = prevOverflow;
+      if (openSheetStack.length === 0) {
+        document.body.style.overflow = prevOverflow;
+      }
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose, resetScrollFade]);
 
   if (typeof document === 'undefined') return null;
 
-  const duration = prefersReducedMotion ? 0 : 0.22;
-  const maxDialogHeight = viewportHeight ? `${Math.max(320, Math.floor(viewportHeight * 0.92))}px` : '90dvh';
+  const duration = prefersReducedMotion ? 0 : 0.28;
+  const drawerViewportHeight = viewportHeight ? `${viewportHeight}px` : '100dvh';
+  const sizeClass =
+    size === 'xl'
+      ? 'w-full sm:max-w-[94vw] lg:w-[min(1040px,78vw)] lg:max-w-none'
+      : size === 'lg'
+        ? 'w-full sm:max-w-2xl'
+        : 'w-full sm:max-w-lg';
 
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
+        <div
+          style={{ height: drawerViewportHeight }}
+          className="fixed inset-x-0 top-0 z-[80] flex justify-end sm:p-3"
+        >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+            transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+            className="absolute inset-0 bg-black/35 backdrop-blur-[1.5px]"
             onClick={onClose}
             aria-hidden="true"
           />
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.985 }}
-            transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
-            style={{ maxHeight: maxDialogHeight }}
+            initial={prefersReducedMotion ? { opacity: 1 } : { x: '100%' }}
+            animate={{ x: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+            transition={{ duration, ease: [0.32, 0.72, 0, 1] }}
             className={cx(
-              'relative z-10 flex w-full flex-col rounded-t-3xl border border-border-default bg-[var(--fintech-surface)] shadow-2xl sm:rounded-3xl',
-              size === 'lg' ? 'max-w-2xl' : 'max-w-lg',
+              'relative z-10 flex h-full max-h-full flex-col border-l border-border-default bg-[var(--fintech-surface)] shadow-2xl sm:rounded-3xl sm:border',
+              sizeClass,
               !footer && 'pb-safe',
             )}
             role="dialog"
             aria-modal="true"
             aria-label={title}
           >
-            <div className="flex shrink-0 items-center justify-between border-b border-separator-border px-5 py-4">
-              <h2 className="min-w-0 truncate pr-2 text-headline-semibold text-text-primary">{title}</h2>
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary active:scale-95 cursor-pointer"
-                aria-label="Close dialog"
-              >
-                <RiCloseLine className="h-4.5 w-4.5" />
-              </button>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-separator-border px-5 pb-3.5 pt-[max(14px,env(safe-area-inset-top))] sm:py-4">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {onBack && (
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary active:scale-95 cursor-pointer"
+                    aria-label="Go back"
+                  >
+                    <RiArrowLeftLine className="h-4 w-4" />
+                  </button>
+                )}
+                <div className="min-w-0">
+                  <h2 className="truncate text-headline-semibold text-text-primary">{title}</h2>
+                  {subtitle && (
+                    <p className="truncate text-caption-1-regular text-text-secondary">{subtitle}</p>
+                  )}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {headerActions}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary active:scale-95 cursor-pointer"
+                  aria-label="Close panel"
+                >
+                  <RiCloseLine className="h-4.5 w-4.5" />
+                </button>
+              </div>
             </div>
             <div className="relative min-h-0 flex-1 overflow-hidden">
-              <div onScroll={onBodyScroll} className="h-full overflow-y-auto px-5 py-4">
+              <div
+                onScroll={onBodyScroll}
+                className={cx(
+                  'h-full overflow-y-auto py-4',
+                  size === 'xl' ? 'px-4 sm:px-6' : 'px-5',
+                )}
+              >
                 {children}
               </div>
               <ScrollFade progress={scrollProgress} surfaceClassName="from-[var(--fintech-surface)]" />

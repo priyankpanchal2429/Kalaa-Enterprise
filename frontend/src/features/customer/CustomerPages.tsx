@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
+import { useDashboardPanel, type DashboardPanelKind } from '@/hooks/use-dashboard-panel';
 import { invalidateCache } from '@/lib/cache';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import {
@@ -68,6 +69,7 @@ import { InstallAppBanner } from '../../components/AppInstallCard';
 import { LedgerStatementSheet } from '../../components/LedgerStatementSheet';
 import { PushPreferenceRow } from '../../components/PushCard';
 import { SessionsCard, type SessionRow } from '../../components/SessionsCard';
+import { CustomerOrderDetailPage } from './CustomerOrderDetailPage';
 import { DesktopAnalyticsChart } from '../../components/DesktopAnalyticsChart';
 
 /* ─── Types ───────────────────────────────────────────────────────────────── */
@@ -134,6 +136,7 @@ interface CustomerHomeData {
 export function CustomerHomePage() {
   const { user, liveTick, toast } = useApp();
   const navigate = useNavigate();
+  const { panel, orderId, from, openPanel, closePanel } = useDashboardPanel();
   const [hideBalance, setHideBalance] = useState(false);
 
   const { data, loading, error, refetch } = useCachedQuery<CustomerHomeData>(
@@ -145,12 +148,14 @@ export function CustomerHomePage() {
     },
   );
 
-  const onActivateKey = (path: string) => (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      navigate(path);
-    }
-  };
+  const onActivatePanel =
+    (nextPanel: DashboardPanelKind, opts?: { orderId?: string }) =>
+    (e: KeyboardEvent<HTMLElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openPanel(nextPanel, opts);
+      }
+    };
 
   if (loading && !data) return <PageLoader />;
   if (!data) {
@@ -189,10 +194,10 @@ export function CustomerHomePage() {
         subtitle={dateCompanyLine}
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate('/customer/payments')}>
+            <Button variant="secondary" onClick={() => openPanel('payments')}>
               View Ledger
             </Button>
-            <Button onClick={() => navigate('/customer/products')}>
+            <Button onClick={() => openPanel('products')}>
               <RiAddLine className="h-4 w-4" /> New Order
             </Button>
           </>
@@ -238,7 +243,7 @@ export function CustomerHomePage() {
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <Button
               variant="hero"
-              onClick={() => navigate('/customer/products')}
+              onClick={() => openPanel('products')}
               className="w-full text-[12.5px]"
             >
               <RiAddLine className="h-4 w-4 shrink-0" />
@@ -246,7 +251,7 @@ export function CustomerHomePage() {
             </Button>
             <button
               type="button"
-              onClick={() => navigate('/customer/payments')}
+              onClick={() => openPanel('payments')}
               className="flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-white/15 px-3 text-[12.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 cursor-pointer"
             >
               <RiWallet3Line className="h-4 w-4 shrink-0" />
@@ -259,7 +264,7 @@ export function CustomerHomePage() {
         <div className="grid grid-cols-2 items-stretch gap-2.5">
           <button
             type="button"
-            onClick={() => navigate('/customer/payments')}
+            onClick={() => openPanel('payments')}
             className="flex h-full flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
           >
             <div className="flex w-full items-center justify-between gap-2">
@@ -278,7 +283,7 @@ export function CustomerHomePage() {
 
           <button
             type="button"
-            onClick={() => navigate('/customer/orders')}
+            onClick={() => openPanel('orders')}
             className="flex h-full flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
           >
             <div className="flex w-full items-center justify-between gap-2">
@@ -298,7 +303,7 @@ export function CustomerHomePage() {
 
         {/* Current Active Shipment */}
         {activeOrder && (
-          <Card onClick={() => navigate(`/customer/orders/${activeOrder._id}`)} className="space-y-3 p-3.5">
+          <Card onClick={() => openPanel('order', { orderId: activeOrder._id })} className="space-y-3 p-3.5">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-[10.5px] font-semibold uppercase tracking-wider text-text-tertiary">
@@ -322,7 +327,7 @@ export function CustomerHomePage() {
             <h2 className="text-[15px] font-semibold text-text-primary">Recent Orders</h2>
             <button
               type="button"
-              onClick={() => navigate('/customer/orders')}
+              onClick={() => openPanel('orders')}
               className="rounded text-caption-1-semibold text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
             >
               All Orders
@@ -333,14 +338,14 @@ export function CustomerHomePage() {
               icon={<RiBox3Line className="h-6 w-6" />}
               title="No orders yet"
               description="Browse the product catalogue to place your first wholesale order."
-              action={<Button onClick={() => navigate('/customer/products')}>Browse Products</Button>}
+              action={<Button onClick={() => openPanel('products')}>Browse Products</Button>}
             />
           ) : (
             <div className="stagger-grid space-y-2">
               {data.recentOrders.map((order) => (
                 <Card
                   key={order._id}
-                  onClick={() => navigate(`/customer/orders/${order._id}`)}
+                  onClick={() => openPanel('order', { orderId: order._id })}
                   className="p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -410,8 +415,8 @@ export function CustomerHomePage() {
           </div>
 
           <div
-            onClick={() => navigate('/customer/orders')}
-            onKeyDown={onActivateKey('/customer/orders')}
+            onClick={() => openPanel('orders')}
+            onKeyDown={onActivatePanel('orders')}
             role="button"
             tabIndex={0}
             className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong"
@@ -430,8 +435,8 @@ export function CustomerHomePage() {
           </div>
 
           <div
-            onClick={() => navigate('/customer/payments')}
-            onKeyDown={onActivateKey('/customer/payments')}
+            onClick={() => openPanel('payments')}
+            onKeyDown={onActivatePanel('payments')}
             role="button"
             tabIndex={0}
             className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong"
@@ -454,8 +459,8 @@ export function CustomerHomePage() {
           </div>
 
           <div
-            onClick={() => navigate('/customer/orders')}
-            onKeyDown={onActivateKey('/customer/orders')}
+            onClick={() => openPanel('orders')}
+            onKeyDown={onActivatePanel('orders')}
             role="button"
             tabIndex={0}
             className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong"
@@ -514,7 +519,7 @@ export function CustomerHomePage() {
                 </div>
                 <Button
                   className="mt-4 w-full"
-                  onClick={() => navigate(`/customer/orders/${activeOrder._id}`)}
+                  onClick={() => openPanel('order', { orderId: activeOrder._id })}
                 >
                   Track Full Details
                 </Button>
@@ -542,7 +547,7 @@ export function CustomerHomePage() {
                       />
                     </div>
                   </div>
-                  <Button className="w-full" onClick={() => navigate('/customer/products')}>
+                  <Button className="w-full" onClick={() => openPanel('products')}>
                     Browse Products
                   </Button>
                 </div>
@@ -563,7 +568,7 @@ export function CustomerHomePage() {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => navigate('/customer/orders')}
+              onClick={() => openPanel('orders')}
             >
               All orders <RiArrowRightSLine className="h-3.5 w-3.5" />
             </Button>
@@ -575,7 +580,7 @@ export function CustomerHomePage() {
                 icon={<RiBox3Line className="h-6 w-6" />}
                 title="No orders yet"
                 description="Browse the wholesale catalogue to place your first order."
-                action={<Button onClick={() => navigate('/customer/products')}>Browse Products</Button>}
+                action={<Button onClick={() => openPanel('products')}>Browse Products</Button>}
               />
             </div>
           ) : (
@@ -594,7 +599,7 @@ export function CustomerHomePage() {
                 {data.recentOrders.map((order) => (
                   <tr
                     key={order._id}
-                    onClick={() => navigate(`/customer/orders/${order._id}`)}
+                    onClick={() => openPanel('order', { orderId: order._id })}
                     className="cursor-pointer transition-colors hover:bg-[var(--fintech-surface-soft)]/70"
                   >
                     <td className="doc-code px-5 py-3.5 font-semibold text-text-primary">
@@ -628,13 +633,80 @@ export function CustomerHomePage() {
           )}
         </section>
       </div>
+
+      {/* Right-Side Slide-In Panel for Customer Dashboard Subpages */}
+      <Sheet
+        open={Boolean(panel)}
+        onClose={closePanel}
+        size="xl"
+        title={
+          panel === 'orders'
+            ? 'My Orders'
+            : panel === 'order'
+              ? 'Order Details'
+              : panel === 'payments'
+                ? 'Ledger & Invoices'
+                : 'Wholesale Catalogue'
+        }
+        subtitle="Dashboard slide-in view"
+        onBack={panel === 'order' && from === 'orders' ? () => openPanel('orders') : undefined}
+        headerActions={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const target =
+                panel === 'order' && orderId
+                  ? `/customer/orders/${orderId}`
+                  : panel === 'payments'
+                    ? '/customer/payments'
+                    : panel === 'products'
+                      ? '/customer/products'
+                      : '/customer/orders';
+              closePanel();
+              navigate(target);
+            }}
+          >
+            Full Page
+          </Button>
+        }
+      >
+        {panel === 'orders' && (
+          <CustomerOrdersPage
+            onSelectOrder={(selectedId) =>
+              openPanel('order', { orderId: selectedId, from: 'orders' })
+            }
+            onBrowseProducts={() => openPanel('products')}
+          />
+        )}
+        {panel === 'order' && orderId && (
+          <CustomerOrderDetailPage
+            key={orderId}
+            orderId={orderId}
+            onBack={() => (from === 'orders' ? openPanel('orders') : closePanel())}
+          />
+        )}
+        {panel === 'payments' && <CustomerPaymentsPage />}
+        {panel === 'products' && (
+          <CustomerProductsPage
+            onOrderPlaced={() => {
+              void refetch();
+              openPanel('orders');
+            }}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }
 
 /* ─── 2. Products & Cart ──────────────────────────────────────────────────── */
 
-export function CustomerProductsPage() {
+export function CustomerProductsPage({
+  onOrderPlaced,
+}: {
+  onOrderPlaced?: () => void;
+} = {}) {
   const { cart, addToCart, updateCartQty, removeFromCart, clearCart, cartTotalPaise, liveTick, toast } =
     useApp();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -643,6 +715,7 @@ export function CustomerProductsPage() {
   const [q, setQ] = useState(() => searchParams.get('q') ?? '');
   const [categoryId, setCategoryId] = useState('');
   const [sort, setSort] = useState('name_asc');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
@@ -684,6 +757,17 @@ export function CustomerProductsPage() {
   );
   const categories = catalogData?.[0] ?? [];
   const products = catalogData?.[1] ?? [];
+  const availableCount = products.filter((p) => p.isAvailable).length;
+  const unavailableCount = products.length - availableCount;
+  const availabilityPct = calculateRatioPercent(availableCount, products.length);
+  const cartUnits = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const activeCategoryName = categoryId
+    ? categories.find((c) => c._id === categoryId)?.name ?? 'Filtered'
+    : 'All Categories';
+  const productSegments = [
+    { label: 'Available', count: availableCount, colorClass: 'bg-[#16a34a] dark:bg-[#4ade80]' },
+    { label: 'Unavailable', count: unavailableCount, colorClass: 'bg-[#dc2626] dark:bg-[#f87171]' },
+  ];
 
   const openProduct = (p: Product) => {
     setSelectedProduct(p);
@@ -742,7 +826,8 @@ export function CustomerProductsPage() {
       invalidateCache('customer:orders:');
       invalidateCache('customer:home');
       toast('Order placed', 'success');
-      navigate('/customer/orders');
+      if (onOrderPlaced) onOrderPlaced();
+      else navigate('/customer/orders');
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -757,23 +842,157 @@ export function CustomerProductsPage() {
         title="Wholesale Catalogue"
         countLabel={`${products.length} product${products.length === 1 ? '' : 's'}`}
         actions={
-          <Button
-            variant={cart.length > 0 ? 'primary' : 'secondary'}
-            onClick={() => setCartOpen(true)}
-          >
-            <RiShoppingCart2Line className="h-4 w-4" /> View Cart ({cart.length})
-          </Button>
+          <>
+            <div className="flex h-9 items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`h-full rounded-[8px] px-3 text-caption-1-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-[#111317] text-white shadow-2xs dark:bg-white dark:text-[#111317]'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Grid
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`h-full rounded-[8px] px-3 text-caption-1-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-[#111317] text-white shadow-2xs dark:bg-white dark:text-[#111317]'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Table
+              </button>
+            </div>
+            <Button
+              variant={cart.length > 0 ? 'primary' : 'secondary'}
+              onClick={() => setCartOpen(true)}
+            >
+              <RiShoppingCart2Line className="h-4 w-4" /> View Cart ({cart.length})
+            </Button>
+          </>
         }
       />
 
       <div className="flex items-center justify-between gap-2 px-0.5 lg:hidden">
-        <PageHeading>Catalogue</PageHeading>
+        <PageHeading className="min-w-0 truncate">
+          Catalogue <span className="text-text-tertiary">({products.length})</span>
+        </PageHeading>
         {cart.length > 0 && (
           <Button size="sm" onClick={() => setCartOpen(true)}>
             <RiShoppingCart2Line className="h-3.5 w-3.5" /> Cart ({cart.length})
           </Button>
         )}
       </div>
+
+      {/* Mobile Compact 3-Up Catalogue Strip */}
+      <div className="grid grid-cols-3 gap-2 lg:hidden">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Available</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {availableCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Categories</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {categories.length}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setCartOpen(true)}
+          className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5 text-left transition-colors active:bg-[var(--fintech-surface-soft)] cursor-pointer"
+        >
+          <p className="text-[11px] font-medium text-text-secondary">Cart ({cart.length})</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            <Money paise={cartTotalPaise} compact />
+          </p>
+        </button>
+      </div>
+
+      {/* Desktop 4-Column Dashboard-Matched KPI Row */}
+      <section className="stagger-grid hidden grid-cols-2 gap-4 xl:grid-cols-4 lg:grid">
+        <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
+          <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
+            <span>Wholesale Catalogue</span>
+            <span className="tabular-nums">{categories.length} categories</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <OdometerText value={`${products.length} SKUs`} />
+          </div>
+          <div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                style={{ width: `${availabilityPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+              <span>{activeCategoryName}</span>
+              <span className="tabular-nums">{availabilityPct}% available</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Availability</span>
+            <StatusDot tone={unavailableCount > 0 ? 'orange' : 'green'} className="text-[11.5px]">
+              {unavailableCount > 0 ? `${unavailableCount} Out` : 'All Ready'}
+            </StatusDot>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={`${availableCount} Ready`} />
+          </div>
+          <div>
+            <PipelineStageBar segments={productSegments} className="mt-3" />
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-text-tertiary">
+              <span>{unavailableCount} out of stock</span>
+              <span className="font-semibold text-text-primary">Wholesale B2B</span>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setCartOpen(true)}
+          className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 text-left shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Active Order Cart</span>
+            <span className="tabular-nums text-[11px] font-semibold text-text-primary">
+              {cart.length} {cart.length === 1 ? 'item' : 'items'}
+            </span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <Money paise={cartTotalPaise} compact animate />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span className="tabular-nums">{cartUnits} total units</span>
+            <span className="font-semibold text-text-primary">Review cart →</span>
+          </div>
+        </button>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-medium text-text-secondary">Stock Ready</p>
+              <p className="font-display mt-2 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+                <OdometerPercent value={availabilityPct} />
+              </p>
+            </div>
+            <CollectionDonut percent={availabilityPct} size={46} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span className="tabular-nums">{availableCount} in stock</span>
+            <span className="font-semibold text-text-primary">Live prices</span>
+          </div>
+        </div>
+      </section>
 
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
@@ -946,112 +1165,238 @@ export function CustomerProductsPage() {
             })}
           </div>
 
-          {/* Desktop Compact Full-Width Grid */}
-          <div
-            className={`stagger-grid hidden gap-4 lg:grid lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 ${
-              cart.length > 0 ? 'lg:pb-20' : ''
-            }`}
-          >
-            {products.map((p) => {
-              const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
-              const showMrp = p.sellingPricePaise > displayPrice;
-              const activeVariants = p.variants.filter((v) => v.isActive).length;
-              return (
-                <Card
-                  key={p._id}
-                  onClick={() => openProduct(p)}
-                  className="flex flex-col justify-between gap-3 p-4"
-                >
-                  <div className="space-y-3">
-                    <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)]">
-                      {p.images[0]?.url ? (
-                        <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
+          {/* Desktop Product Catalogue: Grid or Dashboard Table */}
+          {viewMode === 'table' ? (
+            <section
+              className={`hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block ${
+                cart.length > 0 ? 'lg:mb-20' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[15px] font-semibold text-text-primary">SKU Directory</h2>
+                  <span className="text-[12px] text-text-tertiary tabular-nums">
+                    {products.length} product{products.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <span className="text-[11.5px] text-text-secondary">
+                  Click any row for variants &amp; wholesale specifications
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[13.5px]">
+                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                    <tr>
+                      <th className="px-5 py-3">Product</th>
+                      <th className="px-5 py-3">Wholesale Price</th>
+                      <th className="px-5 py-3">MOQ</th>
+                      <th className="px-5 py-3">Variants</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3 text-right">Order Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-separator-border">
+                    {products.map((p) => {
+                      const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
+                      const showMrp = p.sellingPricePaise > displayPrice;
+                      const activeVariants = p.variants.filter((v) => v.isActive).length;
+                      return (
+                        <tr
+                          key={p._id}
+                          onClick={() => openProduct(p)}
+                          className="cursor-pointer transition-colors duration-150 hover:bg-[var(--fintech-surface-soft)]/70"
+                        >
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-default bg-[var(--fintech-surface-soft)]">
+                                {p.images[0]?.url ? (
+                                  <img
+                                    src={p.images[0].url}
+                                    alt={p.name}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <RiBox3Line className="h-4.5 w-4.5 text-text-tertiary" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-text-primary">{p.name}</p>
+                                <p className="text-[11.5px] text-text-secondary">Unit: {p.unit}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3.5 tabular-nums whitespace-nowrap">
+                            <span className="font-semibold text-text-primary">
+                              <Money paise={displayPrice} />
+                              <span className="text-[11px] font-normal text-text-secondary">/{p.unit}</span>
+                            </span>
+                            {showMrp && (
+                              <span className="ml-2 text-[11px] text-text-tertiary line-through">
+                                <Money paise={p.sellingPricePaise} />
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
+                            {p.minOrderQty} {p.unit}
+                          </td>
+                          <td className="px-5 py-3.5 text-text-secondary whitespace-nowrap">
+                            {activeVariants > 0 ? `${activeVariants} option${activeVariants === 1 ? '' : 's'}` : 'Standard'}
+                          </td>
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            <StatusDot tone={p.isAvailable ? 'green' : 'red'} className="text-[12px]">
+                              {p.isAvailable ? 'Available' : 'Out'}
+                            </StatusDot>
+                          </td>
+                          <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                            {!p.isAvailable ? (
+                              <Button size="sm" variant="secondary" disabled onClick={(e) => e.stopPropagation()}>
+                                Unavailable
+                              </Button>
+                            ) : activeVariants > 0 ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openProduct(p);
+                                }}
+                              >
+                                Select
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  addToCart({
+                                    key: `${p._id}:base`,
+                                    productId: p._id,
+                                    name: p.name,
+                                    unit: p.unit,
+                                    unitPricePaise: displayPrice,
+                                    minOrderQty: p.minOrderQty,
+                                    quantity: p.minOrderQty,
+                                    imageUrl: p.images[0]?.url,
+                                  });
+                                }}
+                              >
+                                + Add
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : (
+            <div
+              className={`stagger-grid hidden gap-4 lg:grid lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 ${
+                cart.length > 0 ? 'lg:pb-20' : ''
+              }`}
+            >
+              {products.map((p) => {
+                const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
+                const showMrp = p.sellingPricePaise > displayPrice;
+                const activeVariants = p.variants.filter((v) => v.isActive).length;
+                return (
+                  <Card
+                    key={p._id}
+                    onClick={() => openProduct(p)}
+                    className="flex flex-col justify-between gap-3 p-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)]">
+                        {p.images[0]?.url ? (
+                          <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <RiBox3Line className="h-7 w-7 text-text-tertiary" />
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="truncate text-[14.5px] font-semibold text-text-primary">{p.name}</p>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-text-secondary">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                p.isAvailable ? 'bg-[#16a34a] dark:bg-[#4ade80]' : 'bg-[#dc2626] dark:bg-[#f87171]'
+                              }`}
+                            />
+                            {p.isAvailable ? 'Available' : 'Out'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <div className="flex min-w-0 items-baseline gap-1.5 tabular-nums">
+                            <span className="text-[14.5px] font-semibold text-text-primary">
+                              <Money paise={displayPrice} />
+                              <span className="text-[11px] font-normal text-text-secondary">/{p.unit}</span>
+                            </span>
+                            {showMrp && (
+                              <span className="text-[11px] text-text-tertiary line-through">
+                                <Money paise={p.sellingPricePaise} />
+                              </span>
+                            )}
+                          </div>
+                          <span className="shrink-0 text-[11px] text-text-tertiary tabular-nums">
+                            MOQ {p.minOrderQty}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
+                      <span className="text-[11.5px] text-text-secondary">
+                        {activeVariants > 0 ? `${activeVariants} variants` : 'Direct order'}
+                      </span>
+                      {!p.isAvailable ? (
+                        <Button size="sm" variant="secondary" disabled onClick={(e) => e.stopPropagation()}>
+                          Unavailable
+                        </Button>
+                      ) : activeVariants > 0 ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openProduct(p);
+                          }}
+                        >
+                          Select
+                        </Button>
                       ) : (
-                        <RiBox3Line className="h-7 w-7 text-text-tertiary" />
+                        <Button
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addToCart({
+                              key: `${p._id}:base`,
+                              productId: p._id,
+                              name: p.name,
+                              unit: p.unit,
+                              unitPricePaise: displayPrice,
+                              minOrderQty: p.minOrderQty,
+                              quantity: p.minOrderQty,
+                              imageUrl: p.images[0]?.url,
+                            });
+                          }}
+                        >
+                          + Add
+                        </Button>
                       )}
                     </div>
-                    <div className="space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="truncate text-[14.5px] font-semibold text-text-primary">{p.name}</p>
-                        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-text-secondary">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              p.isAvailable ? 'bg-[#16a34a] dark:bg-[#4ade80]' : 'bg-[#dc2626] dark:bg-[#f87171]'
-                            }`}
-                          />
-                          {p.isAvailable ? 'Available' : 'Out'}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 pt-1">
-                        <div className="flex min-w-0 items-baseline gap-1.5 tabular-nums">
-                          <span className="text-[14.5px] font-semibold text-text-primary">
-                            <Money paise={displayPrice} />
-                            <span className="text-[11px] font-normal text-text-secondary">/{p.unit}</span>
-                          </span>
-                          {showMrp && (
-                            <span className="text-[11px] text-text-tertiary line-through">
-                              <Money paise={p.sellingPricePaise} />
-                            </span>
-                          )}
-                        </div>
-                        <span className="shrink-0 text-[11px] text-text-tertiary tabular-nums">
-                          MOQ {p.minOrderQty}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
-                    <span className="text-[11.5px] text-text-secondary">
-                      {activeVariants > 0 ? `${activeVariants} variants` : 'Direct order'}
-                    </span>
-                    {!p.isAvailable ? (
-                      <Button size="sm" variant="secondary" disabled onClick={(e) => e.stopPropagation()}>
-                        Unavailable
-                      </Button>
-                    ) : activeVariants > 0 ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openProduct(p);
-                        }}
-                      >
-                        Select
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          addToCart({
-                            key: `${p._id}:base`,
-                            productId: p._id,
-                            name: p.name,
-                            unit: p.unit,
-                            unitPricePaise: displayPrice,
-                            minOrderQty: p.minOrderQty,
-                            quantity: p.minOrderQty,
-                            imageUrl: p.images[0]?.url,
-                          });
-                        }}
-                      >
-                        + Add
-                      </Button>
-                    )}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
 
-      {/* Floating Cart Bar (Portaled so PullToRefresh transforms never trap fixed positioning) */}
+      {/* Floating Cart Bar (Sticky inside Dashboard panel; Portaled on standalone page so PullToRefresh transforms never trap fixed positioning) */}
       {cart.length > 0 &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div className="fixed bottom-[calc(76px+max(12px,env(safe-area-inset-bottom)))] left-1/2 z-30 w-[calc(100%-24px)] max-w-md -translate-x-1/2 lg:bottom-6">
+        (() => {
+          const cartPill = (
             <button
               type="button"
               onClick={() => setCartOpen(true)}
@@ -1074,9 +1419,18 @@ export function CustomerProductsPage() {
                 <RiArrowRightSLine className="h-4 w-4" />
               </span>
             </button>
-          </div>,
-          document.body,
-        )}
+          );
+          if (onOrderPlaced) {
+            return <div className="sticky bottom-3 z-20 mx-auto w-full max-w-md">{cartPill}</div>;
+          }
+          if (typeof document === 'undefined') return null;
+          return createPortal(
+            <div className="fixed bottom-[calc(76px+max(12px,env(safe-area-inset-bottom)))] left-1/2 z-30 w-[calc(100%-24px)] max-w-md -translate-x-1/2 lg:bottom-6">
+              {cartPill}
+            </div>,
+            document.body,
+          );
+        })()}
 
       {/* Product Detail Sheet */}
       <Sheet
@@ -1299,7 +1653,13 @@ export function CustomerProductsPage() {
 
 /* ─── 3. Customer Orders ──────────────────────────────────────────────────── */
 
-export function CustomerOrdersPage() {
+export function CustomerOrdersPage({
+  onSelectOrder,
+  onBrowseProducts,
+}: {
+  onSelectOrder?: (id: string) => void;
+  onBrowseProducts?: () => void;
+} = {}) {
   const { liveTick, toast } = useApp();
   const navigate = useNavigate();
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -1335,8 +1695,33 @@ export function CustomerOrdersPage() {
 
   const filters = ['ALL', ...ORDER_FILTER_STATUSES];
 
+  const newOrdersCount = orders.filter((o) => o.status === 'NEW_ORDER').length;
+  const inProgressCount = orders.filter((o) =>
+    ['CONFIRMED', 'PROCESSING', 'DISPATCHED', 'PARTIALLY_DELIVERED'].includes(o.status),
+  ).length;
+  const deliveredCount = orders.filter((o) => o.status === 'DELIVERED').length;
+  const deliveredPct = calculateRatioPercent(deliveredCount, orders.length);
+  const totalOrderValuePaise = orders.reduce((sum, o) => sum + o.totalPaise, 0);
+  const orderSpark = useMemo(() => {
+    const pts = orders
+      .slice(0, 8)
+      .map((o) => Math.max(1, Math.round(o.totalPaise / 1000)))
+      .reverse();
+    return pts.length >= 2 ? pts : [Math.max(1, newOrdersCount), Math.max(1, inProgressCount), Math.max(1, deliveredCount)];
+  }, [orders, newOrdersCount, inProgressCount, deliveredCount]);
+  const orderSegments = [
+    { label: 'New', count: newOrdersCount, colorClass: 'bg-[#3b82f6]' },
+    { label: 'In Progress', count: inProgressCount, colorClass: 'bg-[#f59e0b]' },
+    { label: 'Delivered', count: deliveredCount, colorClass: 'bg-[#16a34a] dark:bg-[#4ade80]' },
+  ];
+
   const openOrder = (id: string) => {
-    navigate(`/customer/orders/${id}`);
+    if (onSelectOrder) onSelectOrder(id);
+    else navigate(`/customer/orders/${id}`);
+  };
+  const openProducts = () => {
+    if (onBrowseProducts) onBrowseProducts();
+    else navigate('/customer/products');
   };
 
   if (loading && orders.length === 0) return <PageLoader />;
@@ -1348,18 +1733,114 @@ export function CustomerOrdersPage() {
         title="My Orders"
         countLabel={`${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'}`}
         actions={
-          <Button onClick={() => navigate('/customer/products')}>
+          <Button onClick={openProducts}>
             <RiAddLine className="h-4 w-4" /> New Order
           </Button>
         }
       />
 
       <div className="flex items-center justify-between gap-2 px-0.5 lg:hidden">
-        <PageHeading>My Orders</PageHeading>
-        <Button size="sm" onClick={() => navigate('/customer/products')}>
+        <PageHeading>
+          My Orders <span className="text-text-tertiary">({filteredOrders.length})</span>
+        </PageHeading>
+        <Button size="sm" onClick={openProducts}>
           <RiAddLine className="h-4 w-4" /> New Order
         </Button>
       </div>
+
+      {/* Mobile Compact 3-Up Order Strip */}
+      <div className="grid grid-cols-3 gap-2 lg:hidden">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">New</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {newOrdersCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Active</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {inProgressCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Delivered</p>
+          <p className="font-display mt-0.5 text-[16px] font-semibold text-text-primary tabular-nums">
+            {deliveredCount}
+          </p>
+        </div>
+      </div>
+
+      {/* Desktop 4-Column Dashboard-Matched KPI Row */}
+      <section className="stagger-grid hidden grid-cols-2 gap-4 xl:grid-cols-4 lg:grid">
+        <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
+          <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
+            <span>Order Volume</span>
+            <span className="tabular-nums">{orders.length} total</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <Money paise={totalOrderValuePaise} compact animate />
+          </div>
+          <div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                style={{ width: `${deliveredPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+              <span>{deliveredCount} delivered</span>
+              <span className="tabular-nums">{deliveredPct}% complete</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>New Orders</span>
+            <MiniSparkline values={orderSpark} />
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={`${newOrdersCount} New`} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>Awaiting confirmation</span>
+            <span className="font-semibold text-text-primary">Click row to inspect</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Active Fulfillment</span>
+            <span className="text-[11px] text-text-tertiary">5-step tracker</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <OdometerText value={`${inProgressCount} Active`} />
+          </div>
+          <div>
+            <PipelineStageBar segments={orderSegments} className="mt-3" />
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-text-tertiary">
+              <span>Confirmed → Dispatched</span>
+              <span className="font-semibold text-text-primary">{deliveredCount} delivered</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-medium text-text-secondary">Delivered Share</p>
+              <p className="font-display mt-2 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+                <OdometerPercent value={deliveredPct} />
+              </p>
+            </div>
+            <CollectionDonut percent={deliveredPct} size={46} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span className="tabular-nums">{deliveredCount} of {orders.length}</span>
+            <span className="font-semibold text-text-primary">Completed</span>
+          </div>
+        </div>
+      </section>
 
       <DesktopToolbar
         filters={filters.map((f) => ({
@@ -1402,7 +1883,7 @@ export function CustomerOrdersPage() {
                 Reset Filters
               </Button>
             ) : (
-              <Button onClick={() => navigate('/customer/products')}>Browse Products</Button>
+              <Button onClick={openProducts}>Browse Products</Button>
             )
           }
         />
@@ -1446,52 +1927,69 @@ export function CustomerOrdersPage() {
             ))}
           </div>
 
-          <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
-            <table className="w-full text-left text-[13.5px]">
-              <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
-                <tr>
-                  <th className="px-5 py-3">Order ID</th>
-                  <th className="px-5 py-3">Placed On</th>
-                  <th className="px-5 py-3">Order Status</th>
-                  <th className="px-5 py-3">Payment</th>
-                  <th className="px-5 py-3">Note</th>
-                  <th className="px-5 py-3 text-right">Total Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-separator-border">
-                {filteredOrders.map((o) => (
-                  <tr
-                    key={o._id}
-                    onClick={() => openOrder(o._id)}
-                    className="cursor-pointer transition-colors duration-150 hover:bg-[var(--fintech-surface-soft)]/70"
-                  >
-                    <td className="doc-code px-5 py-3.5 font-semibold text-text-primary whitespace-nowrap">
-                      {o.orderNumber}
-                    </td>
-                    <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
-                      {formatDateShort(o.createdAt)}
-                    </td>
-                    <td className="px-5 py-3.5 whitespace-nowrap">
-                      <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
-                        {ORDER_STATUS_LABELS[o.status] ?? o.status}
-                      </StatusDot>
-                    </td>
-                    <td className="px-5 py-3.5 whitespace-nowrap">
-                      <StatusDot tone={orderStatusTone(o.paymentStatus)} className="text-[12px]">
-                        {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
-                      </StatusDot>
-                    </td>
-                    <td className="max-w-[220px] truncate px-5 py-3.5 text-[12.5px] text-text-secondary">
-                      {o.customerNotes || '—'}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
-                      <Money paise={o.totalPaise} />
-                    </td>
+          <section className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+            <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[15px] font-semibold text-text-primary">Order History</h2>
+                <span className="text-[12px] text-text-tertiary tabular-nums">
+                  {filteredOrders.length} shown
+                </span>
+              </div>
+              <span className="text-[11.5px] text-text-secondary">
+                Click any order to view full progress &amp; items
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13.5px]">
+                <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                  <tr>
+                    <th className="px-5 py-3">Order ID</th>
+                    <th className="px-5 py-3">Placed On</th>
+                    <th className="px-5 py-3">Order Status</th>
+                    <th className="px-5 py-3">Payment</th>
+                    <th className="px-5 py-3">Note</th>
+                    <th className="px-5 py-3 text-right">Total Amount</th>
+                    <th className="px-5 py-3 text-right">Details</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-separator-border">
+                  {filteredOrders.map((o) => (
+                    <tr
+                      key={o._id}
+                      onClick={() => openOrder(o._id)}
+                      className="cursor-pointer transition-colors duration-150 hover:bg-[var(--fintech-surface-soft)]/70"
+                    >
+                      <td className="doc-code px-5 py-3.5 font-semibold text-text-primary whitespace-nowrap">
+                        {o.orderNumber}
+                      </td>
+                      <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
+                        {formatDateShort(o.createdAt)}
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
+                          {ORDER_STATUS_LABELS[o.status] ?? o.status}
+                        </StatusDot>
+                      </td>
+                      <td className="px-5 py-3.5 whitespace-nowrap">
+                        <StatusDot tone={orderStatusTone(o.paymentStatus)} className="text-[12px]">
+                          {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
+                        </StatusDot>
+                      </td>
+                      <td className="max-w-[220px] truncate px-5 py-3.5 text-[12.5px] text-text-secondary">
+                        {o.customerNotes || '—'}
+                      </td>
+                      <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                        <Money paise={o.totalPaise} />
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <RiArrowRightSLine className="inline h-4 w-4 text-text-tertiary" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </>
       )}
     </div>
@@ -1563,6 +2061,15 @@ export function CustomerPaymentsPage() {
     );
   }
 
+  const paidPct = calculateRatioPercent(data.summary.totalPaidPaise, data.summary.totalBilledPaise);
+  const outstandingClamped = Math.max(0, data.summary.outstandingPaise);
+  const unpaidInvoicesCount = data.invoices.filter((inv) => inv.outstandingPaise > 0).length;
+  const ledgerSpark = data.ledger
+    .slice(0, 8)
+    .map((e) => Math.max(1, Math.round((e.creditPaise || e.debitPaise) / 1000)))
+    .reverse();
+  const sparkValues = ledgerSpark.length >= 2 ? ledgerSpark : [1, Math.max(1, paidPct)];
+
   return (
     <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
@@ -1587,62 +2094,103 @@ export function CustomerPaymentsPage() {
           <RiFileList3Line className="h-3.5 w-3.5" /> Statement
         </Button>
       </div>
-      <Card className="p-4 lg:hidden">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="min-w-0">
-            <p className="text-[11px] text-text-secondary">Total Billing</p>
-            <p className="mt-1 text-[13.5px] font-bold leading-tight tabular-nums sm:text-[14px]">
-              <Money paise={data.summary.totalBilledPaise} compact />
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-text-secondary">Total Paid</p>
-            <p className="mt-1 text-[13.5px] font-bold leading-tight text-text-primary tabular-nums sm:text-[14px]">
-              <Money paise={data.summary.totalPaidPaise} compact />
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] text-text-secondary">Outstanding</p>
-            <p
-              className={`mt-1 text-[13.5px] font-bold leading-tight tabular-nums sm:text-[14px] ${
-                data.summary.outstandingPaise > 0
-                  ? 'text-[#dc2626] dark:text-[#f87171]'
-                  : 'text-text-primary'
-              }`}
-            >
-              <Money paise={Math.max(0, data.summary.outstandingPaise)} compact />
-            </p>
-          </div>
-        </div>
-        <p className="mt-2.5 border-t border-separator-border pt-2.5 text-center text-[11px] text-text-secondary">
-          Read-only financial statement maintained by Kalaa Enterprise.
-        </p>
-      </Card>
 
-      {/* Desktop 3-Card Summary Strip */}
-      <div className="stagger-grid hidden grid-cols-3 gap-4 lg:grid">
-        <div className="fintech-black-card rounded-2xl p-5 shadow-md">
-          <p className="text-[12px] font-medium text-white/70">Outstanding Balance</p>
-          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-white tabular-nums">
-            <Money paise={Math.max(0, data.summary.outstandingPaise)} compact animate />
+      {/* Mobile Compact 3-Up Ledger Strip */}
+      <div className="grid grid-cols-3 gap-2 lg:hidden">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Billed</p>
+          <p className="font-display mt-0.5 text-[15px] font-semibold text-text-primary tabular-nums">
+            <Money paise={data.summary.totalBilledPaise} compact />
           </p>
-          <p className="mt-2.5 text-[11.5px] text-white/65">Read-only ledger maintained by Kalaa Enterprise</p>
         </div>
-        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
-          <p className="text-[12px] font-medium text-text-secondary">Total Billed</p>
-          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
-            <Money paise={data.summary.totalBilledPaise} compact animate />
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Paid</p>
+          <p className="font-display mt-0.5 text-[15px] font-semibold text-text-primary tabular-nums">
+            <Money paise={data.summary.totalPaidPaise} compact />
           </p>
-          <p className="mt-2.5 text-[11.5px] text-text-tertiary">{data.invoices.length} issued invoices</p>
         </div>
-        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
-          <p className="text-[12px] font-medium text-text-secondary">Total Paid</p>
-          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
-            <Money paise={data.summary.totalPaidPaise} compact animate />
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
+          <p className="text-[11px] font-medium text-text-secondary">Due</p>
+          <p
+            className={`font-display mt-0.5 text-[15px] font-semibold tabular-nums ${
+              outstandingClamped > 0
+                ? 'text-[#dc2626] dark:text-[#f87171]'
+                : 'text-text-primary'
+            }`}
+          >
+            <Money paise={outstandingClamped} compact />
           </p>
-          <p className="mt-2.5 text-[11.5px] text-status-lime-text font-medium">{data.ledger.length} ledger entries</p>
         </div>
       </div>
+
+      {/* Desktop 4-Column Dashboard-Matched KPI Row */}
+      <section className="stagger-grid hidden grid-cols-2 gap-4 xl:grid-cols-4 lg:grid">
+        <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
+          <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
+            <span>Outstanding Balance</span>
+            <span className="tabular-nums">{unpaidInvoicesCount} open</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <Money paise={outstandingClamped} compact animate />
+          </div>
+          <div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                style={{ width: `${paidPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+              <span>Read-only ledger</span>
+              <span className="tabular-nums">{paidPct}% settled</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Total Billed</span>
+            <span className="text-[11px] text-text-tertiary">Issued</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <Money paise={data.summary.totalBilledPaise} compact animate />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span className="tabular-nums">{data.invoices.length} invoices</span>
+            <span className="font-semibold text-text-primary">GST ready</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Total Paid</span>
+            <MiniSparkline values={sparkValues} />
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <Money paise={data.summary.totalPaidPaise} compact animate />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span className="tabular-nums">{data.ledger.length} entries</span>
+            <span className="font-semibold text-status-lime-text">Verified</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-medium text-text-secondary">Settlement Ratio</p>
+              <p className="font-display mt-2 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+                <OdometerPercent value={paidPct} />
+              </p>
+            </div>
+            <CollectionDonut percent={paidPct} size={46} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>Maintained by Kalaa</span>
+            <span className="font-semibold text-text-primary">Live balance</span>
+          </div>
+        </div>
+      </section>
 
       {/* Invoices & Ledger: stacked on mobile, 5/7 split on desktop */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
@@ -1713,16 +2261,8 @@ export function CustomerPaymentsPage() {
 
         {/* Transaction Ledger */}
         <div className="space-y-2.5 lg:col-span-7">
-          <div className="flex min-h-[32px] items-center justify-between gap-2 px-1">
+          <div className="flex min-h-[32px] items-center justify-between gap-2 px-1 lg:hidden">
             <h2 className="text-[15px] font-semibold text-text-primary">Transaction History</h2>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="hidden lg:inline-flex"
-              onClick={() => setStatementOpen(true)}
-            >
-              <RiFileList3Line className="h-3.5 w-3.5" /> View Statement
-            </Button>
           </div>
           {data.ledger.length === 0 ? (
             <Card>
@@ -1760,42 +2300,55 @@ export function CustomerPaymentsPage() {
                 ))}
               </div>
 
-              <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
-                <table className="w-full text-left text-[13.5px]">
-                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
-                    <tr>
-                      <th className="px-5 py-3">Reference</th>
-                      <th className="px-5 py-3">Description</th>
-                      <th className="px-5 py-3">Date</th>
-                      <th className="px-5 py-3 text-right">Debit / Credit</th>
-                      <th className="px-5 py-3 text-right">Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-separator-border">
-                    {data.ledger.map((e) => (
-                      <tr key={e._id}>
-                        <td className="doc-code px-5 py-3.5 font-semibold text-text-primary whitespace-nowrap">
-                          {e.refNumber}
-                        </td>
-                        <td className="px-5 py-3.5 text-text-primary">{e.description}</td>
-                        <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
-                          {formatDateShort(e.entryDate)}
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
-                          {e.debitPaise > 0 ? (
-                            <span className="text-status-rose-text">+<Money paise={e.debitPaise} /></span>
-                          ) : (
-                            <span className="text-status-lime-text">-<Money paise={e.creditPaise} /></span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
-                          <Money paise={e.runningBalancePaise} />
-                        </td>
+              <section className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+                <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[15px] font-semibold text-text-primary">Transaction History</h2>
+                    <span className="text-[12px] text-text-tertiary tabular-nums">
+                      {data.ledger.length} {data.ledger.length === 1 ? 'entry' : 'entries'}
+                    </span>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => setStatementOpen(true)}>
+                    <RiFileList3Line className="h-3.5 w-3.5" /> View Statement
+                  </Button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[13.5px]">
+                    <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                      <tr>
+                        <th className="px-5 py-3">Reference</th>
+                        <th className="px-5 py-3">Description</th>
+                        <th className="px-5 py-3">Date</th>
+                        <th className="px-5 py-3 text-right">Debit / Credit</th>
+                        <th className="px-5 py-3 text-right">Balance</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-separator-border">
+                      {data.ledger.map((e) => (
+                        <tr key={e._id}>
+                          <td className="doc-code px-5 py-3.5 font-semibold text-text-primary whitespace-nowrap">
+                            {e.refNumber}
+                          </td>
+                          <td className="px-5 py-3.5 text-text-primary">{e.description}</td>
+                          <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
+                            {formatDateShort(e.entryDate)}
+                          </td>
+                          <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                            {e.debitPaise > 0 ? (
+                              <span className="text-status-rose-text">+<Money paise={e.debitPaise} /></span>
+                            ) : (
+                              <span className="text-status-lime-text">-<Money paise={e.creditPaise} /></span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                            <Money paise={e.runningBalancePaise} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             </>
           )}
         </div>
@@ -2159,15 +2712,41 @@ export function CustomerProfilePage() {
           </button>
         </div>
 
-        {/* Right Column (7 cols desktop): Sessions & Notifications */}
+        {/* Right Column (7 cols desktop): Overview Strip, Sessions & Notifications */}
         <div className="hidden space-y-4 lg:col-span-7 lg:block">
+          <div className="grid grid-cols-3 gap-4">
+            <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+              <p className="text-[11.5px] font-medium text-text-secondary">Account Code</p>
+              <p className="doc-code mt-1.5 truncate text-[16px] font-semibold text-text-primary tabular-nums">
+                {user?.customerCode || 'STANDARD'}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+              <p className="text-[11.5px] font-medium text-text-secondary">Signed-in Devices</p>
+              <p className="font-display mt-1.5 text-[20px] font-semibold leading-none text-text-primary tabular-nums">
+                {sessionsList?.length ?? 0}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+              <p className="text-[11.5px] font-medium text-text-secondary">Unread Alerts</p>
+              <p className="font-display mt-1.5 text-[20px] font-semibold leading-none text-text-primary tabular-nums">
+                {unreadNotifs}
+              </p>
+            </div>
+          </div>
+
           <SessionsCard onSessionsChange={() => void refetchSessions()} />
 
-          <Card className="space-y-3">
-            <div className="flex items-center justify-between">
+          <section className="overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
+            <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
               <div className="flex items-center gap-2 text-[15px] font-semibold text-text-primary">
                 <RiNotification3Line className="h-4 w-4 text-text-secondary" />
                 <span>Recent Notifications</span>
+                {unreadNotifs > 0 && (
+                  <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2 py-0.5 text-[11px] font-semibold text-text-secondary tabular-nums">
+                    {unreadNotifs} unread
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-3">
                 {unreadNotifs > 0 && (
@@ -2192,20 +2771,20 @@ export function CustomerProfilePage() {
             </div>
 
             {notifs.length === 0 ? (
-              <p className="py-3 text-center text-[13px] text-text-secondary">
+              <p className="px-5 py-6 text-center text-[13px] text-text-secondary">
                 No notifications yet.
               </p>
             ) : (
-              <div className="divide-y divide-separator-border rounded-2xl bg-[var(--fintech-surface-soft)] px-3.5">
+              <div className="divide-y divide-separator-border px-5">
                 {visibleNotifs.map((n) => (
                   <button
                     type="button"
                     key={n._id}
                     onClick={() => !n.isRead && void markNotifRead(n._id)}
-                    className="w-full py-2.5 text-left cursor-pointer"
+                    className="w-full py-3.5 text-left transition-colors hover:bg-[var(--fintech-surface-soft)]/50 cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-semibold text-text-primary">{n.title}</p>
+                      <p className="text-[13.5px] font-semibold text-text-primary">{n.title}</p>
                       {!n.isRead && <span className="h-2 w-2 shrink-0 rounded-full bg-text-primary" />}
                     </div>
                     <p className="mt-0.5 text-[12px] text-text-secondary">{n.body}</p>
@@ -2216,7 +2795,7 @@ export function CustomerProfilePage() {
                 ))}
               </div>
             )}
-          </Card>
+          </section>
         </div>
       </div>
     </div>

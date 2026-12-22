@@ -3,7 +3,7 @@ import { RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, R
 import {
   PAYMENT_METHOD_LABELS,
   REMINDER_TEMPLATE_KEYS,
-  rupeesToPaise,
+  calculateRatioPercent,
   type PaymentMethod,
   type ReminderTemplateKey,
 } from '@kalaa/shared';
@@ -11,8 +11,14 @@ import { useCachedQuery } from '@/hooks/use-cached-query';
 import { invalidateCache } from '@/lib/cache';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import { CustomerQrShareCard } from '@/components/AppInstallCard';
+import { RecordPaymentSheet } from '@/components/RecordPaymentSheet';
 import { SendLedgerSheet } from '@/components/SendLedgerSheet';
-import { ReceivableShareList } from '@/components/VisualAids';
+import {
+  CollectionDonut,
+  MiniSparkline,
+  OdometerPercent,
+  ReceivableShareList,
+} from '@/components/VisualAids';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -28,7 +34,6 @@ import {
   Select,
   Sheet,
   StatusDot,
-  StepProgress,
   Textarea,
   ToggleSwitch,
   formatDateShort,
@@ -67,15 +72,9 @@ export function AdminPaymentsPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [payOpen, setPayOpen] = useState(false);
-  const [payStep, setPayStep] = useState(0);
-  const [payError, setPayError] = useState('');
-  const [payForm, setPayForm] = useState({
+  const [payPreset, setPayPreset] = useState<{ customerId: string; amountRupees: string }>({
     customerId: '',
     amountRupees: '',
-    method: 'UPI' as PaymentMethod,
-    reference: '',
-    paymentDate: new Date().toISOString().slice(0, 10),
-    notes: '',
   });
   const [reminderTarget, setReminderTarget] = useState<OutstandingCustomer | null>(null);
   const [ledgerTarget, setLedgerTarget] = useState<OutstandingCustomer | null>(null);
@@ -109,70 +108,9 @@ export function AdminPaymentsPage() {
   const allCustomers = financeData?.[1] ?? [];
   const payments = financeData?.[2] ?? [];
 
-  const openPayModal = (customerId?: string, amountRupees = '') => {
-    setPayForm((p) => ({
-      ...p,
-      customerId: customerId ?? (p.customerId || allCustomers[0]?._id || ''),
-      amountRupees,
-    }));
-    setPayStep(0);
-    setPayError('');
+  const openPayModal = (customerId = '', amountRupees = '') => {
+    setPayPreset({ customerId, amountRupees });
     setPayOpen(true);
-  };
-
-  const handlePayNext = () => {
-    if (!payForm.customerId) {
-      setPayError('Select a customer first');
-      return;
-    }
-    const amt = Number(payForm.amountRupees);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setPayError('Enter a valid amount greater than ₹0');
-      return;
-    }
-    setPayError('');
-    setPayStep(1);
-  };
-
-  const recordPayment = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (busy) return;
-    if (!payForm.customerId) {
-      setPayError('Select a customer first');
-      setPayStep(0);
-      return;
-    }
-    const amt = Number(payForm.amountRupees);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setPayError('Enter a valid amount greater than ₹0');
-      setPayStep(0);
-      return;
-    }
-    setPayError('');
-    setBusy(true);
-    try {
-      await apiRequest('/api/v1/finance/payments', {
-        method: 'POST',
-        idempotencyKey: crypto.randomUUID(),
-        body: JSON.stringify({
-          customerId: payForm.customerId,
-          amountPaise: rupeesToPaise(amt),
-          method: payForm.method,
-          reference: payForm.reference,
-          paymentDate: payForm.paymentDate,
-          notes: payForm.notes,
-        }),
-      });
-      toast('Payment recorded & ledger updated', 'success');
-      setPayOpen(false);
-      setPayStep(0);
-      setPayForm({ ...payForm, amountRupees: '', reference: '', notes: '' });
-      load();
-    } catch (err) {
-      setPayError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
   };
 
   const openReverseSheet = (p: PaymentRow) => {
@@ -273,6 +211,13 @@ export function AdminPaymentsPage() {
     : payments;
 
   const totalOutstandingPaise = outstanding.reduce((sum, c) => sum + c.cachedOutstandingPaise, 0);
+  const totalBilledPaise = allCustomers.reduce((sum, c) => sum + (c.cachedTotalBilledPaise ?? 0), 0);
+  const totalCollectedPaise = allCustomers.reduce((sum, c) => sum + (c.cachedTotalPaidPaise ?? 0), 0);
+  const collectionPct = calculateRatioPercent(totalCollectedPaise, totalBilledPaise);
+  const paymentSparkValues = payments
+    .filter((p) => p.type === 'PAYMENT' && !p.isReversed)
+    .slice(0, 10)
+    .map((p) => p.amountPaise);
 
   return (
     <div className="stagger-page space-y-4 lg:space-y-5">
@@ -316,30 +261,76 @@ export function AdminPaymentsPage() {
         </div>
       </div>
 
-      {/* Desktop 3-Card Summary Strip */}
-      <div className="stagger-grid hidden grid-cols-3 gap-4 lg:grid">
-        <div className="fintech-black-card rounded-2xl p-5 shadow-md">
-          <p className="text-[12px] font-medium text-white/70">Total Outstanding</p>
-          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-white tabular-nums">
+      {/* Desktop 4-Column Dashboard-Matched KPI Row */}
+      <section className="stagger-grid hidden grid-cols-2 gap-4 xl:grid-cols-4 lg:grid">
+        <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
+          <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
+            <span>Total Outstanding</span>
+            <span className="tabular-nums">{outstanding.length} due</span>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
             <Money paise={totalOutstandingPaise} compact animate />
-          </p>
-          <p className="mt-2.5 text-[11.5px] text-white/65">Receivables across pending client accounts</p>
+          </div>
+          <div>
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                style={{ width: `${collectionPct}%` }}
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+              <span>Pending receivables</span>
+              <span className="tabular-nums">{collectionPct}% collected</span>
+            </div>
+          </div>
         </div>
-        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
-          <p className="text-[12px] font-medium text-text-secondary">Accounts With Dues</p>
-          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
-            <OdometerText value={`${outstanding.length} Clients`} />
-          </p>
-          <p className="mt-2.5 text-[11.5px] text-text-tertiary">Active receivables queue</p>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Total Collected</span>
+            <MiniSparkline values={paymentSparkValues} />
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <Money paise={totalCollectedPaise} compact animate />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>Across {allCustomers.length} clients</span>
+            <span className="font-semibold text-status-lime-text">Verified</span>
+          </div>
         </div>
-        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
-          <p className="text-[12px] font-medium text-text-secondary">Recorded Receipts</p>
-          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[12px] font-medium text-text-secondary">Collection Rate</p>
+              <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+                <OdometerPercent value={collectionPct} />
+              </div>
+            </div>
+            <CollectionDonut percent={collectionPct} size={50} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>Of <Money paise={totalBilledPaise} compact /> billed</span>
+            <span className="font-semibold text-status-lime-text">Synced</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
+            <span>Ledger Activity</span>
+            <StatusDot tone={outstanding.length > 0 ? 'orange' : 'green'} className="text-[11.5px]">
+              {outstanding.length > 0 ? 'Dues Active' : 'Settled'}
+            </StatusDot>
+          </div>
+          <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
             <OdometerText value={`${payments.length} Entries`} />
-          </p>
-          <p className="mt-2.5 text-[11.5px] font-medium text-status-lime-text">Auditable ledger</p>
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
+            <span>{outstanding.length} accounts due</span>
+            <span className="font-semibold text-text-primary">Auditable</span>
+          </div>
         </div>
-      </div>
+      </section>
 
       <DesktopToolbar
         filters={[
@@ -360,7 +351,7 @@ export function AdminPaymentsPage() {
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
                 aria-label="Sort outstanding customers"
-                className="h-9 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[12.5px] font-medium text-text-primary outline-none focus:border-border-focus"
+                className="h-10 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-body-2-medium text-text-primary outline-none focus:border-border-focus lg:h-9"
               >
                 <option value="highest">Highest Outstanding</option>
                 <option value="lowest">Lowest Outstanding</option>
@@ -388,26 +379,24 @@ export function AdminPaymentsPage() {
             />
           ) : (
             <>
-              {filteredOutstanding.length > 0 && (
-                <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
-                  <div className="mb-3 flex items-center justify-between">
-                    <p className="text-[13.5px] font-semibold text-text-primary">Receivable Share</p>
-                    <span className="text-[11.5px] text-text-tertiary">Top accounts</span>
-                  </div>
-                  <ReceivableShareList
-                    items={filteredOutstanding.slice(0, 4).map((c) => ({
-                      id: c._id,
-                      name: c.companyName,
-                      paise: c.cachedOutstandingPaise,
-                    }))}
-                    totalPaise={totalOutstandingPaise}
-                    onSelect={(id) => {
-                      const match = filteredOutstanding.find((c) => c._id === id);
-                      if (match) setLedgerTarget(match);
-                    }}
-                  />
+              <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)] lg:hidden">
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-[13.5px] font-semibold text-text-primary">Receivable Share</p>
+                  <span className="text-[11.5px] text-text-tertiary">Top accounts</span>
                 </div>
-              )}
+                <ReceivableShareList
+                  items={filteredOutstanding.slice(0, 4).map((c) => ({
+                    id: c._id,
+                    name: c.companyName,
+                    paise: c.cachedOutstandingPaise,
+                  }))}
+                  totalPaise={totalOutstandingPaise}
+                  onSelect={(id) => {
+                    const match = filteredOutstanding.find((c) => c._id === id);
+                    if (match) setLedgerTarget(match);
+                  }}
+                />
+              </div>
 
               <div className="stagger-grid space-y-2.5 lg:hidden">
                 {filteredOutstanding.map((c) => (
@@ -448,57 +437,95 @@ export function AdminPaymentsPage() {
                 ))}
               </div>
 
-              <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
-                <table className="w-full text-left text-[13.5px]">
-                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
-                    <tr>
-                      <th className="px-5 py-3">Customer</th>
-                      <th className="px-5 py-3 text-right">Billed</th>
-                      <th className="px-5 py-3 text-right">Paid</th>
-                      <th className="px-5 py-3 text-right">Outstanding</th>
-                      <th className="px-5 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-separator-border">
-                    {filteredOutstanding.map((c) => (
-                      <tr key={c._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
-                        <td className="px-5 py-3.5">
-                          <p className="font-semibold text-text-primary">{c.companyName}</p>
-                          <p className="text-[12px] text-text-secondary">
-                            {c.name} · {c.mobile}
-                          </p>
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-medium tabular-nums">
-                          <Money paise={c.cachedTotalBilledPaise} />
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-medium tabular-nums">
-                          <Money paise={c.cachedTotalPaidPaise} />
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-semibold text-status-rose-text tabular-nums">
-                          <Money paise={c.cachedOutstandingPaise} />
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              size="sm"
-                              onClick={() =>
-                                openPayModal(c._id, String(c.cachedOutstandingPaise / 100))
-                              }
-                            >
-                              Record Payment
-                            </Button>
-                            <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
-                              <RiFileList3Line className="h-3.5 w-3.5" /> Ledger
-                            </Button>
-                            <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
-                              <RiSendPlaneLine className="h-3.5 w-3.5" /> Remind
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              {/* Desktop 8/4 Split: Receivable Accounts Table + Receivable Share Card */}
+              <div className="hidden lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
+                <section className="col-span-8 overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
+                  <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+                    <div>
+                      <h2 className="text-[15px] font-semibold text-text-primary">Receivable Accounts</h2>
+                      <p className="text-[12px] text-text-secondary">
+                        Record payments, open statements, or send reminders directly
+                      </p>
+                    </div>
+                    <span className="text-caption-1-medium text-text-tertiary tabular-nums">
+                      {filteredOutstanding.length} account{filteredOutstanding.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[13.5px]">
+                      <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                        <tr>
+                          <th className="px-5 py-3">Customer</th>
+                          <th className="px-5 py-3 text-right">Billed</th>
+                          <th className="px-5 py-3 text-right">Paid</th>
+                          <th className="px-5 py-3 text-right">Outstanding</th>
+                          <th className="px-5 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-separator-border">
+                        {filteredOutstanding.map((c) => (
+                          <tr key={c._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
+                            <td className="px-5 py-3.5">
+                              <p className="font-semibold text-text-primary">{c.companyName}</p>
+                              <p className="text-[12px] text-text-secondary">
+                                {c.name} · {c.mobile}
+                              </p>
+                            </td>
+                            <td className="px-5 py-3.5 text-right font-medium tabular-nums whitespace-nowrap">
+                              <Money paise={c.cachedTotalBilledPaise} />
+                            </td>
+                            <td className="px-5 py-3.5 text-right font-medium tabular-nums whitespace-nowrap">
+                              <Money paise={c.cachedTotalPaidPaise} />
+                            </td>
+                            <td className="px-5 py-3.5 text-right font-semibold text-status-rose-text tabular-nums whitespace-nowrap">
+                              <Money paise={c.cachedOutstandingPaise} />
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  onClick={() =>
+                                    openPayModal(c._id, String(c.cachedOutstandingPaise / 100))
+                                  }
+                                >
+                                  Record
+                                </Button>
+                                <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
+                                  <RiFileList3Line className="h-3.5 w-3.5" /> Ledger
+                                </Button>
+                                <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
+                                  <RiSendPlaneLine className="h-3.5 w-3.5" /> Remind
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <Card className="sticky top-5 col-span-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-[15px] font-semibold text-text-primary">Receivable Share</h3>
+                      <p className="text-[12px] text-text-secondary">Top pending accounts</p>
+                    </div>
+                    <span className="text-caption-1-medium text-text-tertiary">Click for ledger</span>
+                  </div>
+                  <ReceivableShareList
+                    items={filteredOutstanding.slice(0, 6).map((c) => ({
+                      id: c._id,
+                      name: c.companyName,
+                      paise: c.cachedOutstandingPaise,
+                    }))}
+                    totalPaise={totalOutstandingPaise}
+                    onSelect={(id) => {
+                      const match = filteredOutstanding.find((c) => c._id === id);
+                      if (match) setLedgerTarget(match);
+                    }}
+                  />
+                </Card>
               </div>
             </>
           )}
@@ -565,198 +592,94 @@ export function AdminPaymentsPage() {
                 ))}
               </div>
 
-              <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
-                <table className="w-full text-left text-[13.5px]">
-                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
-                    <tr>
-                      <th className="px-5 py-3">Receipt #</th>
-                      <th className="px-5 py-3">Customer</th>
-                      <th className="px-5 py-3">Method &amp; Ref</th>
-                      <th className="px-5 py-3">Date</th>
-                      <th className="px-5 py-3">Type</th>
-                      <th className="px-5 py-3 text-right">Amount</th>
-                      <th className="px-5 py-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-separator-border">
-                    {filteredPayments.map((p) => (
-                      <tr key={p._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
-                        <td className="doc-code px-5 py-3.5 font-semibold">{p.paymentNumber}</td>
-                        <td className="px-5 py-3.5 font-medium text-text-primary">
-                          {p.customerId?.companyName ?? 'Customer'}
-                        </td>
-                        <td className="px-5 py-3.5 text-text-secondary">
-                          {PAYMENT_METHOD_LABELS[p.method]}
-                          {p.reference ? ` · ${p.reference}` : ''}
-                        </td>
-                        <td className="px-5 py-3.5 text-text-secondary tabular-nums">
-                          {new Date(p.paymentDate).toLocaleDateString('en-IN')}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <StatusDot
-                            tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}
-                            className="text-[12px]"
-                          >
-                            {p.isReversed ? 'Reversed' : p.type.charAt(0) + p.type.slice(1).toLowerCase()}
-                          </StatusDot>
-                        </td>
-                        <td
-                          className={`px-5 py-3.5 text-right font-semibold tabular-nums ${
-                            p.type === 'REVERSAL' ? 'text-status-rose-text' : 'text-status-lime-text'
-                          }`}
-                        >
-                          <Money paise={p.amountPaise} />
-                        </td>
-                        <td className="px-5 py-3.5 text-right">
-                          {p.type === 'PAYMENT' && !p.isReversed && (
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              loading={reversingId === p._id}
-                              onClick={() => openReverseSheet(p)}
-                            >
-                              <RiArrowGoBackLine className="h-3.5 w-3.5" /> Reverse
-                            </Button>
-                          )}
-                        </td>
+              <section className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
+                <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-text-primary">Payment History</h2>
+                    <p className="text-[12px] text-text-secondary">
+                      Auditable receipt log with reversible payment entries
+                    </p>
+                  </div>
+                  <span className="text-caption-1-medium text-text-tertiary tabular-nums">
+                    {filteredPayments.length} entr{filteredPayments.length === 1 ? 'y' : 'ies'}
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[13.5px]">
+                    <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
+                      <tr>
+                        <th className="px-5 py-3">Receipt #</th>
+                        <th className="px-5 py-3">Customer</th>
+                        <th className="px-5 py-3">Method &amp; Ref</th>
+                        <th className="px-5 py-3">Date</th>
+                        <th className="px-5 py-3">Type</th>
+                        <th className="px-5 py-3 text-right">Amount</th>
+                        <th className="px-5 py-3 text-right">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-separator-border">
+                      {filteredPayments.map((p) => (
+                        <tr key={p._id} className="transition-colors hover:bg-[var(--fintech-surface-soft)]/70">
+                          <td className="doc-code px-5 py-3.5 font-semibold whitespace-nowrap">{p.paymentNumber}</td>
+                          <td className="px-5 py-3.5 font-medium text-text-primary">
+                            {p.customerId?.companyName ?? 'Customer'}
+                          </td>
+                          <td className="px-5 py-3.5 text-text-secondary">
+                            {PAYMENT_METHOD_LABELS[p.method]}
+                            {p.reference ? ` · ${p.reference}` : ''}
+                          </td>
+                          <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
+                            {new Date(p.paymentDate).toLocaleDateString('en-IN')}
+                          </td>
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            <StatusDot
+                              tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}
+                              className="text-[12px]"
+                            >
+                              {p.isReversed ? 'Reversed' : p.type.charAt(0) + p.type.slice(1).toLowerCase()}
+                            </StatusDot>
+                          </td>
+                          <td
+                            className={`px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap ${
+                              p.type === 'REVERSAL' ? 'text-status-rose-text' : 'text-status-lime-text'
+                            }`}
+                          >
+                            <Money paise={p.amountPaise} />
+                          </td>
+                          <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                            {p.type === 'PAYMENT' && !p.isReversed && (
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                loading={reversingId === p._id}
+                                onClick={() => openReverseSheet(p)}
+                              >
+                                <RiArrowGoBackLine className="h-3.5 w-3.5" /> Reverse
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             </>
           )}
         </div>
       )}
 
-      {/* Record Payment Sheet (2 Minimal Steps) */}
-      <Sheet
+      {/* Record Payment Drawer (shared single source of truth) */}
+      <RecordPaymentSheet
         open={payOpen}
         onClose={() => setPayOpen(false)}
-        title="Record Payment"
-        footer={
-          <div className="flex items-center justify-between gap-2.5">
-            {payStep > 0 ? (
-              <Button type="button" variant="secondary" onClick={() => setPayStep(0)} disabled={busy}>
-                Back
-              </Button>
-            ) : (
-              <Button type="button" variant="secondary" onClick={() => setPayOpen(false)} disabled={busy}>
-                Cancel
-              </Button>
-            )}
-            {payStep === 0 ? (
-              <Button type="button" onClick={handlePayNext} className="flex-1 sm:flex-none sm:min-w-[140px]">
-                Continue
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                loading={busy}
-                onClick={() => void recordPayment()}
-                className="flex-1 sm:flex-none sm:min-w-[160px]"
-              >
-                Save Payment
-              </Button>
-            )}
-          </div>
-        }
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (payStep === 0) handlePayNext();
-            else void recordPayment();
-          }}
-          noValidate
-          className="space-y-3.5"
-        >
-          <StepProgress
-            steps={['Customer & Amount', 'Method & Details']}
-            currentStep={payStep}
-            onSelectStep={setPayStep}
-          />
-
-          {payError && (
-            <div
-              role="alert"
-              className="rounded-xl bg-status-rose-background px-3.5 py-2.5 text-[13px] font-medium text-status-rose-text"
-            >
-              {payError}
-            </div>
-          )}
-
-          {payStep === 0 && (
-            <>
-              <Select
-                label="Customer"
-                value={payForm.customerId}
-                onChange={(e) => {
-                  setPayForm({ ...payForm, customerId: e.target.value });
-                  if (payError) setPayError('');
-                }}
-                required
-              >
-                <option value="">Select customer</option>
-                {allCustomers.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.companyName} ({c.name})
-                  </option>
-                ))}
-              </Select>
-              <Input
-                label="Amount Received (₹)"
-                type="number"
-                step="0.01"
-                min={0.01}
-                placeholder="0.00"
-                value={payForm.amountRupees}
-                onChange={(e) => {
-                  setPayForm({ ...payForm, amountRupees: e.target.value });
-                  if (payError) setPayError('');
-                }}
-                required
-              />
-            </>
-          )}
-
-          {payStep === 1 && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <Select
-                  label="Method"
-                  value={payForm.method}
-                  onChange={(e) => setPayForm({ ...payForm, method: e.target.value as PaymentMethod })}
-                >
-                  {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
-                </Select>
-                <Input
-                  label="Payment Date"
-                  type="date"
-                  value={payForm.paymentDate}
-                  onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
-                  required
-                />
-              </div>
-              <Input
-                label="Transaction Reference (optional)"
-                placeholder="UTR / Cheque # / Ref"
-                value={payForm.reference}
-                onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })}
-              />
-              <Textarea
-                label="Notes"
-                value={payForm.notes}
-                onChange={(e) => setPayForm({ ...payForm, notes: e.target.value })}
-              />
-            </>
-          )}
-        </form>
-      </Sheet>
+        initialCustomerId={payPreset.customerId}
+        initialAmountRupees={payPreset.amountRupees}
+        customers={allCustomers}
+        onSuccess={() => {
+          void load();
+        }}
+      />
 
       {/* Send Reminder Sheet */}
       <Sheet
@@ -1195,9 +1118,14 @@ export function AdminSettingsPage() {
         </div>
       </div>
 
-      <Button variant="danger" className="w-full lg:hidden" onClick={logout}>
-        <RiLogoutBoxRLine className="h-4 w-4" /> Sign Out
-      </Button>
+      <button
+        type="button"
+        onClick={() => void logout()}
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border-default bg-[var(--fintech-surface)] text-body-semibold text-[#dc2626] shadow-[var(--fintech-card-shadow)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring dark:text-[#f87171] lg:hidden cursor-pointer"
+      >
+        <RiLogoutBoxRLine className="h-4 w-4" />
+        <span>Sign Out</span>
+      </button>
     </div>
   );
 }

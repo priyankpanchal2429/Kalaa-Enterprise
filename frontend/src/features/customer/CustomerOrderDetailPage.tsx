@@ -79,9 +79,17 @@ interface OrderDetailPayload {
   };
 }
 
-export function CustomerOrderDetailPage() {
-  const { id } = useParams();
+export function CustomerOrderDetailPage({
+  orderId: propOrderId,
+  onBack,
+}: {
+  orderId?: string;
+  onBack?: () => void;
+} = {}) {
+  const { id: routeId } = useParams();
+  const id = propOrderId ?? routeId;
   const navigate = useNavigate();
+  const handleBack = onBack ?? (() => navigate('/customer/orders'));
   const { liveTick, toast } = useApp();
   const [cancelling, setCancelling] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
@@ -133,7 +141,7 @@ export function CustomerOrderDetailPage() {
           variant="secondary"
           className="h-9 w-9 px-0"
           aria-label="Back to orders"
-          onClick={() => navigate('/customer/orders')}
+          onClick={handleBack}
         >
           <RiArrowLeftLine className="h-4 w-4" />
         </Button>
@@ -243,8 +251,8 @@ export function CustomerOrderDetailPage() {
         title={order.orderNumber}
         countLabel={`${totalOrdered} ordered · ${ORDER_STATUS_LABELS[order.status]}`}
         actions={
-          <Button variant="secondary" onClick={() => navigate('/customer/orders')}>
-            <RiArrowLeftLine className="h-4 w-4" /> All Orders
+          <Button variant="secondary" onClick={handleBack}>
+            <RiArrowLeftLine className="h-4 w-4" /> {onBack ? 'Back' : 'All Orders'}
           </Button>
         }
       />
@@ -255,7 +263,7 @@ export function CustomerOrderDetailPage() {
           variant="secondary"
           className="h-9 w-9 px-0"
           aria-label="Back to orders"
-          onClick={() => navigate('/customer/orders')}
+          onClick={handleBack}
         >
           <RiArrowLeftLine className="h-4 w-4" />
         </Button>

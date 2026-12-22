@@ -1,8 +1,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
+import { useDashboardPanel } from '@/hooks/use-dashboard-panel';
 import { invalidateCache } from '@/lib/cache';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
+import { RecordPaymentSheet } from '@/components/RecordPaymentSheet';
+import { AdminCustomersPage, AdminProductsPage } from './AdminCatalogCustomers';
+import { AdminPaymentsPage } from './AdminFinanceSettings';
 import {
   RiAddLine,
   RiArrowDownSLine,
@@ -132,7 +136,9 @@ interface AdminDashboardStats {
 export function AdminDashboardPage() {
   const { user, liveTick, toast } = useApp();
   const navigate = useNavigate();
+  const { panel, orderId, from, filter, openPanel, closePanel } = useDashboardPanel();
   const [hideBalance, setHideBalance] = useState(false);
+  const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
 
   const { data: stats, loading, refetch } = useCachedQuery<AdminDashboardStats>(
     'admin:dashboard',
@@ -175,10 +181,10 @@ export function AdminDashboardPage() {
         subtitle={formatTodayLong()}
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate('/admin/orders')}>
+            <Button variant="secondary" onClick={() => openPanel('orders')}>
               Orders
             </Button>
-            <Button onClick={() => navigate('/admin/payments')}>
+            <Button onClick={() => setRecordPaymentOpen(true)}>
               <RiAddLine className="h-4 w-4" /> Record Payment
             </Button>
           </>
@@ -222,7 +228,7 @@ export function AdminDashboardPage() {
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <Button
               variant="hero"
-              onClick={() => navigate('/admin/payments')}
+              onClick={() => setRecordPaymentOpen(true)}
               className="w-full text-[12.5px]"
             >
               <RiAddLine className="h-4 w-4 shrink-0" />
@@ -230,7 +236,7 @@ export function AdminDashboardPage() {
             </Button>
             <button
               type="button"
-              onClick={() => navigate('/admin/orders')}
+              onClick={() => openPanel('orders')}
               className="flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-white/15 px-3 text-[12.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 cursor-pointer"
             >
               <RiFileList3Line className="h-4 w-4 shrink-0" />
@@ -243,7 +249,7 @@ export function AdminDashboardPage() {
         <div className="grid grid-cols-2 items-stretch gap-2.5">
           <button
             type="button"
-            onClick={() => navigate('/admin/payments')}
+            onClick={() => openPanel('payments')}
             className="flex h-full flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
           >
             <div className="flex w-full items-center justify-between gap-2">
@@ -260,7 +266,7 @@ export function AdminDashboardPage() {
 
           <button
             type="button"
-            onClick={() => navigate('/admin/orders')}
+            onClick={() => openPanel('orders')}
             className="flex h-full flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
           >
             <div className="w-full">
@@ -290,7 +296,11 @@ export function AdminDashboardPage() {
           <div className="space-y-1.5 border-t border-separator-border pt-2.5">
             <button
               type="button"
-              onClick={() => navigate('/admin/customers')}
+              onClick={() =>
+                openPanel('customers', {
+                  filter: stats.pendingApprovals > 0 ? 'PENDING' : undefined,
+                })
+              }
               className="flex w-full items-center justify-between rounded-xl bg-[var(--fintech-surface-soft)] px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
             >
               <span className="text-[12px] font-semibold text-text-primary">
@@ -309,7 +319,7 @@ export function AdminDashboardPage() {
             <h2 className="text-[15px] font-semibold text-text-primary">Recent Orders</h2>
             <button
               type="button"
-              onClick={() => navigate('/admin/orders')}
+              onClick={() => openPanel('orders')}
               className="rounded text-caption-1-semibold text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
             >
               View All
@@ -326,7 +336,7 @@ export function AdminDashboardPage() {
               {stats.recentOrders.map((order) => (
                 <Card
                   key={order._id}
-                  onClick={() => navigate(`/admin/orders/${order._id}`)}
+                  onClick={() => openPanel('order', { orderId: order._id })}
                   className="p-3"
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -391,11 +401,11 @@ export function AdminDashboardPage() {
           </div>
 
           <div
-            onClick={() => navigate('/admin/orders')}
+            onClick={() => openPanel('orders')}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                navigate('/admin/orders');
+                openPanel('orders');
               }
             }}
             role="button"
@@ -416,11 +426,11 @@ export function AdminDashboardPage() {
           </div>
 
           <div
-            onClick={() => navigate('/admin/payments')}
+            onClick={() => openPanel('payments')}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                navigate('/admin/payments');
+                openPanel('payments');
               }
             }}
             role="button"
@@ -445,11 +455,11 @@ export function AdminDashboardPage() {
           </div>
 
           <div
-            onClick={() => navigate('/admin/orders')}
+            onClick={() => openPanel('orders')}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                navigate('/admin/orders');
+                openPanel('orders');
               }
             }}
             role="button"
@@ -495,7 +505,11 @@ export function AdminDashboardPage() {
               <div className="mt-4 space-y-2.5">
                 <button
                   type="button"
-                  onClick={() => navigate('/admin/customers')}
+                  onClick={() =>
+                    openPanel('customers', {
+                      filter: stats.pendingApprovals > 0 ? 'PENDING' : undefined,
+                    })
+                  }
                   className="flex w-full items-center justify-between rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-3 text-left transition-opacity hover:opacity-85 cursor-pointer"
                 >
                   <div>
@@ -513,7 +527,7 @@ export function AdminDashboardPage() {
 
                 <button
                   type="button"
-                  onClick={() => navigate('/admin/orders')}
+                  onClick={() => openPanel('orders')}
                   className="flex w-full items-center justify-between rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-3 text-left transition-opacity hover:opacity-85 cursor-pointer"
                 >
                   <div>
@@ -531,7 +545,7 @@ export function AdminDashboardPage() {
 
                 <button
                   type="button"
-                  onClick={() => navigate('/admin/payments')}
+                  onClick={() => openPanel('payments')}
                   className="flex w-full items-center justify-between rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-3 text-left transition-opacity hover:opacity-85 cursor-pointer"
                 >
                   <div>
@@ -574,7 +588,7 @@ export function AdminDashboardPage() {
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => navigate('/admin/orders')}
+              onClick={() => openPanel('orders')}
             >
               View all orders <RiArrowRightSLine className="h-3.5 w-3.5" />
             </Button>
@@ -605,7 +619,7 @@ export function AdminDashboardPage() {
                   {stats.recentOrders.map((order) => (
                     <tr
                       key={order._id}
-                      onClick={() => navigate(`/admin/orders/${order._id}`)}
+                      onClick={() => openPanel('order', { orderId: order._id })}
                       className="cursor-pointer transition-colors hover:bg-[var(--fintech-surface-soft)]/70"
                     >
                       <td className="doc-code px-5 py-3.5 font-semibold text-text-primary">
@@ -647,15 +661,94 @@ export function AdminDashboardPage() {
           )}
         </section>
       </div>
+
+      {/* Right-Side Slide-In Panel for Dashboard Subpages */}
+      <Sheet
+        open={Boolean(panel)}
+        onClose={closePanel}
+        size="xl"
+        title={
+          panel === 'orders'
+            ? 'Orders'
+            : panel === 'order'
+              ? 'Order Details'
+              : panel === 'payments'
+                ? 'Payments & Ledger'
+                : panel === 'customers'
+                  ? 'Customers'
+                  : 'Products'
+        }
+        subtitle="Dashboard slide-in view"
+        onBack={panel === 'order' && from === 'orders' ? () => openPanel('orders') : undefined}
+        headerActions={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const target =
+                panel === 'order' && orderId
+                  ? `/admin/orders/${orderId}`
+                  : panel === 'payments'
+                    ? '/admin/payments'
+                    : panel === 'customers'
+                      ? '/admin/customers'
+                      : panel === 'products'
+                        ? '/admin/products'
+                        : '/admin/orders';
+              closePanel();
+              navigate(target);
+            }}
+          >
+            Full Page
+          </Button>
+        }
+      >
+        {panel === 'orders' && (
+          <AdminOrdersPage
+            onSelectOrder={(selectedId) =>
+              openPanel('order', { orderId: selectedId, from: 'orders' })
+            }
+          />
+        )}
+        {panel === 'order' && orderId && (
+          <AdminOrderDetailPage
+            key={orderId}
+            orderId={orderId}
+            onBack={() => (from === 'orders' ? openPanel('orders') : closePanel())}
+          />
+        )}
+        {panel === 'payments' && <AdminPaymentsPage />}
+        {panel === 'customers' && (
+          <AdminCustomersPage key={filter ?? 'ALL'} initialFilter={filter ?? ''} />
+        )}
+        {panel === 'products' && <AdminProductsPage />}
+      </Sheet>
+
+      {/* Direct Record Payment Slide-In Drawer over Dashboard */}
+      <RecordPaymentSheet
+        open={recordPaymentOpen}
+        onClose={() => setRecordPaymentOpen(false)}
+        onSuccess={() => {
+          void refetch();
+        }}
+      />
     </div>
   );
 }
 
 /* ─── Admin Orders Listing (Full-Width Dashboard Style) ───────────────────── */
 
-export function AdminOrdersPage() {
+export function AdminOrdersPage({
+  onSelectOrder,
+}: {
+  onSelectOrder?: (id: string) => void;
+} = {}) {
   const navigate = useNavigate();
   const { liveTick, toast } = useApp();
+  const openOrder = (id: string) => {
+    if (onSelectOrder) onSelectOrder(id);
+    else navigate(`/admin/orders/${id}`);
+  };
 
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -1029,7 +1122,7 @@ export function AdminOrdersPage() {
                               <button
                                 key={o._id}
                                 type="button"
-                                onClick={() => navigate(`/admin/orders/${o._id}`)}
+                                onClick={() => openOrder(o._id)}
                                 className="flex w-full items-center justify-between gap-2 py-2.5 pl-4 pr-3.5 text-left transition-colors active:bg-[var(--fintech-surface-soft)] cursor-pointer"
                               >
                                 <div className="min-w-0 flex-1">
@@ -1065,7 +1158,7 @@ export function AdminOrdersPage() {
                   <button
                     key={o._id}
                     type="button"
-                    onClick={() => navigate(`/admin/orders/${o._id}`)}
+                    onClick={() => openOrder(o._id)}
                     className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left transition-colors active:bg-[var(--fintech-surface-soft)] cursor-pointer"
                   >
                     <div className="min-w-0 flex-1">
@@ -1171,7 +1264,7 @@ export function AdminOrdersPage() {
                               g.orders.map((o) => (
                                 <tr
                                   key={o._id}
-                                  onClick={() => navigate(`/admin/orders/${o._id}`)}
+                                  onClick={() => openOrder(o._id)}
                                   className="cursor-pointer bg-[var(--fintech-surface)] transition-colors duration-150 hover:bg-[var(--fintech-surface-soft)]/70"
                                 >
                                   <td className="doc-code py-3 pl-11 pr-5 font-semibold text-text-primary whitespace-nowrap">
@@ -1207,7 +1300,7 @@ export function AdminOrdersPage() {
                     : filteredOrders.map((o) => (
                         <tr
                           key={o._id}
-                          onClick={() => navigate(`/admin/orders/${o._id}`)}
+                          onClick={() => openOrder(o._id)}
                           className="cursor-pointer transition-colors duration-150 hover:bg-[var(--fintech-surface-soft)]/70"
                         >
                           <td className="doc-code px-5 py-3.5 font-semibold text-text-primary whitespace-nowrap">
@@ -1254,9 +1347,17 @@ export function AdminOrdersPage() {
 
 /* ─── Admin Order Detail Page (Dedicated /admin/orders/:id Route) ─────────── */
 
-export function AdminOrderDetailPage() {
-  const { id } = useParams();
+export function AdminOrderDetailPage({
+  orderId: propOrderId,
+  onBack,
+}: {
+  orderId?: string;
+  onBack?: () => void;
+} = {}) {
+  const { id: routeId } = useParams();
+  const id = propOrderId ?? routeId;
   const navigate = useNavigate();
+  const handleBack = onBack ?? (() => navigate('/admin/orders'));
   const { liveTick, toast } = useApp();
 
   const [deliveryInputs, setDeliveryInputs] = useState<
@@ -1551,7 +1652,7 @@ export function AdminOrderDetailPage() {
           variant="secondary"
           className="h-9 w-9 px-0"
           aria-label="Back to orders"
-          onClick={() => navigate('/admin/orders')}
+          onClick={handleBack}
         >
           <RiArrowLeftLine className="h-4 w-4" />
         </Button>
@@ -1562,7 +1663,7 @@ export function AdminOrderDetailPage() {
           action={
             <div className="flex items-center gap-2">
               <Button onClick={() => void reloadOrder()}>Retry</Button>
-              <Button variant="secondary" onClick={() => navigate('/admin/orders')}>
+              <Button variant="secondary" onClick={handleBack}>
                 All Orders
               </Button>
             </div>
@@ -1594,8 +1695,8 @@ export function AdminOrderDetailPage() {
         title={detail.order.orderNumber}
         countLabel={`${detail.order.customerSnapshot.companyName} · ${totalOrdered} ordered · ${ORDER_STATUS_LABELS[detail.order.status]}`}
         actions={
-          <Button variant="secondary" onClick={() => navigate('/admin/orders')}>
-            <RiArrowLeftLine className="h-4 w-4" /> All Orders
+          <Button variant="secondary" onClick={handleBack}>
+            <RiArrowLeftLine className="h-4 w-4" /> {onBack ? 'Back' : 'All Orders'}
           </Button>
         }
       />
@@ -1606,7 +1707,7 @@ export function AdminOrderDetailPage() {
           variant="secondary"
           className="h-9 w-9 px-0"
           aria-label="Back to orders"
-          onClick={() => navigate('/admin/orders')}
+          onClick={handleBack}
         >
           <RiArrowLeftLine className="h-4 w-4" />
         </Button>
