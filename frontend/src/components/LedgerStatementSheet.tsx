@@ -161,23 +161,18 @@ export function LedgerStatementSheet({
       ) : customer ? (
         <div className="space-y-3.5">
           {/* Header Block */}
-          <div className="space-y-2 rounded-2xl bg-[var(--fintech-surface-soft)] p-3.5 sm:p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-text-tertiary">
-                  {sellerName}
-                </p>
-                <p className="mt-0.5 truncate text-[15px] font-semibold text-text-primary sm:text-[16px]">
-                  {customer.companyName}
-                </p>
-                <p className="truncate text-[12px] text-text-secondary">
-                  {customer.name}
-                  {customer.mobile ? ` · ${customer.mobile}` : ''}
-                </p>
-              </div>
-              <span className="doc-code shrink-0 rounded-full bg-[var(--fintech-surface)] px-2.5 py-1 text-[11px] font-semibold text-text-primary">
-                {customer.customerCode}
-              </span>
+          <div className="space-y-2 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5 sm:p-4">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-text-tertiary">
+                {sellerName}
+              </p>
+              <p className="mt-0.5 truncate text-[15px] font-semibold text-text-primary sm:text-[16px]">
+                {customer.companyName}
+              </p>
+              <p className="truncate text-[12px] text-text-secondary">
+                {customer.name}
+                {customer.mobile ? ` · ${customer.mobile}` : ''}
+              </p>
             </div>
             <div className="flex items-center justify-between border-t border-separator-border pt-2 text-[11px] text-text-tertiary">
               <span>{periodLabel}</span>

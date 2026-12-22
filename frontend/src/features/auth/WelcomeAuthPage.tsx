@@ -6,7 +6,7 @@ import {
   RiFileList3Line,
   RiWallet3Line,
 } from '@remixicon/react';
-import { Button, Card, Input } from '@/components/ui';
+import { Button, Card, Input, StatusDot } from '@/components/ui';
 import { InstallAppBanner } from '@/components/AppInstallCard';
 import { BrandLockup } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
@@ -22,6 +22,7 @@ export function WelcomeAuthPage({
 }) {
   useAppManifest('customer');
   const [mode, setMode] = useState<'customer-login' | 'register' | 'registered'>(defaultMode);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const { setSession, toast } = useApp();
   const navigate = useNavigate();
 
@@ -82,7 +83,7 @@ export function WelcomeAuthPage({
 
         <div className="max-w-md space-y-8">
           <div className="space-y-3">
-            <h1 className="text-title-1-semibold text-text-primary">
+            <h1 className="font-display text-[32px] font-light leading-[1.15] tracking-[-0.025em] text-text-primary">
               Wholesale ordering and account ledger in one place
             </h1>
             <p className="text-body-regular text-text-secondary">
@@ -131,7 +132,7 @@ export function WelcomeAuthPage({
           <ThemeToggle collapsed className="rounded-full border border-border-default bg-[var(--fintech-surface)] shadow-xs" />
         </div>
 
-        <div className="mx-auto my-auto w-full max-w-md py-6">
+        <div className="stagger-page mx-auto my-auto w-full max-w-md py-6">
           <div className="mb-8 lg:hidden">
             <BrandLockup size="lg" align="center" />
           </div>
@@ -139,7 +140,12 @@ export function WelcomeAuthPage({
           {mode === 'registered' ? (
             <Card className="p-6 text-center">
               <RiCheckboxCircleLine className="mx-auto h-10 w-10 text-status-lime-text" />
-              <h2 className="mt-3 text-title-3-semibold text-text-primary">
+              <div className="mt-3 flex justify-center">
+                <StatusDot tone="orange" className="text-[12px]">
+                  Pending Approval
+                </StatusDot>
+              </div>
+              <h2 className="font-display mt-2 text-[22px] font-light text-text-primary">
                 Registration submitted
               </h2>
               <p className="mt-2 text-body-regular text-text-secondary">
@@ -227,6 +233,21 @@ export function WelcomeAuthPage({
                   <Button type="submit" loading={loading} className="w-full" size="lg">
                     Sign in
                   </Button>
+                  <div className="pt-0.5 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setForgotOpen((v) => !v)}
+                      className="text-[12.5px] font-medium text-text-secondary underline-offset-2 hover:text-text-primary hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  {forgotOpen && (
+                    <div className="rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-[12px] leading-relaxed text-text-secondary">
+                      Password resets are issued securely by Kalaa Enterprise. Contact your account
+                      administrator with your registered mobile number to set a new password.
+                    </div>
+                  )}
                 </form>
               )}
 

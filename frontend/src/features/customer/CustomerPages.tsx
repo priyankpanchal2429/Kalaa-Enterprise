@@ -33,7 +33,6 @@ import {
 import { apiRequest, downloadAuthorizedFile } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
-  Badge,
   Button,
   Card,
   CopyCode,
@@ -51,6 +50,7 @@ import {
   StatusDot,
   StepProgress,
   Textarea,
+  formatDateShort,
   formatTodayLong,
   getTimeGreeting,
   orderStatusTone,
@@ -499,9 +499,9 @@ export function CustomerHomePage() {
                         <CopyCode code={activeOrder.orderNumber} />
                       </div>
                     </div>
-                    <Badge tone={orderStatusTone(activeOrder.status)}>
+                    <StatusDot tone={orderStatusTone(activeOrder.status)} className="text-[12px]">
                       {ORDER_STATUS_LABELS[activeOrder.status]}
-                    </Badge>
+                    </StatusDot>
                   </div>
                   <div className="flex items-center justify-between rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-[13px]">
                     <span className="text-text-secondary">Order total</span>
@@ -606,14 +606,14 @@ export function CustomerHomePage() {
                       })}
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={orderStatusTone(order.paymentStatus)}>
+                      <StatusDot tone={orderStatusTone(order.paymentStatus)} className="text-[12px]">
                         {PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}
-                      </Badge>
+                      </StatusDot>
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={orderStatusTone(order.status)}>
+                      <StatusDot tone={orderStatusTone(order.status)} className="text-[12px]">
                         {ORDER_STATUS_LABELS[order.status] ?? order.status}
-                      </Badge>
+                      </StatusDot>
                     </td>
                     <td className="px-5 py-3.5 text-right font-semibold tabular-nums">
                       <Money paise={order.totalPaise} />
@@ -768,19 +768,19 @@ export function CustomerProductsPage() {
 
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <RiSearchLine className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
+          <RiSearchLine className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search products or SKU"
-            className="h-11 w-full rounded-full bg-[var(--fintech-surface)] pl-10 pr-4 text-[14px] text-text-primary placeholder:text-text-placeholder shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
+            className="h-10 w-full rounded-[10px] border border-border-default bg-[var(--fintech-surface)] pl-10 pr-4 text-[13.5px] text-text-primary placeholder:text-text-placeholder outline-none focus:border-border-focus"
           />
         </div>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
           aria-label="Sort products"
-          className="h-11 rounded-full bg-[var(--fintech-surface)] px-4 text-[13px] font-medium text-text-primary shadow-xs outline-none focus:ring-2 focus:ring-border-focus"
+          className="h-10 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3.5 text-[13px] font-medium text-text-primary outline-none focus:border-border-focus"
         >
           <option value="name_asc">A–Z</option>
           <option value="price_asc">Price ↑</option>
@@ -1114,12 +1114,16 @@ export function CustomerProductsPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-between rounded-[14px] bg-background-secondary-default p-3">
-              <span className="text-[14px] font-medium">Quantity ({selectedProduct.unit})</span>
-              <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between rounded-[12px] border border-border-default bg-[var(--fintech-surface-soft)] p-3">
+              <span className="text-[13.5px] font-medium text-text-primary">
+                Quantity ({selectedProduct.unit})
+              </span>
+              <div className="flex items-center gap-2">
                 <button
+                  type="button"
+                  aria-label="Decrease quantity"
                   onClick={() => setQty((n) => Math.max(1, n - 1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-background-primary-default cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-border-default bg-[var(--fintech-surface)] text-text-primary transition-opacity hover:opacity-80 cursor-pointer"
                 >
                   <RiSubtractLine className="h-4 w-4" />
                 </button>
@@ -1128,11 +1132,13 @@ export function CustomerProductsPage() {
                   min={1}
                   value={qty}
                   onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-16 rounded-[8px] bg-background-primary-default py-1 text-center text-[15px] font-semibold tabular-nums"
+                  className="h-8 w-16 rounded-[8px] border border-border-default bg-[var(--fintech-surface)] text-center text-[14px] font-semibold text-text-primary tabular-nums outline-none focus:border-border-focus"
                 />
                 <button
+                  type="button"
+                  aria-label="Increase quantity"
                   onClick={() => setQty((n) => n + 1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-background-primary-default cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-border-default bg-[var(--fintech-surface)] text-text-primary transition-opacity hover:opacity-80 cursor-pointer"
                 >
                   <RiAddLine className="h-4 w-4" />
                 </button>
@@ -1317,30 +1323,32 @@ export function CustomerOrdersPage() {
         />
       ) : (
         <>
-          <div className="space-y-3 lg:hidden">
+          <div className="stagger-grid space-y-2.5 lg:hidden">
             {orders.map((o) => (
-              <Card key={o._id} onClick={() => openOrder(o._id)}>
+              <Card key={o._id} onClick={() => openOrder(o._id)} className="p-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-[15px] font-semibold tabular-nums">{o.orderNumber}</p>
-                    <p className="text-[12px] text-text-secondary">
-                      {new Date(o.createdAt).toLocaleString('en-IN')}
+                    <p className="doc-code text-[14.5px] font-semibold tabular-nums text-text-primary">
+                      {o.orderNumber}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-text-secondary">
+                      {formatDateShort(o.createdAt)}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[16px] font-bold">
+                    <p className="text-[15px] font-bold text-text-primary tabular-nums">
                       <Money paise={o.totalPaise} />
                     </p>
                   </div>
                 </div>
-                <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <div className="flex gap-1.5">
-                    <Badge tone={orderStatusTone(o.status)}>
+                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-separator-border pt-2">
+                  <div className="flex items-center gap-3">
+                    <StatusDot tone={orderStatusTone(o.status)} className="text-[11.5px]">
                       {ORDER_STATUS_LABELS[o.status] ?? o.status}
-                    </Badge>
-                    <Badge tone={orderStatusTone(o.paymentStatus)}>
+                    </StatusDot>
+                    <StatusDot tone={orderStatusTone(o.paymentStatus)} className="text-[11.5px] text-text-secondary">
                       {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
-                    </Badge>
+                    </StatusDot>
                   </div>
                   <RiArrowRightSLine className="h-4 w-4 text-text-secondary" />
                 </div>
@@ -1370,17 +1378,17 @@ export function CustomerOrdersPage() {
                       {o.orderNumber}
                     </td>
                     <td className="px-5 py-3.5 text-text-secondary tabular-nums">
-                      {new Date(o.createdAt).toLocaleString('en-IN')}
+                      {formatDateShort(o.createdAt)}
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={orderStatusTone(o.status)}>
+                      <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
                         {ORDER_STATUS_LABELS[o.status] ?? o.status}
-                      </Badge>
+                      </StatusDot>
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={orderStatusTone(o.paymentStatus)}>
+                      <StatusDot tone={orderStatusTone(o.paymentStatus)} className="text-[12px]">
                         {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
-                      </Badge>
+                      </StatusDot>
                     </td>
                     <td className="px-5 py-3.5 text-right font-semibold tabular-nums">
                       <Money paise={o.totalPaise} />
@@ -1552,56 +1560,58 @@ export function CustomerPaymentsPage() {
               <p className="text-center text-[14px] text-text-secondary">No invoices issued yet.</p>
             </Card>
           ) : (
-            data.invoices.map((inv) => (
-              <Card key={inv._id} className="lg:border lg:border-border-default/80">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="doc-code text-[15px] font-semibold tabular-nums">{inv.invoiceNumber}</p>
-                    <p className="text-[12px] text-text-secondary">
-                      {new Date(inv.issuedAt).toLocaleDateString('en-IN')}
-                    </p>
+            <div className="stagger-grid space-y-2.5">
+              {data.invoices.map((inv) => (
+                <Card key={inv._id} className="lg:border lg:border-border-default/80">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="doc-code text-[15px] font-semibold tabular-nums">{inv.invoiceNumber}</p>
+                      <p className="text-[12px] text-text-secondary">
+                        {formatDateShort(inv.issuedAt)}
+                      </p>
+                    </div>
+                    <StatusDot tone={orderStatusTone(inv.status)} className="text-[11.5px]">
+                      {inv.status.charAt(0) + inv.status.slice(1).toLowerCase()}
+                    </StatusDot>
                   </div>
-                  <div className="text-right">
-                    <Badge tone={orderStatusTone(inv.status)}>{inv.status}</Badge>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-separator-border pt-2.5 text-[12px]">
+                    <div>
+                      <span className="text-text-secondary">Amount</span>
+                      <p className="font-semibold">
+                        <Money paise={inv.grandTotalPaise} />
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-text-secondary">Paid</span>
+                      <p className="font-semibold text-status-lime-text">
+                        <Money paise={inv.amountPaidPaise} />
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-text-secondary">Balance</span>
+                      <p className="font-semibold text-status-rose-text">
+                        <Money paise={inv.outstandingPaise} />
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="mt-2.5 grid grid-cols-3 gap-2 border-t border-separator-border pt-2.5 text-[12px]">
-                  <div>
-                    <span className="text-text-secondary">Amount</span>
-                    <p className="font-semibold">
-                      <Money paise={inv.grandTotalPaise} />
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-text-secondary">Paid</span>
-                    <p className="font-semibold text-status-lime-text">
-                      <Money paise={inv.amountPaidPaise} />
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-text-secondary">Balance</span>
-                    <p className="font-semibold text-status-rose-text">
-                      <Money paise={inv.outstandingPaise} />
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-3 w-full"
-                  loading={downloadingKey === inv._id}
-                  onClick={() =>
-                    void handleDownload(
-                      inv._id,
-                      `/api/v1/finance/invoices/${inv._id}/pdf`,
-                      `${inv.invoiceNumber}.pdf`,
-                    )
-                  }
-                >
-                  <RiDownloadLine className="h-3.5 w-3.5" /> Download PDF
-                </Button>
-              </Card>
-            ))
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-3 w-full"
+                    loading={downloadingKey === inv._id}
+                    onClick={() =>
+                      void handleDownload(
+                        inv._id,
+                        `/api/v1/finance/invoices/${inv._id}/pdf`,
+                        `${inv.invoiceNumber}.pdf`,
+                      )
+                    }
+                  >
+                    <RiDownloadLine className="h-3.5 w-3.5" /> Download PDF
+                  </Button>
+                </Card>
+              ))}
+            </div>
           )}
         </div>
 
@@ -1624,33 +1634,35 @@ export function CustomerPaymentsPage() {
             </Card>
           ) : (
             <>
-              <Card className="divide-y divide-separator-border p-0 lg:hidden">
+              <div className="stagger-grid space-y-2 lg:hidden">
                 {data.ledger.map((e) => (
-                  <div key={e._id} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-[14px] font-semibold">{e.description}</p>
-                      <p className="text-[12px] text-text-secondary">
-                        {e.refNumber} · {new Date(e.entryDate).toLocaleDateString('en-IN')}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      {e.debitPaise > 0 && (
-                        <p className="text-[14px] font-semibold text-status-rose-text">
-                          +<Money paise={e.debitPaise} />
+                  <Card key={e._id} className="p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[13.5px] font-semibold text-text-primary">{e.description}</p>
+                        <p className="mt-0.5 text-[11.5px] text-text-secondary tabular-nums">
+                          {e.refNumber} · {formatDateShort(e.entryDate)}
                         </p>
-                      )}
-                      {e.creditPaise > 0 && (
-                        <p className="text-[14px] font-semibold text-status-lime-text">
-                          -<Money paise={e.creditPaise} />
+                      </div>
+                      <div className="shrink-0 text-right tabular-nums">
+                        {e.debitPaise > 0 && (
+                          <p className="text-[13.5px] font-semibold text-status-rose-text">
+                            +<Money paise={e.debitPaise} />
+                          </p>
+                        )}
+                        {e.creditPaise > 0 && (
+                          <p className="text-[13.5px] font-semibold text-status-lime-text">
+                            -<Money paise={e.creditPaise} />
+                          </p>
+                        )}
+                        <p className="text-[11px] text-text-secondary">
+                          Bal: <Money paise={e.runningBalancePaise} />
                         </p>
-                      )}
-                      <p className="text-[11px] text-text-secondary">
-                        Bal: <Money paise={e.runningBalancePaise} />
-                      </p>
+                      </div>
                     </div>
-                  </div>
+                  </Card>
                 ))}
-              </Card>
+              </div>
 
               <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
                 <table className="w-full text-left text-[13px]">
@@ -1671,7 +1683,7 @@ export function CustomerPaymentsPage() {
                         </td>
                         <td className="px-4 py-3 text-text-primary">{e.description}</td>
                         <td className="px-4 py-3 text-text-secondary tabular-nums">
-                          {new Date(e.entryDate).toLocaleDateString('en-IN')}
+                          {formatDateShort(e.entryDate)}
                         </td>
                         <td className="px-4 py-3 text-right font-semibold tabular-nums">
                           {e.debitPaise > 0 ? (

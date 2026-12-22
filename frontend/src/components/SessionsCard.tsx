@@ -102,14 +102,15 @@ export function SessionsCard({
                 </p>
               </div>
               {!s.isCurrent && (
-                <button
-                  type="button"
-                  disabled={busyId === s.sessionId}
+                <Button
+                  size="sm"
+                  variant="danger"
+                  className="h-7 px-2.5 text-[11px]"
+                  loading={busyId === s.sessionId}
                   onClick={() => void revoke(s.sessionId)}
-                  className="shrink-0 rounded-full bg-[var(--fintech-surface)] px-2.5 py-1 text-[11px] font-semibold text-[#dc2626] shadow-2xs transition-opacity hover:opacity-80 disabled:opacity-50 dark:text-[#f87171] cursor-pointer"
                 >
-                  {busyId === s.sessionId ? '...' : 'Revoke'}
-                </button>
+                  Revoke
+                </Button>
               )}
             </div>
           ))}

@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RiPulseLine, RiShieldCheckLine } from '@remixicon/react';
-import { Input } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { BrandLockup } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
-import { Spinner } from '@/components/base/spinner/spinner';
 import { apiRequest, ApiError } from '@/lib/api';
 import { useApp, type AuthUser } from '@/contexts/AppContext';
 import { useAppManifest } from '@/lib/useAppManifest';
@@ -58,7 +57,7 @@ export function AdminLoginPage() {
             <span className="inline-flex rounded-full bg-[var(--fintech-surface-soft)] px-3 py-1 text-[11.5px] font-semibold text-text-secondary">
               Admin Console
             </span>
-            <h1 className="text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-text-primary">
+            <h1 className="font-display text-[32px] font-light leading-[1.15] tracking-[-0.025em] text-text-primary">
               Operations, dispatch, and receivable control in one console
             </h1>
             <p className="text-[14px] leading-relaxed text-text-secondary">
@@ -96,7 +95,7 @@ export function AdminLoginPage() {
           />
         </div>
 
-        <div className="animate-page mx-auto my-auto w-full max-w-sm py-6">
+        <div className="stagger-page mx-auto my-auto w-full max-w-sm py-6">
           <div className="mb-7 lg:hidden">
             <BrandLockup size="lg" align="center" />
           </div>
@@ -104,7 +103,7 @@ export function AdminLoginPage() {
           <div className="rounded-[24px] bg-[var(--fintech-surface)] p-6 shadow-[var(--fintech-card-shadow)] lg:rounded-2xl lg:border lg:border-border-default lg:p-7">
             <div className="mb-5 flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-text-primary">
+                <h2 className="font-display text-[22px] font-light tracking-[-0.02em] text-text-primary">
                   Admin sign in
                 </h2>
                 <p className="mt-0.5 text-[12.5px] text-text-secondary">
@@ -161,14 +160,9 @@ export function AdminLoginPage() {
                   required
                 />
               )}
-              <button
-                type="submit"
-                disabled={loading}
-                className="fintech-black-card mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-[14px] text-body-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:opacity-50 lg:h-10 lg:rounded-[10px] cursor-pointer"
-              >
-                {loading && <Spinner size="xs" aria-hidden />}
-                <span>Sign in</span>
-              </button>
+              <Button type="submit" size="lg" loading={loading} className="mt-2 w-full">
+                Sign in
+              </Button>
             </form>
           </div>
         </div>

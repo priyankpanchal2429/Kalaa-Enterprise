@@ -18,16 +18,19 @@ import {
 import { apiRequest, downloadAuthorizedFile } from '@/lib/api';
 import { useApp } from '@/contexts/AppContext';
 import {
-  Badge,
   Button,
   Card,
   CopyCode,
+  DesktopPageHeader,
   EmptyState,
   InfoSection,
   Money,
   OrderStepper,
   PageHeading,
   PageLoader,
+  Sheet,
+  StatusDot,
+  formatDateShort,
   orderStatusTone,
 } from '@/components/ui';
 import { InvoiceViewSheet } from '@/components/InvoiceViewSheet';
@@ -77,6 +80,7 @@ export function CustomerOrderDetailPage() {
   const navigate = useNavigate();
   const { liveTick, toast } = useApp();
   const [cancelling, setCancelling] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [downloadingInv, setDownloadingInv] = useState(false);
   const [viewingInvoiceId, setViewingInvoiceId] = useState<string | null>(null);
 
@@ -91,13 +95,13 @@ export function CustomerOrderDetailPage() {
 
   const handleCancel = async () => {
     if (!data || cancelling) return;
-    if (!window.confirm(`Cancel order ${data.order.orderNumber}?`)) return;
     setCancelling(true);
     try {
       await apiRequest(`/api/v1/orders/${data.order._id}/cancel`, {
         method: 'POST',
         body: JSON.stringify({ reason: 'Cancelled by customer' }),
       });
+      setCancelConfirmOpen(false);
       toast('Order cancelled', 'info');
       await load();
     } catch (err) {
@@ -160,15 +164,28 @@ export function CustomerOrderDetailPage() {
   timeline.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (
-    <div className="w-full space-y-4">
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => navigate('/customer/orders')}
+    <div className="stagger-page w-full space-y-4">
+      <DesktopPageHeader
+        icon={<RiBox3Line className="h-5 w-5" />}
+        title={order.orderNumber}
+        countLabel={`${totalOrdered} ordered · ${ORDER_STATUS_LABELS[order.status]}`}
+        actions={
+          <Button variant="secondary" onClick={() => navigate('/customer/orders')}>
+            <RiArrowLeftLine className="h-4 w-4" /> All Orders
+          </Button>
+        }
+      />
+
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="h-9 w-9 px-0"
           aria-label="Back to orders"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--fintech-surface)] text-text-primary shadow-[var(--fintech-card-shadow)] transition-transform active:scale-95 cursor-pointer"
+          onClick={() => navigate('/customer/orders')}
         >
           <RiArrowLeftLine className="h-4 w-4" />
-        </button>
+        </Button>
         <PageHeading>Order Details</PageHeading>
         <div className="w-9" />
       </div>
@@ -176,7 +193,7 @@ export function CustomerOrderDetailPage() {
       <Card className="space-y-4 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-background-secondary-default text-foreground-icon-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)] text-text-primary">
               <RiBox3Line className="h-5 w-5" />
             </div>
             <div>
@@ -184,9 +201,9 @@ export function CustomerOrderDetailPage() {
               <CopyCode code={order.orderNumber} />
             </div>
           </div>
-          <Badge tone={orderStatusTone(order.status)}>
+          <StatusDot tone={orderStatusTone(order.status)} className="text-[12.5px]">
             {ORDER_STATUS_LABELS[order.status]}
-          </Badge>
+          </StatusDot>
         </div>
 
         <OrderStepper status={order.status} />
@@ -222,7 +239,7 @@ export function CustomerOrderDetailPage() {
           </Button>
         </div>
       ) : order.status === 'NEW_ORDER' ? (
-        <Button variant="danger" size="lg" className="w-full" loading={cancelling} onClick={() => void handleCancel()}>
+        <Button variant="danger" size="lg" className="w-full" loading={cancelling} onClick={() => setCancelConfirmOpen(true)}>
           Cancel order
         </Button>
       ) : null}
@@ -237,9 +254,9 @@ export function CustomerOrderDetailPage() {
           {
             label: 'Payment status',
             value: (
-              <Badge tone={orderStatusTone(order.paymentStatus)}>
+              <StatusDot tone={orderStatusTone(order.paymentStatus)} className="text-[12.5px]">
                 {PAYMENT_STATUS_LABELS[order.paymentStatus]}
-              </Badge>
+              </StatusDot>
             ),
           },
           { label: 'Order total', value: <Money paise={order.totalPaise} /> },
@@ -249,25 +266,41 @@ export function CustomerOrderDetailPage() {
 
       <Card className="p-4">
         <p className="mb-2.5 px-1 text-caption-1-medium text-text-secondary">Items</p>
-        <div className="divide-y divide-separator-border rounded-xl border border-border-default bg-background-secondary-default px-4">
+        <div className="space-y-2.5">
           {items.map((item) => (
-            <div key={item._id} className="py-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-body-semibold text-text-primary">
-                    {item.productSnapshot.name}
-                    {item.productSnapshot.variantLabel
-                      ? ` (${item.productSnapshot.variantLabel})`
-                      : ''}
-                  </p>
-                  <p className="mt-0.5 text-caption-1-regular text-text-secondary tabular-nums">
-                    Ordered {item.orderedQty} · Delivered {item.deliveredQty} · Remaining{' '}
-                    {item.remainingQty} {item.productSnapshot.unit}
-                  </p>
-                </div>
-                <p className="text-body-semibold text-text-primary">
+            <div
+              key={item._id}
+              className="rounded-[14px] border border-border-default bg-[var(--fintech-surface-soft)] p-3.5"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="min-w-0 truncate text-body-semibold text-text-primary">
+                  {item.productSnapshot.name}
+                  {item.productSnapshot.variantLabel ? ` (${item.productSnapshot.variantLabel})` : ''}
+                  <span className="ml-1.5 text-[11.5px] font-normal text-text-secondary">
+                    · {item.productSnapshot.unit}
+                  </span>
+                </p>
+                <p className="shrink-0 text-body-semibold text-text-primary tabular-nums">
                   <Money paise={item.lineTotalPaise} />
                 </p>
+              </div>
+              <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-2 py-2 text-center tabular-nums">
+                <div>
+                  <p className="text-[10.5px] font-medium text-text-tertiary">Ordered</p>
+                  <p className="mt-0.5 text-[13px] font-bold text-text-primary">{item.orderedQty}</p>
+                </div>
+                <div>
+                  <p className="text-[10.5px] font-medium text-text-tertiary">Sent</p>
+                  <p className="mt-0.5 text-[13px] font-bold text-text-primary">{item.dispatchedQty}</p>
+                </div>
+                <div>
+                  <p className="text-[10.5px] font-medium text-text-tertiary">Delivered</p>
+                  <p className="mt-0.5 text-[13px] font-bold text-text-primary">{item.deliveredQty}</p>
+                </div>
+                <div>
+                  <p className="text-[10.5px] font-medium text-text-tertiary">Left</p>
+                  <p className="mt-0.5 text-[13px] font-bold text-text-primary">{item.remainingQty}</p>
+                </div>
               </div>
             </div>
           ))}
@@ -279,11 +312,8 @@ export function CustomerOrderDetailPage() {
         <div className="space-y-4">
           {timeline.map((ev, idx) => (
             <div key={`${ev.date}-${idx}`} className="flex gap-3">
-              <div className="w-16 shrink-0 text-caption-1-regular text-text-secondary tabular-nums">
-                {new Date(ev.date).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                })}
+              <div className="w-20 shrink-0 text-caption-1-regular text-text-secondary tabular-nums">
+                {formatDateShort(ev.date)}
               </div>
               <div className="relative flex flex-col items-center">
                 <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-text-primary text-background-primary-default">
@@ -298,6 +328,38 @@ export function CustomerOrderDetailPage() {
           ))}
         </div>
       </Card>
+
+      <Sheet
+        open={cancelConfirmOpen}
+        onClose={() => setCancelConfirmOpen(false)}
+        title={`Cancel ${order.orderNumber}`}
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={cancelling}
+              onClick={() => setCancelConfirmOpen(false)}
+            >
+              Keep Order
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              loading={cancelling}
+              onClick={() => void handleCancel()}
+            >
+              Confirm Cancel
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[13.5px] leading-relaxed text-text-secondary">
+          Are you sure you want to cancel order{' '}
+          <strong className="font-semibold text-text-primary">{order.orderNumber}</strong>? This
+          notifies Kalaa Enterprise and removes the pending order from dispatch.
+        </p>
+      </Sheet>
 
       <InvoiceViewSheet
         invoiceId={viewingInvoiceId}

@@ -8,7 +8,7 @@ import {
 } from '@kalaa/shared';
 import { ApiError, apiRequest, downloadAuthorizedFile } from '@/lib/api';
 import { useApp } from '@/contexts/AppContext';
-import { Badge, Button, Money, PageLoader, Sheet, orderStatusTone } from './ui';
+import { Button, Money, PageLoader, Sheet, StatusDot, formatDateShort, orderStatusTone } from './ui';
 
 export interface InvoiceViewDto {
   _id: string;
@@ -227,14 +227,12 @@ export function InvoiceViewSheet({
                 )}
               </div>
               <div className="shrink-0 text-right">
-                <Badge tone={orderStatusTone(statusLabel)}>{statusLabel}</Badge>
+                <StatusDot tone={orderStatusTone(statusLabel)} className="text-[12px]">
+                  {statusLabel}
+                </StatusDot>
                 {resolvedIssuedAt && (
                   <p className="mt-1.5 text-[11.5px] text-text-secondary tabular-nums">
-                    {new Date(resolvedIssuedAt).toLocaleDateString('en-IN', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
+                    {formatDateShort(resolvedIssuedAt)}
                   </p>
                 )}
               </div>
@@ -244,7 +242,7 @@ export function InvoiceViewSheet({
           {/* Buyer Details */}
           <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5 text-[12.5px] sm:p-4">
             <p className="text-[11px] font-semibold text-text-tertiary">Bill To</p>
-            <div className="mt-1 flex items-start justify-between gap-2">
+            <div className="mt-1">
               <div className="min-w-0">
                 <p className="font-semibold text-text-primary">{buyer.companyName}</p>
                 {buyer.name && (
@@ -260,11 +258,6 @@ export function InvoiceViewSheet({
                   </p>
                 )}
               </div>
-              {buyer.customerCode && (
-                <span className="doc-code shrink-0 rounded-full border border-border-default bg-[var(--fintech-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-text-primary">
-                  {buyer.customerCode}
-                </span>
-              )}
             </div>
           </div>
 

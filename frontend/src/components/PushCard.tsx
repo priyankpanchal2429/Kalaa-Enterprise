@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RiNotification3Line, RiNotificationOffLine, RiShareLine } from '@remixicon/react';
-import { Button, Card } from './ui';
+import { Button, Card, StatusDot } from './ui';
 import {
   getDevicePushStatus,
   isIosDevice,
@@ -139,7 +139,7 @@ export function usePushToggle() {
 }
 
 export function PushPreferenceRow() {
-  const { busy, testing, enabled, statusLabel, toggle, sendTest } = usePushToggle();
+  const { busy, testing, enabled, snapshot, statusLabel, toggle, sendTest } = usePushToggle();
 
   return (
     <div className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-1.5">
@@ -159,15 +159,18 @@ export function PushPreferenceRow() {
           </span>
           <span>Push alerts</span>
         </span>
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+        <StatusDot
+          tone={
             enabled
-              ? 'fintech-black-card text-white'
-              : 'bg-[var(--fintech-surface-soft)] text-text-secondary'
-          }`}
+              ? 'green'
+              : snapshot.permission === 'denied' || snapshot.statusError
+                ? 'red'
+                : 'orange'
+          }
+          className="text-[11.5px] text-text-secondary"
         >
           {busy ? '...' : statusLabel}
-        </span>
+        </StatusDot>
       </button>
       {enabled && (
         <Button size="sm" variant="secondary" loading={testing} onClick={() => void sendTest()}>
@@ -215,15 +218,18 @@ export function PushOptInCard() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <p className="truncate text-body-semibold text-text-primary">Push notifications</p>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+              <StatusDot
+                tone={
                   enabled
-                    ? 'fintech-black-card text-white'
-                    : 'bg-[var(--fintech-surface-soft)] text-text-secondary'
-                }`}
+                    ? 'green'
+                    : snapshot.permission === 'denied' || snapshot.statusError
+                      ? 'red'
+                      : 'orange'
+                }
+                className="text-[11px] text-text-secondary"
               >
                 {statusLabel}
-              </span>
+              </StatusDot>
             </div>
             <p className="mt-0.5 text-caption-1-regular text-text-secondary">
               {!snapshot.checked

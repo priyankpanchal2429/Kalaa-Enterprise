@@ -83,6 +83,9 @@ export function AdminPaymentsPage() {
   const [customMsg, setCustomMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [reversingId, setReversingId] = useState<string | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<PaymentRow | null>(null);
+  const [reverseReason, setReverseReason] = useState('');
+  const [reverseError, setReverseError] = useState('');
 
   const {
     data: financeData,
@@ -172,23 +175,33 @@ export function AdminPaymentsPage() {
     }
   };
 
-  const reversePayment = async (paymentId: string) => {
-    const reason = window.prompt('Enter reason for reversing this payment (auditable):');
-    if (reason === null) return;
-    if (reason.trim().length < 5) {
-      toast('Reversal reason must be at least 5 characters', 'error');
+  const openReverseSheet = (p: PaymentRow) => {
+    setReverseTarget(p);
+    setReverseReason('');
+    setReverseError('');
+  };
+
+  const confirmReversePayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reverseTarget || reversingId) return;
+    const cleanReason = reverseReason.trim();
+    if (cleanReason.length < 5) {
+      setReverseError('Enter a clear reason (at least 5 characters)');
       return;
     }
-    setReversingId(paymentId);
+    setReverseError('');
+    setReversingId(reverseTarget._id);
     try {
-      await apiRequest(`/api/v1/finance/payments/${paymentId}/reverse`, {
+      await apiRequest(`/api/v1/finance/payments/${reverseTarget._id}/reverse`, {
         method: 'POST',
-        body: JSON.stringify({ reason: reason.trim() }),
+        body: JSON.stringify({ reason: cleanReason }),
       });
       toast('Payment reversed via audit entry', 'info');
+      setReverseTarget(null);
+      setReverseReason('');
       load();
     } catch (err) {
-      toast((err as Error).message, 'error');
+      setReverseError((err as Error).message);
     } finally {
       setReversingId(null);
     }
@@ -502,26 +515,23 @@ export function AdminPaymentsPage() {
             <EmptyState icon={<RiWallet3Line className="h-6 w-6" />} title="No payments found" />
           ) : (
             <>
-              <div className="divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden">
+              <div className="stagger-grid space-y-2.5 lg:hidden">
                 {filteredPayments.map((p) => (
-                  <div key={p._id} className="flex items-center justify-between gap-2.5 px-3 py-2.5">
+                  <div
+                    key={p._id}
+                    className="flex items-center justify-between gap-2.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3 shadow-[var(--fintech-card-shadow)]"
+                  >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="doc-code text-[13px] font-semibold text-text-primary">
                           {p.paymentNumber}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-secondary">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              p.type === 'REVERSAL'
-                                ? 'bg-[#dc2626] dark:bg-[#f87171]'
-                                : p.isReversed
-                                  ? 'bg-[#ea580c] dark:bg-[#fb923c]'
-                                  : 'bg-[#16a34a] dark:bg-[#4ade80]'
-                            }`}
-                          />
+                        <StatusDot
+                          tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}
+                          className="text-[11px] text-text-secondary"
+                        >
                           {p.isReversed ? 'Reversed' : p.type.charAt(0) + p.type.slice(1).toLowerCase()}
-                        </span>
+                        </StatusDot>
                       </div>
                       <p className="mt-0.5 truncate text-[12px] text-text-secondary">
                         {p.customerId?.companyName ?? 'Customer'} · {PAYMENT_METHOD_LABELS[p.method]}
@@ -542,16 +552,17 @@ export function AdminPaymentsPage() {
                         <Money paise={p.amountPaise} />
                       </p>
                       {p.type === 'PAYMENT' && !p.isReversed && (
-                        <button
-                          type="button"
-                          disabled={reversingId === p._id}
-                          onClick={() => reversePayment(p._id)}
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          className="h-8 w-8 px-0"
+                          loading={reversingId === p._id}
+                          onClick={() => openReverseSheet(p)}
                           aria-label={`Reverse payment ${p.paymentNumber}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#dc2626]/20 bg-status-rose-background text-[#dc2626] transition-opacity hover:opacity-85 disabled:opacity-45 dark:border-[#f87171]/25 dark:text-[#f87171] cursor-pointer"
                           title="Reverse payment"
                         >
                           <RiArrowGoBackLine className="h-3.5 w-3.5" />
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -606,7 +617,7 @@ export function AdminPaymentsPage() {
                               size="sm"
                               variant="danger"
                               loading={reversingId === p._id}
-                              onClick={() => reversePayment(p._id)}
+                              onClick={() => openReverseSheet(p)}
                             >
                               <RiArrowGoBackLine className="h-3.5 w-3.5" /> Reverse
                             </Button>
@@ -798,6 +809,78 @@ export function AdminPaymentsPage() {
       </Sheet>
 
       <SendLedgerSheet target={ledgerTarget} onClose={() => setLedgerTarget(null)} />
+
+      {/* Auditable Payment Reversal Sheet */}
+      <Sheet
+        open={Boolean(reverseTarget)}
+        onClose={() => {
+          setReverseTarget(null);
+          setReverseReason('');
+          setReverseError('');
+        }}
+        title={reverseTarget ? `Reverse ${reverseTarget.paymentNumber}` : 'Reverse Payment'}
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={Boolean(reversingId)}
+              onClick={() => {
+                setReverseTarget(null);
+                setReverseReason('');
+                setReverseError('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="reverse-payment-form"
+              variant="danger"
+              loading={Boolean(reversingId)}
+            >
+              Confirm Reversal
+            </Button>
+          </div>
+        }
+      >
+        {reverseTarget && (
+          <form id="reverse-payment-form" onSubmit={(e) => void confirmReversePayment(e)} className="space-y-3.5">
+            <div className="space-y-1.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface-soft)] p-3.5 text-[13px]">
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Customer</span>
+                <span className="font-semibold text-text-primary">
+                  {reverseTarget.customerId?.companyName ?? 'Customer'}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Amount</span>
+                <span className="font-bold text-text-primary tabular-nums">
+                  <Money paise={reverseTarget.amountPaise} />
+                </span>
+              </div>
+            </div>
+            {reverseError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-status-rose-background px-3.5 py-2.5 text-[13px] font-medium text-status-rose-text"
+              >
+                {reverseError}
+              </div>
+            )}
+            <Textarea
+              label="Reversal Reason (audited)"
+              placeholder="Enter why this payment entry is being reversed..."
+              value={reverseReason}
+              onChange={(e) => {
+                setReverseReason(e.target.value);
+                if (reverseError) setReverseError('');
+              }}
+              required
+            />
+          </form>
+        )}
+      </Sheet>
     </div>
   );
 }
@@ -1090,7 +1173,26 @@ export function AdminSettingsPage() {
           <SessionsCard />
         </div>
 
-        <div className="space-y-4 lg:col-span-5">
+        <div className="stagger-grid space-y-4 lg:col-span-5">
+          <div className="fintech-black-card rounded-2xl p-5 shadow-md">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/65">
+                  Admin Profile
+                </p>
+                <p className="font-display mt-1 truncate text-[20px] font-semibold text-white">
+                  {user?.name || 'Administrator'}
+                </p>
+                <p className="mt-0.5 truncate text-[12px] text-white/70">
+                  @{user?.username} · Super Admin
+                </p>
+              </div>
+              <StatusDot tone={user?.twoFactorEnabled ? 'green' : 'orange'} className="text-[11.5px] text-white">
+                {user?.twoFactorEnabled ? '2FA On' : '2FA Off'}
+              </StatusDot>
+            </div>
+          </div>
+
           <PushOptInCard />
 
           <CustomerQrShareCard />
