@@ -29,6 +29,7 @@ export interface RecordPaymentCustomerOption {
 /**
  * Shared single-screen Record Payment right-side drawer used from both the
  * Admin Dashboard quick action and the Payments & Ledger page.
+ * Renders tailored compact mobile (`lg:hidden`) and spacious desktop (`hidden lg:block`) layouts.
  */
 export function RecordPaymentSheet({
   open,
@@ -89,6 +90,17 @@ export function RecordPaymentSheet({
     }));
   }, [open, form.customerId, customerList, initialCustomerId]);
 
+  const handleCustomerSelect = (key: React.Key | null) => {
+    if (key == null) return;
+    setForm((prev) => ({ ...prev, customerId: String(key) }));
+    if (error) setError('');
+  };
+
+  const handleAmountChange = (value: string) => {
+    setForm((prev) => ({ ...prev, amountRupees: value }));
+    if (error) setError('');
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (busy) return;
@@ -131,6 +143,122 @@ export function RecordPaymentSheet({
     }
   };
 
+  const renderCustomerSelect = () => (
+    <BoardSelect
+      label={<span className="block truncate text-footnote-medium text-text-secondary">Customer</span>}
+      placeholder={customerList.length === 0 ? 'Loading customers…' : 'Select customer'}
+      selectedKey={form.customerId || null}
+      onSelectionChange={handleCustomerSelect}
+      className="gap-1.5"
+      triggerClassName="h-10 min-h-[40px] rounded-xl border-border-default bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular shadow-none hover:border-border-focus hover:bg-[var(--fintech-surface-soft)]"
+    >
+      {customerList.map((c) => (
+        <SelectItem key={c._id} id={c._id} textValue={`${c.companyName} (${c.name})`}>
+          <span className="truncate font-medium text-text-primary">{c.companyName}</span>
+          <span className="truncate text-caption-1-regular text-text-secondary">({c.name})</span>
+        </SelectItem>
+      ))}
+    </BoardSelect>
+  );
+
+  const renderSummaryCard = (compact: boolean) => (
+    <label
+      className={cx(
+        'fintech-black-card block cursor-text rounded-2xl shadow-md transition-shadow focus-within:ring-2 focus-within:ring-white/35',
+        compact ? 'p-3.5' : 'p-5',
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11.5px] font-medium text-white/70">Amount Received (₹)</span>
+        <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+          {PAYMENT_METHOD_LABELS[form.method]}
+        </span>
+      </div>
+
+      <div className={cx('flex items-baseline gap-1.5', compact ? 'mt-2' : 'mt-2.5')}>
+        <span
+          className={cx(
+            'font-display font-semibold leading-none text-white/75 select-none',
+            compact ? 'text-[22px]' : 'text-[28px]',
+          )}
+        >
+          ₹
+        </span>
+        <input
+          type="number"
+          inputMode="decimal"
+          step="0.01"
+          min={0.01}
+          placeholder="0.00"
+          aria-label="Amount Received (₹)"
+          value={form.amountRupees}
+          onChange={(e) => handleAmountChange(e.target.value)}
+          required
+          className={cx(
+            'font-display w-full min-w-0 bg-transparent font-semibold leading-none tracking-[-0.025em] text-white placeholder:text-white/35 outline-none tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+            compact ? 'text-[26px]' : 'text-[32px]',
+          )}
+        />
+      </div>
+
+      <div
+        className={cx(
+          'flex items-center justify-between gap-3 border-t border-white/12 text-white/75',
+          compact ? 'mt-2.5 pt-2 text-[11px]' : 'mt-3 pt-2.5 text-[11.5px]',
+        )}
+      >
+        <span className="min-w-0 truncate font-medium text-white/90">
+          {selectedCustomer ? `${selectedCustomer.companyName} (${selectedCustomer.name})` : 'Select a customer'}
+        </span>
+        <span className="shrink-0 tabular-nums">
+          {typeof selectedCustomer?.cachedOutstandingPaise === 'number' ? (
+            <>
+              Due <Money paise={Math.max(0, selectedCustomer.cachedOutstandingPaise)} compact />
+            </>
+          ) : (
+            formatDateShort(form.paymentDate)
+          )}
+        </span>
+      </div>
+    </label>
+  );
+
+  const renderMethodPills = (compact: boolean) => (
+    <div
+      className={compact ? 'no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5' : 'flex flex-wrap gap-1.5'}
+      role="group"
+      aria-label="Payment method"
+    >
+      {Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => {
+        const active = form.method === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setForm((prev) => ({ ...prev, method: key as PaymentMethod }))}
+            className={cx(
+              'inline-flex h-8 shrink-0 items-center rounded-full px-3 text-caption-1-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer',
+              active
+                ? 'fintech-black-card text-white shadow-xs'
+                : 'border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary hover:border-border-strong hover:text-text-primary',
+            )}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const errorBanner = error ? (
+    <div
+      role="alert"
+      className="rounded-2xl bg-status-rose-background px-3.5 py-2.5 text-[12.5px] font-medium text-status-rose-text lg:px-4 lg:py-3 lg:text-[13px]"
+    >
+      {error}
+    </div>
+  ) : null;
+
   return (
     <Sheet
       open={open}
@@ -153,136 +281,83 @@ export function RecordPaymentSheet({
         </div>
       }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
-        {/* Customer Selection Above Summary Card */}
-        <section className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
-          <BoardSelect
-            label={<span className="block truncate text-footnote-medium text-text-secondary">Customer</span>}
-            placeholder={customerList.length === 0 ? 'Loading customers…' : 'Select customer'}
-            selectedKey={form.customerId || null}
-            onSelectionChange={(key) => {
-              if (key == null) return;
-              setForm({ ...form, customerId: String(key) });
-              if (error) setError('');
-            }}
-            className="gap-1.5"
-            triggerClassName="h-10 min-h-[40px] rounded-xl border-border-default bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular shadow-none hover:border-border-focus hover:bg-[var(--fintech-surface-soft)]"
-          >
-            {customerList.map((c) => (
-              <SelectItem key={c._id} id={c._id} textValue={`${c.companyName} (${c.name})`}>
-                <span className="truncate font-medium text-text-primary">{c.companyName}</span>
-                <span className="truncate text-caption-1-regular text-text-secondary">({c.name})</span>
-              </SelectItem>
-            ))}
-          </BoardSelect>
-        </section>
-
-        {/* Dashboard-Matched Interactive Amount Summary Card */}
-        <label className="fintech-black-card block cursor-text rounded-2xl p-4 shadow-md transition-shadow focus-within:ring-2 focus-within:ring-white/35 sm:p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] font-medium text-white/70">Amount Received (₹)</span>
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-              {PAYMENT_METHOD_LABELS[form.method]}
-            </span>
-          </div>
-
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="font-display text-[28px] font-semibold leading-none text-white/75 select-none">
-              ₹
-            </span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min={0.01}
-              placeholder="0.00"
-              aria-label="Amount Received (₹)"
-              value={form.amountRupees}
-              onChange={(e) => {
-                setForm({ ...form, amountRupees: e.target.value });
-                if (error) setError('');
-              }}
-              required
-              className="font-display w-full min-w-0 bg-transparent text-[32px] font-semibold leading-none tracking-[-0.025em] text-white placeholder:text-white/35 outline-none tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-            />
-          </div>
-
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/12 pt-2.5 text-[11.5px] text-white/75">
-            <span className="min-w-0 truncate font-medium text-white/90">
-              {selectedCustomer ? `${selectedCustomer.companyName} (${selectedCustomer.name})` : 'Select a customer'}
-            </span>
-            <span className="shrink-0 tabular-nums">
-              {typeof selectedCustomer?.cachedOutstandingPaise === 'number' ? (
-                <>
-                  Due <Money paise={Math.max(0, selectedCustomer.cachedOutstandingPaise)} compact />
-                </>
-              ) : (
-                formatDateShort(form.paymentDate)
-              )}
-            </span>
-          </div>
-        </label>
-
-        {error && (
-          <div
-            role="alert"
-            className="rounded-2xl bg-status-rose-background px-4 py-3 text-[13px] font-medium text-status-rose-text"
-          >
-            {error}
-          </div>
-        )}
-
-        {/* Payment Method & Details */}
-        <section className="space-y-3.5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
-          <h3 className="text-[14px] font-semibold text-text-primary">Payment Details</h3>
-
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate>
+        {/* MOBILE LAYOUT: Compact native-feel stack without oversized outer cards */}
+        <div className="space-y-3 lg:hidden">
+          {renderCustomerSelect()}
+          {renderSummaryCard(true)}
+          {errorBanner}
           <div>
             <span className="mb-1.5 block text-footnote-medium text-text-secondary">Method</span>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Payment method">
-              {Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => {
-                const active = form.method === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setForm({ ...form, method: key as PaymentMethod })}
-                    className={cx(
-                      'inline-flex h-8 items-center rounded-full px-3 text-caption-1-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer',
-                      active
-                        ? 'fintech-black-card text-white shadow-xs'
-                        : 'border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary hover:border-border-strong hover:text-text-primary',
-                    )}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+            {renderMethodPills(true)}
+          </div>
+          <section className="space-y-2.5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)]">
+            <div className="grid grid-cols-2 gap-2.5">
+              <Input
+                label="Date"
+                type="date"
+                value={form.paymentDate}
+                onChange={(e) => setForm((prev) => ({ ...prev, paymentDate: e.target.value }))}
+                required
+              />
+              <Input
+                label="Reference"
+                placeholder="UTR / Ref #"
+                value={form.reference}
+                onChange={(e) => setForm((prev) => ({ ...prev, reference: e.target.value }))}
+              />
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="Payment Date"
-              type="date"
-              value={form.paymentDate}
-              onChange={(e) => setForm({ ...form, paymentDate: e.target.value })}
-              required
+            <Textarea
+              label="Notes (optional)"
+              placeholder="Payment remarks..."
+              value={form.notes}
+              onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
+              className="min-h-[56px] p-2.5"
             />
-            <Input
-              label="Transaction Reference (optional)"
-              placeholder="UTR / Cheque # / Ref"
-              value={form.reference}
-              onChange={(e) => setForm({ ...form, reference: e.target.value })}
-            />
-          </div>
+          </section>
+        </div>
 
-          <Textarea
-            label="Notes (optional)"
-            placeholder="Payment remarks or invoice reference..."
-            value={form.notes}
-            onChange={(e) => setForm({ ...form, notes: e.target.value })}
-          />
-        </section>
+        {/* DESKTOP LAYOUT: Dashboard-matched grouped card workspace */}
+        <div className="hidden space-y-4 lg:block">
+          <section className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+            {renderCustomerSelect()}
+          </section>
+
+          {renderSummaryCard(false)}
+          {errorBanner}
+
+          <section className="space-y-3.5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+            <h3 className="text-[14px] font-semibold text-text-primary">Payment Details</h3>
+
+            <div>
+              <span className="mb-1.5 block text-footnote-medium text-text-secondary">Method</span>
+              {renderMethodPills(false)}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Payment Date"
+                type="date"
+                value={form.paymentDate}
+                onChange={(e) => setForm((prev) => ({ ...prev, paymentDate: e.target.value }))}
+                required
+              />
+              <Input
+                label="Transaction Reference (optional)"
+                placeholder="UTR / Cheque # / Ref"
+                value={form.reference}
+                onChange={(e) => setForm((prev) => ({ ...prev, reference: e.target.value }))}
+              />
+            </div>
+
+            <Textarea
+              label="Notes (optional)"
+              placeholder="Payment remarks or invoice reference..."
+              value={form.notes}
+              onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
+            />
+          </section>
+        </div>
       </form>
     </Sheet>
   );
