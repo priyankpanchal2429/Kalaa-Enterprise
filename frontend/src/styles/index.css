@@ -1,7 +1,8 @@
 @import "./globals.css";
 
 :root {
-  --font-inter: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-inter: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono-source: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --fintech-canvas: #f6f7f9;
   --fintech-surface: #ffffff;
@@ -78,20 +79,119 @@
 
 @keyframes fadePageIn {
   from {
-    opacity: 0.72;
+    opacity: 0;
   }
   to {
     opacity: 1;
   }
 }
 
+@keyframes cardEnterSlow {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sweepBar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes drawSvgStroke {
+  from {
+    stroke-dashoffset: var(--svg-dash, 240);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
 .animate-page {
-  animation: fadePageIn 0.11s ease-out;
+  animation: fadePageIn 0.2s ease-out;
+}
+
+/* Slow, smooth card-by-card cascade when pages mount or switch */
+.stagger-page > * {
+  animation: cardEnterSlow 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.stagger-page > *:nth-child(1) { animation-delay: 0.04s; }
+.stagger-page > *:nth-child(2) { animation-delay: 0.13s; }
+.stagger-page > *:nth-child(3) { animation-delay: 0.22s; }
+.stagger-page > *:nth-child(4) { animation-delay: 0.31s; }
+.stagger-page > *:nth-child(5) { animation-delay: 0.40s; }
+.stagger-page > *:nth-child(6) { animation-delay: 0.49s; }
+.stagger-page > *:nth-child(n + 7) { animation-delay: 0.56s; }
+
+.stagger-grid > * {
+  animation: cardEnterSlow 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.stagger-grid > *:nth-child(1) { animation-delay: 0.08s; }
+.stagger-grid > *:nth-child(2) { animation-delay: 0.17s; }
+.stagger-grid > *:nth-child(3) { animation-delay: 0.26s; }
+.stagger-grid > *:nth-child(4) { animation-delay: 0.35s; }
+.stagger-grid > *:nth-child(5) { animation-delay: 0.44s; }
+.stagger-grid > *:nth-child(6) { animation-delay: 0.52s; }
+.stagger-grid > *:nth-child(n + 7) { animation-delay: 0.58s; }
+
+.anim-sweep {
+  transform-origin: left center;
+  animation: sweepBar 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both;
+}
+
+.anim-svg-line {
+  stroke-dasharray: var(--svg-dash, 240);
+  animation: drawSvgStroke 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
+}
+
+/* Vertical odometer slot roll for currency & percentage transitions */
+.odo-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.odo-col {
+  display: inline-block;
+  height: 1.12em;
+  line-height: 1.12em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.odo-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.odo-digit {
+  display: block;
+  height: 1.12em;
+  line-height: 1.12em;
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-page {
-    animation: none;
+  .animate-page,
+  .stagger-page > *,
+  .stagger-grid > *,
+  .anim-sweep,
+  .anim-svg-line {
+    animation: none !important;
+  }
+  .odo-strip {
+    transition: none !important;
   }
 }
 

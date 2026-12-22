@@ -12,7 +12,7 @@ import { cx } from '@/utils/cx';
 
 /** Unified page heading class applied across all User & Admin views. */
 export const PAGE_HEADING_CLASS =
-  'text-[20px] font-semibold leading-[1.25] tracking-[-0.02em] text-text-primary';
+  'font-display text-[24px] font-light leading-[1.15] tracking-[-0.025em] text-text-primary lg:text-[28px]';
 
 export function PageHeading({
   children,
@@ -22,6 +22,86 @@ export function PageHeading({
   className?: string;
 }) {
   return <h1 className={cx(PAGE_HEADING_CLASS, className)}>{children}</h1>;
+}
+
+/** Formats current local date consistently for editorial welcome headers. */
+export function formatTodayLong(): string {
+  return new Date().toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** Returns time-aware greeting label for dashboard welcome headers. */
+export function getTimeGreeting(hour = new Date().getHours()): string {
+  if (hour < 12) return 'Good Morning';
+  if (hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+/**
+ * Boxless open greeting header shared between Admin Overview and Customer Home.
+ * Renders light Outfit typography with generous open breathing room above cards.
+ */
+export function GreetingHeader({
+  greeting,
+  name,
+  subtitle,
+  actions,
+}: {
+  greeting: string;
+  name: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-4 pb-5 pt-1 lg:pb-8">
+      <div className="min-w-0">
+        <h1 className="font-display truncate text-[29px] font-light leading-[1.1] tracking-[-0.025em] text-text-primary sm:text-[32px] lg:text-[36px]">
+          {greeting}, {name}
+        </h1>
+        <p className="mt-1.5 truncate text-[13px] font-normal text-text-secondary lg:text-[14px]">
+          {subtitle || formatTodayLong()}
+        </p>
+      </div>
+      {actions && <div className="hidden shrink-0 items-center gap-2.5 lg:flex">{actions}</div>}
+    </header>
+  );
+}
+
+/**
+ * Boxless open page header integrated directly at the top of desktop subpages.
+ * Scrolls natively with the page inside the full-width canvas.
+ */
+export function DesktopPageHeader({
+  icon,
+  title,
+  countLabel,
+  actions,
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  countLabel?: string;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <header className="hidden items-end justify-between gap-4 pb-6 pt-1 lg:flex">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2.5 text-text-primary">
+          {icon && <span className="shrink-0 text-text-secondary">{icon}</span>}
+          <h1 className="font-display text-[28px] font-light leading-[1.15] tracking-[-0.02em]">
+            {title}
+          </h1>
+        </div>
+        {countLabel && (
+          <p className="mt-1 text-[13px] font-normal text-text-secondary">{countLabel}</p>
+        )}
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-2.5">{actions}</div>}
+    </header>
+  );
 }
 
 export function Card({
@@ -301,7 +381,69 @@ export function StatusDot({
   );
 }
 
-const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+const ODOMETER_DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
+
+/**
+ * Animated vertical digit-wheel string display (currency or percentage).
+ * Keeps non-numeric glyphs (₹, commas, %, units) crisp while rolling digits smoothly.
+ */
+export function OdometerText({
+  value,
+  className = '',
+}: {
+  value: string;
+  className?: string;
+}) {
+  const [settled, setSettled] = useState(false);
+
+  useEffect(() => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setSettled(true);
+      return;
+    }
+    const raf1 = requestAnimationFrame(() => {
+      requestAnimationFrame(() => setSettled(true));
+    });
+    return () => cancelAnimationFrame(raf1);
+  }, []);
+
+  let digitIdx = 0;
+
+  return (
+    <span className={cx('tabular-nums inline-flex items-baseline', className)} aria-label={value}>
+      <span className="odo-wrap" aria-hidden="true">
+        {Array.from(value).map((ch, charPos) => {
+          if (ch >= '0' && ch <= '9') {
+            const delayMs = digitIdx * 55;
+            digitIdx += 1;
+            const targetRow = settled ? Number(ch) : 0;
+            return (
+              <span key={`d-${charPos}`} className="odo-col">
+                <span
+                  className="odo-strip"
+                  style={{
+                    transform: `translateY(-${targetRow * 10}%)`,
+                    transitionDelay: `${delayMs}ms`,
+                  }}
+                >
+                  {ODOMETER_DIGITS.map((d) => (
+                    <span key={d} className="odo-digit">
+                      {d}
+                    </span>
+                  ))}
+                </span>
+              </span>
+            );
+          }
+          return <span key={`c-${charPos}`}>{ch}</span>;
+        })}
+      </span>
+    </span>
+  );
+}
 
 export function Money({
   paise,
@@ -314,41 +456,11 @@ export function Money({
   animate?: boolean;
   className?: string;
 }) {
-  const [display, setDisplay] = useState(animate ? 0 : paise);
-  const fromRef = useRef(animate ? 0 : paise);
-
-  useEffect(() => {
-    if (!animate) {
-      fromRef.current = paise;
-      setDisplay(paise);
-      return;
-    }
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      fromRef.current = paise;
-      setDisplay(paise);
-      return;
-    }
-    const from = fromRef.current;
-    if (from === paise) return;
-    const duration = 1150;
-    const start = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / duration));
-      const next = Math.round(from + (paise - from) * easeOutCubic(t));
-      fromRef.current = next;
-      setDisplay(next);
-      if (t < 1) raf = requestAnimationFrame(tick);
-      else fromRef.current = paise;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [paise, animate]);
-
-  return <span className={cx('tabular-nums', className)}>{formatINR(display, { compact })}</span>;
+  const formatted = formatINR(paise, { compact });
+  if (animate) {
+    return <OdometerText value={formatted} className={className} />;
+  }
+  return <span className={cx('tabular-nums', className)}>{formatted}</span>;
 }
 
 export function CopyCode({ code }: { code: string }) {

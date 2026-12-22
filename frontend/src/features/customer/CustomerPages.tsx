@@ -15,14 +15,12 @@ import {
   RiSunLine,
   RiArrowDownSLine,
   RiArrowRightSLine,
-  RiCheckDoubleLine,
   RiComputerLine,
   RiEyeLine,
   RiEyeOffLine,
   RiLockPasswordLine,
   RiNotification3Line,
-  RiShoppingBag3Line,
-  RiTruckLine,
+  RiUser3Line,
   RiWallet3Line,
 } from '@remixicon/react';
 import {
@@ -39,18 +37,30 @@ import {
   Button,
   Card,
   CopyCode,
+  DesktopPageHeader,
   EmptyState,
+  GreetingHeader,
   Input,
   Money,
+  OdometerText,
   OrderStepper,
   PageHeading,
   PageLoader,
   Select,
   Sheet,
+  StatusDot,
   StepProgress,
   Textarea,
+  formatTodayLong,
+  getTimeGreeting,
   orderStatusTone,
 } from '../../components/ui';
+import {
+  CollectionDonut,
+  MiniSparkline,
+  OdometerPercent,
+  PipelineStageBar,
+} from '../../components/VisualAids';
 import { InstallAppBanner } from '../../components/AppInstallCard';
 import { LedgerStatementSheet } from '../../components/LedgerStatementSheet';
 import { PushPreferenceRow } from '../../components/PushCard';
@@ -118,12 +128,6 @@ interface CustomerHomeData {
   recentOrders: OrderRow[];
 }
 
-function getTimeGreeting(hour = new Date().getHours()): string {
-  if (hour < 12) return 'Good Morning';
-  if (hour < 17) return 'Good Afternoon';
-  return 'Good Evening';
-}
-
 export function CustomerHomePage() {
   const { user, liveTick, toast } = useApp();
   const navigate = useNavigate();
@@ -163,218 +167,162 @@ export function CustomerHomePage() {
   const paidPct = calculateRatioPercent(data.totalPaidPaise, data.totalBilledPaise);
   const greeting = getTimeGreeting();
   const displayName = user?.name?.trim() || user?.companyName?.trim() || 'Partner';
-  const companyLine =
+  const firstName = displayName.split(/\s+/)[0] || 'Partner';
+  const dateCompanyLine =
     user?.companyName && user.companyName.trim() !== displayName
-      ? user.companyName.trim()
-      : 'Welcome back to Kalaa Enterprise';
+      ? `${formatTodayLong()} · ${user.companyName.trim()}`
+      : formatTodayLong();
+  const sparkValues = data.recentOrders.map((o) => o.totalPaise);
+  const pipelineSegments = [
+    { label: 'Active', count: data.pendingOrders, colorClass: 'bg-[#2563eb] dark:bg-[#60a5fa]' },
+    { label: 'Delivered', count: data.completedOrders, colorClass: 'bg-[#16a34a] dark:bg-[#4ade80]' },
+  ];
 
   return (
-    <div className="space-y-4 lg:space-y-5">
-      {/* MOBILE CUSTOMER HOME */}
-      <div className="space-y-3.5 lg:hidden">
-        {/* Personal Greeting */}
-        <div className="px-0.5 leading-tight">
-          <PageHeading className="truncate">
-            {greeting}, {displayName.split(' ')[0]}
-          </PageHeading>
-          <p className="mt-0.5 truncate text-[12px] text-text-secondary">{companyLine}</p>
-        </div>
+    <div className="stagger-page space-y-4 lg:space-y-6">
+      <GreetingHeader
+        greeting={greeting}
+        name={firstName}
+        subtitle={dateCompanyLine}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => navigate('/customer/payments')}>
+              View Ledger
+            </Button>
+            <Button onClick={() => navigate('/customer/products')}>
+              <RiAddLine className="h-4 w-4" /> New Order
+            </Button>
+          </>
+        }
+      />
 
+      {/* MOBILE CUSTOMER HOME */}
+      <div className="stagger-page space-y-3.5 lg:hidden">
         <InstallAppBanner compact />
 
-        {/* Glossy Black Balance Card */}
-        <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:rounded-3xl sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold tracking-wider uppercase text-white/65">
-                Kalaa Account · Outstanding
-              </p>
-              <div className="mt-1.5 flex items-center gap-2">
-                <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-white sm:text-[34px]">
-                  {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} animate />}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setHideBalance((v) => !v)}
-                  aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-opacity hover:text-white cursor-pointer"
-                >
-                  {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="mt-1.5 text-[12px] text-white/70 tabular-nums">
-                Paid: {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact animate />} · Billed:{' '}
-                {hideBalance ? '••••' : <Money paise={data.totalBilledPaise} compact animate />}
-              </p>
-            </div>
+        {/* Hero Outstanding Balance Card */}
+        <div className="fintech-black-card rounded-[20px] p-4 shadow-md sm:rounded-3xl sm:p-5">
+          <p className="text-[11px] font-semibold tracking-wider uppercase text-white/65">
+            Outstanding Balance
+          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <span className="font-display text-[32px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">
+              {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} compact animate />}
+            </span>
             <button
               type="button"
-              onClick={() => navigate('/customer/payments')}
-              className="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#111318] transition-opacity hover:opacity-90 cursor-pointer"
+              onClick={() => setHideBalance((v) => !v)}
+              aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-opacity hover:text-white cursor-pointer"
             >
-              Ledger
+              {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
             </button>
           </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/customer/products')}
-              className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-[13px] font-semibold text-[#111318] transition-opacity hover:opacity-90 sm:min-h-[44px] sm:text-[14px] cursor-pointer"
-            >
-              <RiBox3Line className="h-4 w-4 shrink-0" />
-              New order
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/customer/orders')}
-              className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-white/15 px-3 text-[13px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 sm:min-h-[44px] sm:text-[14px] cursor-pointer"
-            >
-              <RiFileList3Line className="h-4 w-4 shrink-0" />
-              Track orders
-            </button>
-          </div>
-        </div>
-
-        {/* Paid Ratio Progress Bar */}
-        <div className="space-y-2 px-0.5">
-          <div className="flex items-center justify-between text-[13px] font-semibold text-text-primary">
-            <span>Paid Balance</span>
-            <span className="tabular-nums">{paidPct}%</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full border border-border-default bg-[var(--fintech-surface)]">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full rounded-full bg-text-primary transition-[width] duration-500"
+              className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
               style={{ width: `${paidPct}%` }}
             />
           </div>
-        </div>
-
-        {/* Mobile Account Overview Bento Card */}
-        <div className="space-y-3 rounded-[22px] bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)]">
-          <div className="flex items-center justify-between px-0.5">
-            <span className="text-[13px] font-semibold text-text-primary">Account Overview</span>
-            <span className="text-[11px] font-medium text-text-secondary">
-              {data.totalOrders} total orders
+          <div className="mt-2 flex items-center justify-between text-[11.5px] text-white/70 tabular-nums">
+            <span>{paidPct}% paid</span>
+            <span>
+              {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact />} of{' '}
+              {hideBalance ? '••••' : <Money paise={data.totalBilledPaise} compact />}
             </span>
           </div>
-          <div className="grid grid-cols-5 gap-2.5">
-            <div
-              onClick={() => navigate('/customer/payments')}
-              role="button"
-              tabIndex={0}
-              className="fintech-black-card col-span-3 flex cursor-pointer items-center justify-between rounded-2xl p-3.5"
-            >
-              <div>
-                <div className="text-[22px] font-bold leading-none text-white tabular-nums">
-                  {paidPct}%
-                </div>
-                <div className="mt-1 text-[11px] text-white/75">Paid</div>
-              </div>
-              <RiWallet3Line className="h-7 w-7 text-white/80" />
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/customer/orders')}
-              className="col-span-2 flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--fintech-surface-soft)] p-3 text-center cursor-pointer"
-            >
-              <span className="text-[20px] font-bold leading-none text-text-primary tabular-nums">
-                {data.pendingOrders}
-              </span>
-              <span className="text-[11px] font-semibold text-text-secondary">Active</span>
-            </button>
-          </div>
-          <div className="grid grid-cols-3 gap-2.5">
+
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => navigate('/customer/products')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+              className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-white px-3 text-[12.5px] font-semibold text-[#111318] transition-opacity hover:opacity-90 cursor-pointer"
             >
-              <RiBox3Line className="h-4.5 w-4.5" />
-              <span>Products</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/customer/orders')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
-            >
-              <RiFileList3Line className="h-4.5 w-4.5" />
-              <span>Orders</span>
+              <RiAddLine className="h-4 w-4 shrink-0" />
+              New Order
             </button>
             <button
               type="button"
               onClick={() => navigate('/customer/payments')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+              className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-white/15 px-3 text-[12.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
             >
-              <RiWallet3Line className="h-4.5 w-4.5" />
-              <span>Ledger</span>
+              <RiWallet3Line className="h-4 w-4 shrink-0" />
+              View Ledger
             </button>
           </div>
         </div>
 
-        {/* Mobile Tracking + Counts */}
-        <div className="space-y-4">
-          {activeOrder && (
-            <div className="space-y-2.5">
-              <h2 className="px-1 text-[16px] font-semibold">Current tracking</h2>
-              <Card onClick={() => navigate('/customer/orders')} className="space-y-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[12px] text-text-secondary">Order ID</p>
-                    <div className="mt-0.5">
-                      <CopyCode code={activeOrder.orderNumber} />
-                    </div>
-                  </div>
-                  <Badge tone={orderStatusTone(activeOrder.status)}>
-                    {ORDER_STATUS_LABELS[activeOrder.status]}
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between text-[13px]">
-                  <span className="text-text-secondary">
-                    {new Date(activeOrder.createdAt).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                  </span>
-                  <span className="font-semibold text-text-primary">
-                    <Money paise={activeOrder.totalPaise} />
-                  </span>
-                </div>
-                <OrderStepper status={activeOrder.status} />
-              </Card>
+        {/* Visual 2-Up Metric Strip */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate('/customer/payments')}
+            className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11.5px] font-medium text-text-secondary">Paid Ratio</p>
+                <p className="font-display mt-1 text-[22px] font-semibold leading-none text-text-primary tabular-nums">
+                  <OdometerPercent value={paidPct} />
+                </p>
+              </div>
+              <CollectionDonut percent={paidPct} size={42} />
             </div>
-          )}
+            <p className="mt-2.5 text-[11px] text-text-tertiary tabular-nums">
+              {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact />} settled
+            </p>
+          </button>
 
-          <div className="grid grid-cols-3 gap-3">
-            <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
-              <p className="text-[22px] font-semibold tabular-nums">{data.totalOrders}</p>
-              <p className="mt-0.5 text-[12px] text-text-secondary">Total orders</p>
-            </Card>
-            <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
-              <p className="text-[24px] font-semibold tabular-nums text-status-blue-text">
-                {data.pendingOrders}
-              </p>
-              <p className="mt-1 text-[12px] text-text-secondary">Pending</p>
-            </Card>
-            <Card className="p-4 text-center" onClick={() => navigate('/customer/orders')}>
-              <p className="text-[24px] font-semibold tabular-nums text-status-lime-text">
-                {data.completedOrders}
-              </p>
-              <p className="mt-1 text-[12px] text-text-secondary">Completed</p>
-            </Card>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/customer/orders')}
+            className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11.5px] font-medium text-text-secondary">Total Orders</p>
+                <p className="font-display mt-1 text-[22px] font-semibold leading-none text-text-primary tabular-nums">
+                  <OdometerText value={String(data.totalOrders)} />
+                </p>
+              </div>
+              <MiniSparkline values={sparkValues} width={48} height={20} />
+            </div>
+            <p className="mt-2.5 text-[11px] text-text-tertiary">
+              {data.pendingOrders} active · {data.completedOrders} delivered
+            </p>
+          </button>
         </div>
+
+        {/* Current Active Shipment */}
+        {activeOrder && (
+          <Card onClick={() => navigate(`/customer/orders/${activeOrder._id}`)} className="space-y-3 p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-text-tertiary">
+                  Current Shipment
+                </p>
+                <p className="doc-code mt-0.5 text-[14px] font-bold text-text-primary">
+                  {activeOrder.orderNumber}
+                </p>
+              </div>
+              <StatusDot tone={orderStatusTone(activeOrder.status)} className="text-[11.5px]">
+                {ORDER_STATUS_LABELS[activeOrder.status]}
+              </StatusDot>
+            </div>
+            <OrderStepper status={activeOrder.status} />
+          </Card>
+        )}
 
         {/* Mobile Recent Orders */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-[17px] font-semibold">Recent Orders</h2>
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="text-[15.5px] font-semibold text-text-primary">Recent Orders</h2>
             <button
+              type="button"
               onClick={() => navigate('/customer/orders')}
-              className="text-[14px] font-medium text-status-blue-text cursor-pointer"
+              className="text-[12.5px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
             >
-              See All
+              All Orders
             </button>
           </div>
           {data.recentOrders.length === 0 ? (
@@ -385,54 +333,53 @@ export function CustomerHomePage() {
               action={<Button onClick={() => navigate('/customer/products')}>Browse Products</Button>}
             />
           ) : (
-            data.recentOrders.map((order) => (
-              <Card key={order._id} onClick={() => navigate('/customer/orders')}>
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[15px] font-semibold doc-code">{order.orderNumber}</p>
-                    <p className="text-[12px] text-text-secondary">
-                      {new Date(order.createdAt).toLocaleDateString('en-IN')}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[15px] font-semibold">
-                      <Money paise={order.totalPaise} />
-                    </p>
-                    <div className="mt-1">
-                      <Badge tone={orderStatusTone(order.status)}>
-                        {ORDER_STATUS_LABELS[order.status] ?? order.status}
-                      </Badge>
+            <div className="stagger-grid space-y-2">
+              {data.recentOrders.map((order) => (
+                <Card
+                  key={order._id}
+                  onClick={() => navigate(`/customer/orders/${order._id}`)}
+                  className="p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="doc-code text-[13.5px] font-semibold text-text-primary">
+                        {order.orderNumber}
+                      </p>
+                      <p className="mt-0.5 text-[11.5px] text-text-secondary tabular-nums">
+                        {new Date(order.createdAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[13.5px] font-bold text-text-primary tabular-nums">
+                        <Money paise={order.totalPaise} />
+                      </p>
+                      <div className="mt-0.5 flex justify-end">
+                        <StatusDot tone={orderStatusTone(order.status)} className="text-[11px] text-text-secondary">
+                          {ORDER_STATUS_LABELS[order.status] ?? order.status}
+                        </StatusDot>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Card>
-            ))
+                </Card>
+              ))}
+            </div>
           )}
         </div>
       </div>
 
-      {/* DESKTOP EDITORIAL PORTAL */}
+      {/* DESKTOP FULL-WIDTH PORTAL */}
       <div className="hidden space-y-5 lg:block">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-[12.5px] font-medium text-text-secondary">{greeting}</p>
-            <PageHeading className="truncate">
-              {displayName}
-              {user?.companyName && user.companyName.trim() !== displayName ? (
-                <span className="ml-2 text-[14px] font-normal text-text-secondary">
-                  · {user.companyName.trim()}
-                </span>
-              ) : null}
-            </PageHeading>
-          </div>
-          <div className="w-full max-w-sm">
-            <InstallAppBanner compact />
-          </div>
+        <div className="max-w-md">
+          <InstallAppBanner compact />
         </div>
 
-        {/* Row 1: 4-Column KPI Strip */}
-        <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <div className="fintech-black-card rounded-2xl p-5 shadow-md">
+        {/* Row 1: 4-Column Visual KPI Strip */}
+        <section className="stagger-grid grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
             <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
               <span>Outstanding Balance</span>
               <button
@@ -444,12 +391,20 @@ export function CustomerHomePage() {
                 {hideBalance ? <RiEyeLine className="h-3.5 w-3.5" /> : <RiEyeOffLine className="h-3.5 w-3.5" />}
               </button>
             </div>
-            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
               {hideBalance ? '₹ ••••••' : <Money paise={Math.max(0, data.outstandingPaise)} compact animate />}
             </div>
-            <div className="mt-3 flex items-center justify-between text-[12px] text-white/65">
-              <span>Account statement</span>
-              <span className="doc-code">{paidPct}% paid</span>
+            <div>
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                <div
+                  className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                  style={{ width: `${paidPct}%` }}
+                />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+                <span>Account statement</span>
+                <span className="tabular-nums">{paidPct}% paid</span>
+              </div>
             </div>
           </div>
 
@@ -458,18 +413,18 @@ export function CustomerHomePage() {
             onKeyDown={onActivateKey('/customer/orders')}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
+            className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong"
           >
             <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
               <span>Total Purchases</span>
-              <RiShoppingBag3Line className="h-4 w-4 text-text-tertiary" />
+              <MiniSparkline values={sparkValues} />
             </div>
-            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
               {hideBalance ? '₹ ••••••' : <Money paise={data.totalBilledPaise} compact animate />}
             </div>
             <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
               <span>{data.totalOrders} total orders</span>
-              <span className="font-semibold text-text-secondary">{data.completedOrders} completed</span>
+              <span className="font-semibold text-status-lime-text">{data.completedOrders} completed</span>
             </div>
           </div>
 
@@ -478,18 +433,22 @@ export function CustomerHomePage() {
             onKeyDown={onActivateKey('/customer/payments')}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
+            className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong"
           >
-            <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
-              <span>Total Paid</span>
-              <RiCheckDoubleLine className="h-4 w-4 text-text-tertiary" />
-            </div>
-            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
-              {hideBalance ? '₹ ••••••' : <Money paise={data.totalPaidPaise} compact animate />}
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[12px] font-medium text-text-secondary">Paid Ratio</p>
+                <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+                  <OdometerPercent value={paidPct} />
+                </div>
+              </div>
+              <CollectionDonut percent={paidPct} size={50} />
             </div>
             <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
-              <span>Verified ledger receipts</span>
-              <span className="font-semibold text-status-lime-text">Up to date</span>
+              <span>
+                {hideBalance ? '₹ ••••' : <Money paise={data.totalPaidPaise} compact />} settled
+              </span>
+              <span className="font-semibold text-status-lime-text">Synced</span>
             </div>
           </div>
 
@@ -498,18 +457,21 @@ export function CustomerHomePage() {
             onKeyDown={onActivateKey('/customer/orders')}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong"
+            className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong"
           >
             <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
               <span>Active Shipments</span>
-              <RiTruckLine className="h-4 w-4 text-text-tertiary" />
+              <span className="text-[11px] text-text-tertiary">{data.totalOrders} orders</span>
             </div>
-            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
-              {data.pendingOrders} Active
+            <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+              <OdometerText value={`${data.pendingOrders} Active`} />
             </div>
-            <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
-              <span>{data.completedOrders} delivered</span>
-              <span className="font-semibold text-text-primary">Track live</span>
+            <div>
+              <PipelineStageBar segments={pipelineSegments} className="mt-3" />
+              <div className="mt-2.5 flex items-center justify-between text-[12px] text-text-tertiary">
+                <span>{data.completedOrders} delivered</span>
+                <span className="font-semibold text-text-primary">Track live</span>
+              </div>
             </div>
           </div>
         </section>
@@ -786,7 +748,24 @@ export function CustomerProductsPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-page space-y-4">
+      <DesktopPageHeader
+        icon={<RiBox3Line className="h-5 w-5" />}
+        title="Wholesale Catalogue"
+        countLabel={`${products.length} product${products.length === 1 ? '' : 's'}`}
+        actions={
+          <Button
+            variant={cart.length > 0 ? 'primary' : 'secondary'}
+            onClick={() => {
+              setCartStep(0);
+              setCartOpen(true);
+            }}
+          >
+            <RiShoppingCart2Line className="h-4 w-4" /> View Cart ({cart.length})
+          </Button>
+        }
+      />
+
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <RiSearchLine className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
@@ -956,9 +935,9 @@ export function CustomerProductsPage() {
             })}
           </div>
 
-          {/* Desktop Compact Grid */}
+          {/* Desktop Compact Full-Width Grid */}
           <div
-            className={`hidden gap-4 lg:grid lg:grid-cols-3 xl:grid-cols-4 ${
+            className={`stagger-grid hidden gap-4 lg:grid lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 ${
               cart.length > 0 ? 'lg:pb-20' : ''
             }`}
           >
@@ -1318,7 +1297,17 @@ export function CustomerOrdersPage() {
   if (loading && orders.length === 0) return <PageLoader />;
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-page space-y-4">
+      <DesktopPageHeader
+        icon={<RiFileList3Line className="h-5 w-5" />}
+        title="My Orders"
+        countLabel={`${orders.length} order${orders.length === 1 ? '' : 's'}`}
+        actions={
+          <Button onClick={() => navigate('/customer/products')}>
+            <RiAddLine className="h-4 w-4" /> New Order
+          </Button>
+        }
+      />
       <PageHeading className="px-0.5 lg:hidden">My Orders</PageHeading>
       {orders.length === 0 ? (
         <EmptyState
@@ -1473,7 +1462,18 @@ export function CustomerPaymentsPage() {
   }
 
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div className="stagger-page space-y-4 lg:space-y-5">
+      <DesktopPageHeader
+        icon={<RiWallet3Line className="h-5 w-5" />}
+        title="Ledger & Invoices"
+        countLabel={`${data.invoices.length} invoice${data.invoices.length === 1 ? '' : 's'}`}
+        actions={
+          <Button variant="secondary" onClick={() => setStatementOpen(true)}>
+            <RiFileList3Line className="h-4 w-4" /> Statement PDF
+          </Button>
+        }
+      />
+
       <div className="flex items-center justify-between gap-2 px-0.5 lg:hidden">
         <PageHeading className="truncate">Account &amp; Ledger</PageHeading>
         <Button
@@ -1518,25 +1518,25 @@ export function CustomerPaymentsPage() {
       </Card>
 
       {/* Desktop 3-Card Summary Strip */}
-      <div className="hidden grid-cols-3 gap-4 lg:grid">
+      <div className="stagger-grid hidden grid-cols-3 gap-4 lg:grid">
         <div className="fintech-black-card rounded-2xl p-5 shadow-md">
           <p className="text-[12px] font-medium text-white/70">Outstanding Balance</p>
-          <p className="mt-2 text-[28px] font-semibold leading-none text-white tabular-nums">
-            <Money paise={Math.max(0, data.summary.outstandingPaise)} compact />
+          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-white tabular-nums">
+            <Money paise={Math.max(0, data.summary.outstandingPaise)} compact animate />
           </p>
           <p className="mt-2.5 text-[11.5px] text-white/65">Read-only ledger maintained by Kalaa Enterprise</p>
         </div>
         <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
           <p className="text-[12px] font-medium text-text-secondary">Total Billed</p>
-          <p className="mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
-            <Money paise={data.summary.totalBilledPaise} compact />
+          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+            <Money paise={data.summary.totalBilledPaise} compact animate />
           </p>
           <p className="mt-2.5 text-[11.5px] text-text-tertiary">{data.invoices.length} issued invoices</p>
         </div>
         <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
           <p className="text-[12px] font-medium text-text-secondary">Total Paid</p>
-          <p className="mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
-            <Money paise={data.summary.totalPaidPaise} compact />
+          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+            <Money paise={data.summary.totalPaidPaise} compact animate />
           </p>
           <p className="mt-2.5 text-[11.5px] text-status-lime-text font-medium">{data.ledger.length} ledger entries</p>
         </div>
@@ -1804,7 +1804,12 @@ export function CustomerProfilePage() {
   };
 
   return (
-    <div className="space-y-3 lg:space-y-5">
+    <div className="stagger-page space-y-3 lg:space-y-5">
+      <DesktopPageHeader
+        icon={<RiUser3Line className="h-5 w-5" />}
+        title="Account"
+        countLabel={user?.companyName || user?.name}
+      />
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start lg:gap-6">
         {/* Left Column (5 cols desktop, full compact stack mobile) */}
         <div className="space-y-3 lg:col-span-5">
@@ -1820,7 +1825,7 @@ export function CustomerProfilePage() {
                     {user?.companyName || user?.name}
                   </p>
                   <p className="mt-0.5 truncate text-[12px] text-white/70 tabular-nums">
-                    {user?.name} · {user?.customerCode || user?.mobile}
+                    {user?.name} · {user?.mobile}
                   </p>
                 </div>
               </div>

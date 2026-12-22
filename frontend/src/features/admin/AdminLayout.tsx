@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  RiAddLine,
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
   RiBox3Line,
-  RiContrast2Line,
   RiDashboardLine,
   RiFileList3Line,
   RiGroupLine,
@@ -15,7 +15,7 @@ import {
   RiWallet3Line,
 } from '@remixicon/react';
 import { useApp } from '@/contexts/AppContext';
-import { PAGE_HEADING_CLASS } from '@/components/ui';
+import { BrandLogo } from '@/components/BrandLogo';
 import { BrandLockup } from '@/components/BrandLogo';
 import { Avatar } from '@/components/base/avatar/avatar';
 import { MobileDock } from '@/components/MobileDock';
@@ -37,21 +37,13 @@ const desktopWorkspaceNav = navItems.filter((item) => item.to !== '/admin/settin
 const desktopSystemNav = navItems.filter((item) => item.to === '/admin/settings');
 const mobileDockItems = navItems.filter((item) => item.to !== '/admin/settings');
 
-const ADMIN_PAGE_TITLES: Record<string, string> = {
-  '/admin': 'Overview',
-  '/admin/orders': 'Orders',
-  '/admin/products': 'Products',
-  '/admin/customers': 'Customers',
-  '/admin/payments': 'Payments & Ledger',
-  '/admin/settings': 'Settings',
-};
-
 export function AdminLayout() {
   useAppManifest('admin');
   const { user, logout, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -77,25 +69,64 @@ export function AdminLayout() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--fintech-canvas)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
-      {/* Desktop 248px Precision Sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-border-default bg-[var(--fintech-surface)] px-3.5 py-5 lg:flex">
-        <div className="border-b border-border-default px-1.5 pb-4">
-          <BrandLockup size="md" badge="Admin" />
+      {/* Desktop Collapsible Precision Rail */}
+      <aside
+        className={cx(
+          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border-default bg-[var(--fintech-surface)] py-5 transition-[width,padding] duration-200 ease-out lg:flex',
+          collapsed ? 'w-[74px] px-2.5' : 'w-[236px] px-3.5',
+        )}
+      >
+        <div
+          className={cx(
+            'flex items-center border-b border-border-default pb-4',
+            collapsed ? 'justify-center px-0' : 'justify-between gap-2 px-1',
+          )}
+        >
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={() => setCollapsed(false)}
+              title="Expand sidebar"
+              aria-label="Expand sidebar"
+              className="flex items-center justify-center rounded-xl transition-opacity hover:opacity-85 cursor-pointer"
+            >
+              <BrandLogo className="h-8 w-8" />
+            </button>
+          ) : (
+            <>
+              <BrandLockup size="md" badge="Admin" />
+              <button
+                type="button"
+                onClick={() => setCollapsed(true)}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
+              >
+                <RiArrowLeftSLine className="h-4 w-4" />
+              </button>
+            </>
+          )}
         </div>
 
         <nav className="flex-1 overflow-y-auto pt-4" aria-label="Admin navigation">
-          <p className="px-2.5 pb-1.5 text-[11px] font-semibold text-text-tertiary">Workspace</p>
-          <div className="space-y-0.5">
+          {!collapsed && (
+            <p className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-text-tertiary">
+              Workspace
+            </p>
+          )}
+          <div className="space-y-1">
             {desktopWorkspaceNav.map(({ to, desktopLabel, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
+                title={collapsed ? desktopLabel : undefined}
                 onPointerDown={() => prefetchRoute(to)}
                 onMouseEnter={() => prefetchRoute(to)}
                 className={({ isActive }) =>
                   cx(
-                    'flex h-9 touch-manipulation items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                    'flex h-9 touch-manipulation items-center rounded-[10px] text-[13.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                    collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5',
                     isActive
                       ? 'fintech-black-card text-white font-semibold shadow-xs'
                       : 'text-text-secondary hover:bg-[var(--fintech-surface-soft)] hover:text-text-primary',
@@ -103,23 +134,29 @@ export function AdminLayout() {
                 }
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{desktopLabel}</span>
+                {!collapsed && <span className="truncate">{desktopLabel}</span>}
               </NavLink>
             ))}
           </div>
 
-          <p className="px-2.5 pt-5 pb-1.5 text-[11px] font-semibold text-text-tertiary">System</p>
-          <div className="space-y-0.5">
+          {!collapsed && (
+            <p className="px-2.5 pt-5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-text-tertiary">
+              System
+            </p>
+          )}
+          <div className={cx('space-y-1', collapsed && 'mt-4 border-t border-separator-border pt-3')}>
             {desktopSystemNav.map(({ to, desktopLabel, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
+                title={collapsed ? desktopLabel : undefined}
                 onPointerDown={() => prefetchRoute(to)}
                 onMouseEnter={() => prefetchRoute(to)}
                 className={({ isActive }) =>
                   cx(
-                    'flex h-9 touch-manipulation items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                    'flex h-9 touch-manipulation items-center rounded-[10px] text-[13.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                    collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5',
                     isActive
                       ? 'fintech-black-card text-white font-semibold shadow-xs'
                       : 'text-text-secondary hover:bg-[var(--fintech-surface-soft)] hover:text-text-primary',
@@ -127,32 +164,71 @@ export function AdminLayout() {
                 }
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span>{desktopLabel}</span>
+                {!collapsed && <span className="truncate">{desktopLabel}</span>}
               </NavLink>
             ))}
           </div>
         </nav>
 
-        <div className="border-t border-border-default pt-3">
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--fintech-surface-soft)] px-2.5 py-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar size="sm" initials={(user?.name || 'AD').slice(0, 2).toUpperCase()} />
-              <div className="min-w-0">
-                <p className="truncate text-[12.5px] font-semibold text-text-primary">{user?.name}</p>
-                <p className="doc-code truncate text-[11px] text-text-tertiary">
-                  @{user?.username}
-                </p>
-              </div>
-            </div>
+        <div className="space-y-2 border-t border-border-default pt-3">
+          {collapsed && (
             <button
               type="button"
-              onClick={logout}
-              title="Sign out"
-              aria-label="Sign out"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-[var(--fintech-surface)] hover:text-text-primary cursor-pointer"
+              onClick={() => setCollapsed(false)}
+              title="Expand sidebar"
+              aria-label="Expand sidebar"
+              className="flex h-9 w-full items-center justify-center rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
             >
-              <RiLogoutBoxRLine className="h-4 w-4" />
+              <RiArrowRightSLine className="h-4 w-4" />
             </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            aria-label="Toggle theme"
+            className={cx(
+              'flex h-9 w-full items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)] text-[12.5px] font-medium text-text-primary transition-colors hover:opacity-85 cursor-pointer',
+              collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
+            )}
+          >
+            <span className="flex items-center gap-2">
+              {theme === 'dark' ? (
+                <RiMoonLine className="h-4 w-4 shrink-0 text-text-secondary" />
+              ) : (
+                <RiSunLine className="h-4 w-4 shrink-0 text-text-secondary" />
+              )}
+              {!collapsed && <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>}
+            </span>
+          </button>
+
+          <div
+            className={cx(
+              'flex items-center rounded-xl bg-[var(--fintech-surface-soft)]',
+              collapsed ? 'justify-center p-1.5' : 'justify-between gap-2 px-2.5 py-2',
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Avatar size="sm" initials={(user?.name || 'AD').slice(0, 2).toUpperCase()} />
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="truncate text-[12.5px] font-semibold text-text-primary">{user?.name}</p>
+                  <p className="truncate text-[11px] text-text-tertiary">Administrator</p>
+                </div>
+              )}
+            </div>
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={logout}
+                title="Sign out"
+                aria-label="Sign out"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-[var(--fintech-surface)] hover:text-text-primary cursor-pointer"
+              >
+                <RiLogoutBoxRLine className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -220,55 +296,11 @@ export function AdminLayout() {
         </div>
       </header>
 
-      {/* Main Column */}
+      {/* Main Full-Width Column (Headers render natively inside each page) */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:overflow-visible">
-        {/* Desktop Editorial Topbar */}
-        <header className="sticky top-0 z-20 hidden h-[60px] items-center justify-between gap-4 border-b border-border-default bg-[var(--fintech-canvas)]/90 px-7 backdrop-blur-md lg:flex">
-          <div className="flex items-center gap-3">
-            <h1 className={PAGE_HEADING_CLASS}>
-              {ADMIN_PAGE_TITLES[location.pathname] ?? 'Overview'}
-            </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-[var(--fintech-surface)] px-2.5 py-0.5 text-[11.5px] font-medium text-text-secondary">
-              <span className="h-1.5 w-1.5 rounded-full bg-status-lime-text" />
-              Live sync
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              title="Toggle theme"
-              className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
-            >
-              <RiContrast2Line className="h-4 w-4" />
-            </button>
-            {location.pathname !== '/admin/orders' && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin/orders')}
-                className="flex h-9 items-center gap-1.5 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] font-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
-              >
-                <RiFileList3Line className="h-3.5 w-3.5 text-text-secondary" />
-                <span>Orders</span>
-              </button>
-            )}
-            {location.pathname !== '/admin/payments' && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin/payments')}
-                className="fintech-black-card flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
-              >
-                <RiAddLine className="h-4 w-4" />
-                <span>Record Payment</span>
-              </button>
-            )}
-          </div>
-        </header>
-
         <main
           ref={mainRef}
-          className="app-gutter pwa-main-scroll smooth-scroll mx-auto w-full max-w-[1440px] flex-1 overflow-y-auto overscroll-y-none lg:overflow-visible"
+          className="app-gutter pwa-main-scroll smooth-scroll w-full flex-1 overflow-y-auto overscroll-y-none lg:overflow-visible"
         >
           <PullToRefresh scrollRef={mainRef}>
             <div key={location.pathname} className="animate-page w-full">

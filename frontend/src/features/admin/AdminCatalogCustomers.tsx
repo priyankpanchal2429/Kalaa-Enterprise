@@ -1,5 +1,20 @@
 import { useEffect, useState } from 'react';
-import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine, RiDeleteBinLine, RiFileList3Line, RiQrCodeLine } from '@remixicon/react';
+import {
+  RiAddLine,
+  RiArchiveLine,
+  RiArrowRightSLine,
+  RiBox3Line,
+  RiCheckLine,
+  RiCloseLine,
+  RiComputerLine,
+  RiDeleteBinLine,
+  RiFileList3Line,
+  RiGroupLine,
+  RiKey2Line,
+  RiMore2Fill,
+  RiQrCodeLine,
+  RiUpload2Line,
+} from '@remixicon/react';
 import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
@@ -8,9 +23,9 @@ import { SendLedgerSheet } from '@/components/SendLedgerSheet';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
-  Badge,
   Button,
   Card,
+  DesktopPageHeader,
   EmptyState,
   Input,
   Money,
@@ -444,12 +459,28 @@ export function AdminProductsPage() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-page space-y-4">
+      <DesktopPageHeader
+        icon={<RiBox3Line className="h-5 w-5" />}
+        title="Products"
+        countLabel={`${filteredProducts.length} item${filteredProducts.length === 1 ? '' : 's'}`}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setCatOpen(true)}>
+              <RiAddLine className="h-4 w-4" /> Category
+            </Button>
+            <Button onClick={openNewProduct}>
+              <RiAddLine className="h-4 w-4" /> Add Product
+            </Button>
+          </>
+        }
+      />
+
       <div className="flex items-center justify-between gap-2 lg:hidden">
         <PageHeading className="min-w-0 truncate">
           Products <span className="text-text-tertiary">({products.length})</span>
         </PageHeading>
-        <div className="flex shrink-0 gap-1.5">
+        <div className="flex shrink-0 gap-2">
           <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
             <RiAddLine className="h-3.5 w-3.5" /> Cat
           </Button>
@@ -470,16 +501,6 @@ export function AdminProductsPage() {
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search products or SKU"
         countLabel={`${filteredProducts.length} SKU${filteredProducts.length === 1 ? '' : 's'}`}
-        actions={
-          <div className="hidden items-center gap-2 lg:flex">
-            <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
-              <RiAddLine className="h-4 w-4" /> Category
-            </Button>
-            <Button size="sm" onClick={openNewProduct}>
-              <RiAddLine className="h-4 w-4" /> Product
-            </Button>
-          </div>
-        }
       />
 
       {filteredProducts.length === 0 ? (
@@ -495,7 +516,7 @@ export function AdminProductsPage() {
       ) : (
         <>
           {/* Mobile Compact Product Cards with crisp 10px card gap */}
-          <div className="space-y-2.5 lg:hidden">
+          <div className="stagger-grid space-y-2.5 lg:hidden">
             {filteredProducts.map((p) => {
               const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
               const statusTone: 'red' | 'green' | 'orange' = !p.isActive
@@ -582,8 +603,8 @@ export function AdminProductsPage() {
             })}
           </div>
 
-          {/* Desktop Compact Product Cards */}
-          <div className="hidden gap-3.5 lg:grid lg:grid-cols-3 xl:grid-cols-4">
+          {/* Desktop Compact Full-Width Product Grid */}
+          <div className="stagger-grid hidden gap-4 lg:grid lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {filteredProducts.map((p) => {
               const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
               const statusTone: 'red' | 'green' | 'orange' = !p.isActive
@@ -1063,6 +1084,7 @@ export function AdminCustomersPage() {
   const [custStep, setCustStep] = useState(0);
   const [custError, setCustError] = useState('');
   const [qrOpen, setQrOpen] = useState(false);
+  const [manageTarget, setManageTarget] = useState<CustomerRow | null>(null);
   const [ledgerTarget, setLedgerTarget] = useState<CustomerRow | null>(null);
   const [resetTarget, setResetTarget] = useState<CustomerRow | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<CustomerRow | null>(null);
@@ -1235,12 +1257,28 @@ export function AdminCustomersPage() {
     : customers;
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-page space-y-4">
+      <DesktopPageHeader
+        icon={<RiGroupLine className="h-5 w-5" />}
+        title="Customers"
+        countLabel={`${filteredCustomers.length} account${filteredCustomers.length === 1 ? '' : 's'}`}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setQrOpen(true)}>
+              <RiQrCodeLine className="h-4 w-4" /> Customer QR
+            </Button>
+            <Button onClick={openCreateCustomer}>
+              <RiAddLine className="h-4 w-4" /> Add Customer
+            </Button>
+          </>
+        }
+      />
+
       <div className="flex items-center justify-between gap-2 lg:hidden">
         <PageHeading className="truncate">Customers</PageHeading>
-        <div className="flex shrink-0 gap-1.5">
+        <div className="flex shrink-0 gap-2">
           <Button size="sm" variant="secondary" onClick={() => setQrOpen(true)}>
-            <RiQrCodeLine className="h-4 w-4" /> App QR
+            <RiQrCodeLine className="h-4 w-4" /> QR
           </Button>
           <Button size="sm" onClick={openCreateCustomer}>
             <RiAddLine className="h-4 w-4" /> Add
@@ -1260,18 +1298,8 @@ export function AdminCustomersPage() {
         onFilterChange={setStatusFilter}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Search company, name or code"
+        searchPlaceholder="Search company, contact or mobile"
         countLabel={`${filteredCustomers.length} client${filteredCustomers.length === 1 ? '' : 's'}`}
-        actions={
-          <div className="hidden items-center gap-2 lg:flex">
-            <Button size="sm" variant="secondary" onClick={() => setQrOpen(true)}>
-              <RiQrCodeLine className="h-4 w-4" /> Customer QR
-            </Button>
-            <Button size="sm" onClick={openCreateCustomer}>
-              <RiAddLine className="h-4 w-4" /> Add Customer
-            </Button>
-          </div>
-        }
       />
 
       {loading && customers.length === 0 ? (
@@ -1280,102 +1308,119 @@ export function AdminCustomersPage() {
         <EmptyState icon={<RiGroupLine className="h-6 w-6" />} title="No matching customers" />
       ) : (
         <>
-          {/* Mobile Compact Divided Customer Directory */}
-          <div className="divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden">
+          {/* Mobile Separated Client Cards (10px gap, no Customer IDs, organized 2-button footer) */}
+          <div className="stagger-grid space-y-2.5 lg:hidden">
             {filteredCustomers.map((c) => {
               const statusLabel = c.status.charAt(0) + c.status.slice(1).toLowerCase();
-              const dotClass =
-                c.status === 'APPROVED'
-                  ? 'bg-[#16a34a] dark:bg-[#4ade80]'
-                  : c.status === 'PENDING'
-                    ? 'bg-[#ea580c] dark:bg-[#fb923c]'
-                    : 'bg-[#dc2626] dark:bg-[#f87171]';
+              const statusTone = orderStatusTone(c.status);
               return (
-                <div key={c._id} className="space-y-2 px-3 py-2.5">
+                <div
+                  key={c._id}
+                  className="space-y-2.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)]"
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-text-primary">
+                      <p className="truncate text-[14px] font-semibold text-text-primary">
                         {c.companyName}
-                        <span className="font-normal text-text-secondary"> · {c.name}</span>
                       </p>
-                      <p className="doc-code mt-0.5 truncate text-[11px] text-text-secondary">
-                        {c.mobile} · {c.customerCode}
+                      <p className="mt-0.5 truncate text-[12px] text-text-secondary">
+                        {c.name} · {c.mobile}
                       </p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-text-secondary">
-                      <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+                    <StatusDot tone={statusTone} className="text-[11.5px] text-text-secondary">
                       {statusLabel}
-                    </span>
+                    </StatusDot>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-[11.5px] tabular-nums text-text-secondary">
-                    <span>
-                      Billed <strong className="font-semibold text-text-primary"><Money paise={c.cachedTotalBilledPaise} compact /></strong>
-                    </span>
-                    <span>
-                      Paid <strong className="font-semibold text-text-primary"><Money paise={c.cachedTotalPaidPaise} compact /></strong>
-                    </span>
-                    <span>
-                      Due{' '}
-                      <strong
-                        className={`font-semibold ${
+                  <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[var(--fintech-surface-soft)] px-2.5 py-2 text-center tabular-nums">
+                    <div>
+                      <p className="text-[10.5px] font-medium text-text-tertiary">Billed</p>
+                      <p className="mt-0.5 text-[13px] font-bold text-text-primary">
+                        <Money paise={c.cachedTotalBilledPaise} compact />
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] font-medium text-text-tertiary">Paid</p>
+                      <p className="mt-0.5 text-[13px] font-bold text-text-primary">
+                        <Money paise={c.cachedTotalPaidPaise} compact />
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10.5px] font-medium text-text-tertiary">Due</p>
+                      <p
+                        className={`mt-0.5 text-[13px] font-bold ${
                           c.cachedOutstandingPaise > 0
                             ? 'text-[#dc2626] dark:text-[#f87171]'
                             : 'text-text-primary'
                         }`}
                       >
                         <Money paise={Math.max(0, c.cachedOutstandingPaise)} compact />
-                      </strong>
-                    </span>
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-1.5 border-t border-separator-border pt-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
-                        Ledger
-                      </Button>
-                      <Button size="sm" variant="secondary" onClick={() => setResetTarget(c)}>
-                        Reset
-                      </Button>
-                      <Button size="sm" variant="secondary" onClick={() => openSessions(c)}>
-                        Sessions
-                      </Button>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {c.status === 'PENDING' && (
-                        <>
-                          <Button size="sm" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'APPROVED')}>
-                            Approve
-                          </Button>
-                          <Button size="sm" variant="danger" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'REJECTED')}>
-                            Reject
-                          </Button>
-                        </>
-                      )}
-                      {c.status === 'APPROVED' && (
-                        <Button size="sm" variant="danger" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'SUSPENDED')}>
-                          Suspend
+                  <div className="flex items-center gap-2 border-t border-separator-border pt-2.5">
+                    {c.status === 'PENDING' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          className="h-8 flex-1"
+                          loading={busyCustId === c._id}
+                          onClick={() => updateStatus(c._id, 'REJECTED')}
+                        >
+                          Reject
                         </Button>
-                      )}
-                      {(c.status === 'SUSPENDED' || c.status === 'REJECTED') && (
-                        <Button size="sm" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'APPROVED')}>
-                          {c.status === 'REJECTED' ? 'Approve' : 'Reactivate'}
+                        <Button
+                          size="sm"
+                          className="h-8 flex-1"
+                          loading={busyCustId === c._id}
+                          onClick={() => updateStatus(c._id, 'APPROVED')}
+                        >
+                          Approve
                         </Button>
-                      )}
-                    </div>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="h-8 w-8 px-0"
+                          aria-label={`Manage ${c.companyName}`}
+                          onClick={() => setManageTarget(c)}
+                        >
+                          <RiMore2Fill className="h-4 w-4" />
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="h-8 flex-1"
+                          onClick={() => setLedgerTarget(c)}
+                        >
+                          <RiFileList3Line className="h-3.5 w-3.5" /> Ledger
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="h-8 flex-1"
+                          onClick={() => setManageTarget(c)}
+                        >
+                          Manage
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Desktop Pro Data Table */}
+          {/* Desktop Pro Data Table (Full-Width, Zero Customer IDs, Single-Line Actions) */}
           <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
             <table className="w-full text-left text-[13.5px]">
               <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                 <tr>
                   <th className="px-5 py-3">Company &amp; Contact</th>
-                  <th className="px-5 py-3">Code</th>
                   <th className="px-5 py-3">Status</th>
                   <th className="px-5 py-3 text-right">Billed</th>
                   <th className="px-5 py-3 text-right">Paid</th>
@@ -1394,9 +1439,10 @@ export function AdminCustomersPage() {
                           {c.name} · {c.mobile}
                         </p>
                       </td>
-                      <td className="doc-code px-5 py-3.5 text-text-secondary">{c.customerCode}</td>
                       <td className="px-5 py-3.5">
-                        <Badge tone={orderStatusTone(c.status)}>{statusLabel}</Badge>
+                        <StatusDot tone={orderStatusTone(c.status)} className="text-[12px]">
+                          {statusLabel}
+                        </StatusDot>
                       </td>
                       <td className="px-5 py-3.5 text-right font-medium tabular-nums">
                         <Money paise={c.cachedTotalBilledPaise} />
@@ -1414,36 +1460,44 @@ export function AdminCustomersPage() {
                         <Money paise={Math.max(0, c.cachedOutstandingPaise)} />
                       </td>
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {c.status === 'PENDING' && (
+                        <div className="flex items-center justify-end gap-2">
+                          {c.status === 'PENDING' ? (
                             <>
-                              <Button size="sm" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'APPROVED')}>
+                              <Button
+                                size="sm"
+                                loading={busyCustId === c._id}
+                                onClick={() => updateStatus(c._id, 'APPROVED')}
+                              >
                                 Approve
                               </Button>
-                              <Button size="sm" variant="danger" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'REJECTED')}>
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                loading={busyCustId === c._id}
+                                onClick={() => updateStatus(c._id, 'REJECTED')}
+                              >
                                 Reject
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                className="w-8 px-0"
+                                aria-label={`Manage ${c.companyName}`}
+                                onClick={() => setManageTarget(c)}
+                              >
+                                <RiMore2Fill className="h-4 w-4" />
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
+                                <RiFileList3Line className="h-3.5 w-3.5" /> Ledger
+                              </Button>
+                              <Button size="sm" variant="secondary" onClick={() => setManageTarget(c)}>
+                                Manage
                               </Button>
                             </>
                           )}
-                          {c.status === 'APPROVED' && (
-                            <Button size="sm" variant="danger" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'SUSPENDED')}>
-                              Suspend
-                            </Button>
-                          )}
-                          {(c.status === 'SUSPENDED' || c.status === 'REJECTED') && (
-                            <Button size="sm" loading={busyCustId === c._id} onClick={() => updateStatus(c._id, 'APPROVED')}>
-                              {c.status === 'REJECTED' ? 'Approve' : 'Reactivate'}
-                            </Button>
-                          )}
-                          <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
-                            <RiFileList3Line className="h-3.5 w-3.5" /> Ledger
-                          </Button>
-                          <Button size="sm" variant="secondary" onClick={() => setResetTarget(c)}>
-                            <RiKey2Line className="h-3.5 w-3.5" /> Reset
-                          </Button>
-                          <Button size="sm" variant="secondary" onClick={() => openSessions(c)}>
-                            <RiComputerLine className="h-3.5 w-3.5" /> Sessions
-                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -1524,6 +1578,172 @@ export function AdminCustomersPage() {
 
       <Sheet open={qrOpen} onClose={() => setQrOpen(false)} title="Share Customer App">
         <CustomerQrShareCard />
+      </Sheet>
+
+      <Sheet
+        open={Boolean(manageTarget)}
+        onClose={() => setManageTarget(null)}
+        title={manageTarget?.companyName ?? 'Manage Customer'}
+      >
+        {manageTarget && (
+          <div className="space-y-3.5">
+            <div className="space-y-2 rounded-[14px] border border-border-default bg-[var(--fintech-surface-soft)] p-3.5 text-[13px]">
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Contact</span>
+                <span className="font-semibold text-text-primary">{manageTarget.name}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-text-secondary">Mobile</span>
+                <span className="font-medium text-text-primary tabular-nums">{manageTarget.mobile}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-secondary">Status</span>
+                <StatusDot tone={orderStatusTone(manageTarget.status)} className="text-[12px]">
+                  {manageTarget.status.charAt(0) + manageTarget.status.slice(1).toLowerCase()}
+                </StatusDot>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1 rounded-[12px] border border-border-default bg-[var(--fintech-surface-soft)] px-2.5 py-2.5 text-center tabular-nums">
+              <div>
+                <p className="text-[10.5px] font-medium text-text-tertiary">Total Billed</p>
+                <p className="mt-0.5 text-[13px] font-bold text-text-primary">
+                  <Money paise={manageTarget.cachedTotalBilledPaise} compact />
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] font-medium text-text-tertiary">Total Paid</p>
+                <p className="mt-0.5 text-[13px] font-bold text-text-primary">
+                  <Money paise={manageTarget.cachedTotalPaidPaise} compact />
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] font-medium text-text-tertiary">Outstanding</p>
+                <p
+                  className={`mt-0.5 text-[13px] font-bold ${
+                    manageTarget.cachedOutstandingPaise > 0
+                      ? 'text-[#dc2626] dark:text-[#f87171]'
+                      : 'text-text-primary'
+                  }`}
+                >
+                  <Money paise={Math.max(0, manageTarget.cachedOutstandingPaise)} compact />
+                </p>
+              </div>
+            </div>
+
+            <div className="divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)]">
+              <button
+                type="button"
+                onClick={() => {
+                  const t = manageTarget;
+                  setManageTarget(null);
+                  setLedgerTarget(t);
+                }}
+                className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <RiFileList3Line className="h-4 w-4 text-text-secondary" />
+                  <div>
+                    <p className="text-[13px] font-semibold text-text-primary">Send Ledger Statement</p>
+                    <p className="text-[11.5px] text-text-secondary">Share PDF or balance summary</p>
+                  </div>
+                </div>
+                <RiArrowRightSLine className="h-4 w-4 text-text-tertiary" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const t = manageTarget;
+                  setManageTarget(null);
+                  setResetTarget(t);
+                }}
+                className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <RiKey2Line className="h-4 w-4 text-text-secondary" />
+                  <div>
+                    <p className="text-[13px] font-semibold text-text-primary">Reset Password</p>
+                    <p className="text-[11.5px] text-text-secondary">Set a new login password</p>
+                  </div>
+                </div>
+                <RiArrowRightSLine className="h-4 w-4 text-text-tertiary" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const t = manageTarget;
+                  setManageTarget(null);
+                  void openSessions(t);
+                }}
+                className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <RiComputerLine className="h-4 w-4 text-text-secondary" />
+                  <div>
+                    <p className="text-[13px] font-semibold text-text-primary">Active Device Sessions</p>
+                    <p className="text-[11.5px] text-text-secondary">View or sign out logged-in devices</p>
+                  </div>
+                </div>
+                <RiArrowRightSLine className="h-4 w-4 text-text-tertiary" />
+              </button>
+            </div>
+
+            <div className="pt-1">
+              {manageTarget.status === 'APPROVED' && (
+                <Button
+                  variant="danger"
+                  className="w-full"
+                  loading={busyCustId === manageTarget._id}
+                  onClick={async () => {
+                    await updateStatus(manageTarget._id, 'SUSPENDED');
+                    setManageTarget(null);
+                  }}
+                >
+                  Suspend Customer
+                </Button>
+              )}
+              {(manageTarget.status === 'SUSPENDED' || manageTarget.status === 'REJECTED') && (
+                <Button
+                  className="w-full"
+                  loading={busyCustId === manageTarget._id}
+                  onClick={async () => {
+                    await updateStatus(manageTarget._id, 'APPROVED');
+                    setManageTarget(null);
+                  }}
+                >
+                  {manageTarget.status === 'REJECTED' ? 'Approve Customer' : 'Reactivate Customer'}
+                </Button>
+              )}
+              {manageTarget.status === 'PENDING' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    variant="danger"
+                    className="w-full"
+                    loading={busyCustId === manageTarget._id}
+                    onClick={async () => {
+                      await updateStatus(manageTarget._id, 'REJECTED');
+                      setManageTarget(null);
+                    }}
+                  >
+                    Reject
+                  </Button>
+                  <Button
+                    className="w-full"
+                    loading={busyCustId === manageTarget._id}
+                    onClick={async () => {
+                      await updateStatus(manageTarget._id, 'APPROVED');
+                      setManageTarget(null);
+                    }}
+                  >
+                    Approve
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </Sheet>
 
       <SendLedgerSheet target={ledgerTarget} onClose={() => setLedgerTarget(null)} />

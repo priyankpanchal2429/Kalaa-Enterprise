@@ -8,7 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Money } from './ui';
+import { Money, StatusDot } from './ui';
 
 export interface AnalyticsOrderPoint {
   _id: string;
@@ -62,10 +62,9 @@ export function DesktopAnalyticsChart({
             )}
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-[var(--fintech-surface-soft)] px-2.5 py-1 text-[11px] font-semibold text-text-secondary">
-          <span className="h-1.5 w-1.5 rounded-full bg-status-lime-text" />
+        <StatusDot tone="green" className="text-[11px] text-text-secondary">
           Live
-        </span>
+        </StatusDot>
       </div>
 
       {series.length === 0 ? (
@@ -133,6 +132,9 @@ export function DesktopAnalyticsChart({
                 stroke="var(--color-text-primary)"
                 strokeWidth={2.25}
                 fill={`url(#${gradientId})`}
+                isAnimationActive
+                animationDuration={950}
+                animationEasing="ease-out"
                 activeDot={{
                   r: 5,
                   fill: 'var(--color-text-primary)',

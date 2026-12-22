@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  RiAddLine,
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
   RiBox3Line,
-  RiContrast2Line,
   RiFileList3Line,
   RiHome4Line,
   RiLogoutBoxRLine,
   RiMoonLine,
   RiMore2Fill,
   RiNotification3Line,
-  RiSearchLine,
   RiShoppingCart2Line,
   RiSunLine,
   RiUser3Line,
   RiWallet3Line,
 } from '@remixicon/react';
 import { useApp } from '@/contexts/AppContext';
-import { PAGE_HEADING_CLASS } from '@/components/ui';
-import { BrandLockup } from '@/components/BrandLogo';
+import { BrandLockup, BrandLogo } from '@/components/BrandLogo';
 import { Avatar } from '@/components/base/avatar/avatar';
 import { MobileDock } from '@/components/MobileDock';
 import { PullToRefresh } from '@/components/PullToRefresh';
@@ -34,14 +32,6 @@ const navItems = [
   { to: '/customer/profile', label: 'Account', icon: RiUser3Line },
 ];
 
-const CUSTOMER_PAGE_TITLES: Record<string, string> = {
-  '/customer': 'Account Overview',
-  '/customer/products': 'Wholesale Catalogue',
-  '/customer/orders': 'My Orders',
-  '/customer/payments': 'Ledger & Invoices',
-  '/customer/profile': 'Account',
-};
-
 export function CustomerLayout() {
   useAppManifest('customer');
   const { user, cart, logout, theme, toggleTheme } = useApp();
@@ -50,6 +40,7 @@ export function CustomerLayout() {
   const mainRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const cartCount = cart.length;
 
   useEffect(() => {
@@ -74,79 +65,164 @@ export function CustomerLayout() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[var(--fintech-canvas)] lg:h-auto lg:min-h-dvh lg:flex-row lg:overflow-visible">
-      {/* Desktop 248px Precision Sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-border-default bg-[var(--fintech-surface)] px-3.5 py-5 lg:flex">
-        <div className="border-b border-border-default px-1.5 pb-4">
-          <BrandLockup size="md" />
+      {/* Desktop Collapsible Precision Rail */}
+      <aside
+        className={cx(
+          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border-default bg-[var(--fintech-surface)] py-5 transition-[width,padding] duration-200 ease-out lg:flex',
+          collapsed ? 'w-[74px] px-2.5' : 'w-[236px] px-3.5',
+        )}
+      >
+        <div
+          className={cx(
+            'flex items-center border-b border-border-default pb-4',
+            collapsed ? 'justify-center px-0' : 'justify-between gap-2 px-1',
+          )}
+        >
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={() => setCollapsed(false)}
+              title="Expand sidebar"
+              aria-label="Expand sidebar"
+              className="flex items-center justify-center rounded-xl transition-opacity hover:opacity-85 cursor-pointer"
+            >
+              <BrandLogo className="h-8 w-8" />
+            </button>
+          ) : (
+            <>
+              <BrandLockup size="md" />
+              <button
+                type="button"
+                onClick={() => setCollapsed(true)}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
+              >
+                <RiArrowLeftSLine className="h-4 w-4" />
+              </button>
+            </>
+          )}
         </div>
 
         <nav className="flex-1 overflow-y-auto pt-4" aria-label="Customer navigation">
-          <p className="px-2.5 pb-1.5 text-[11px] font-semibold text-text-tertiary">Portal</p>
-          <div className="space-y-0.5">
+          {!collapsed && (
+            <p className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-text-tertiary">
+              Portal
+            </p>
+          )}
+          <div className="space-y-1">
             {navItems.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
+                title={collapsed ? label : undefined}
                 onPointerDown={() => prefetchRoute(to)}
                 onMouseEnter={() => prefetchRoute(to)}
                 className={({ isActive }) =>
                   cx(
-                    'flex h-9 touch-manipulation items-center justify-between rounded-[10px] px-2.5 text-[13.5px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                    'flex h-9 touch-manipulation items-center rounded-[10px] text-[13.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+                    collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5',
                     isActive
                       ? 'fintech-black-card text-white font-semibold shadow-xs'
                       : 'text-text-secondary hover:bg-[var(--fintech-surface-soft)] hover:text-text-primary',
                   )
                 }
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{label}</span>
-                </span>
+                <Icon className="h-4 w-4 shrink-0" />
+                {!collapsed && <span className="truncate">{label}</span>}
               </NavLink>
             ))}
           </div>
         </nav>
 
-        <div className="space-y-2.5 border-t border-border-default pt-3">
+        <div className="space-y-2 border-t border-border-default pt-3">
+          {collapsed && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(false)}
+              title="Expand sidebar"
+              aria-label="Expand sidebar"
+              className="flex h-9 w-full items-center justify-center rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
+            >
+              <RiArrowRightSLine className="h-4 w-4" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => navigate('/customer/products?cart=open')}
-            className="fintech-black-card flex h-9 w-full items-center justify-between rounded-[10px] px-3 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
+            title={collapsed ? `View Cart (${cartCount})` : undefined}
+            aria-label={`Open cart (${cartCount} items)`}
+            className={cx(
+              'fintech-black-card flex h-9 w-full items-center rounded-[10px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer',
+              collapsed ? 'justify-center px-0' : 'justify-between px-3',
+            )}
           >
             <span className="flex items-center gap-2">
-              <RiShoppingCart2Line className="h-4 w-4" />
-              View Cart
+              <RiShoppingCart2Line className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>View Cart</span>}
             </span>
-            <span className="doc-code rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white">
-              {cartCount}
+            {!collapsed && (
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+                {cartCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            aria-label="Toggle theme"
+            className={cx(
+              'flex h-9 w-full items-center rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)] text-[12.5px] font-medium text-text-primary transition-colors hover:opacity-85 cursor-pointer',
+              collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
+            )}
+          >
+            <span className="flex items-center gap-2">
+              {theme === 'dark' ? (
+                <RiMoonLine className="h-4 w-4 shrink-0 text-text-secondary" />
+              ) : (
+                <RiSunLine className="h-4 w-4 shrink-0 text-text-secondary" />
+              )}
+              {!collapsed && <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>}
             </span>
           </button>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--fintech-surface-soft)] px-2.5 py-2">
+          <div
+            className={cx(
+              'flex items-center rounded-xl bg-[var(--fintech-surface-soft)]',
+              collapsed ? 'justify-center p-1.5' : 'justify-between gap-2 px-2.5 py-2',
+            )}
+          >
             <div className="flex min-w-0 items-center gap-2.5">
               <Avatar
                 size="sm"
                 initials={(user?.companyName || user?.name || 'KE').slice(0, 2).toUpperCase()}
               />
-              <div className="min-w-0">
-                <p className="truncate text-[12.5px] font-semibold text-text-primary">
-                  {user?.companyName || user?.name}
-                </p>
-                <p className="doc-code truncate text-[11px] text-text-tertiary">
-                  {user?.customerCode || user?.mobile}
-                </p>
-              </div>
+              {!collapsed && (
+                <div className="min-w-0">
+                  <p className="truncate text-[12.5px] font-semibold text-text-primary">
+                    {user?.companyName || user?.name}
+                  </p>
+                  <p className="truncate text-[11px] text-text-tertiary tabular-nums">
+                    {user?.mobile || user?.name}
+                  </p>
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={logout}
-              title="Sign out"
-              aria-label="Sign out"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-[var(--fintech-surface)] hover:text-text-primary cursor-pointer"
-            >
-              <RiLogoutBoxRLine className="h-4 w-4" />
-            </button>
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={logout}
+                title="Sign out"
+                aria-label="Sign out"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-[var(--fintech-surface)] hover:text-text-primary cursor-pointer"
+              >
+                <RiLogoutBoxRLine className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -242,62 +318,11 @@ export function CustomerLayout() {
         </div>
       </header>
 
-      {/* Main Column */}
+      {/* Main Full-Width Column (Headers render natively inside each page) */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:overflow-visible">
-        {/* Desktop Editorial Topbar */}
-        <header className="sticky top-0 z-20 hidden h-[60px] items-center justify-between gap-4 border-b border-border-default bg-[var(--fintech-canvas)]/90 px-7 backdrop-blur-md lg:flex">
-          <div className="flex items-center gap-3">
-            <h1 className={PAGE_HEADING_CLASS}>
-              {location.pathname.startsWith('/customer/orders/')
-                ? 'Order Details'
-                : (CUSTOMER_PAGE_TITLES[location.pathname] ?? 'Account Overview')}
-            </h1>
-            {user?.customerCode && (
-              <span className="doc-code rounded-full border border-border-default bg-[var(--fintech-surface)] px-2.5 py-0.5 text-[11.5px] font-medium text-text-secondary">
-                {user.customerCode}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => navigate('/customer/products')}
-              className="flex h-9 w-64 items-center gap-2 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] text-text-tertiary transition-colors hover:border-border-strong hover:text-text-primary cursor-pointer"
-            >
-              <RiSearchLine className="h-3.5 w-3.5" />
-              <span>Search wholesale catalogue</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              title="Toggle theme"
-              className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-border-default bg-[var(--fintech-surface)] text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
-            >
-              <RiContrast2Line className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/customer/profile?tab=notifications')}
-              className="flex h-9 items-center gap-1.5 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] font-medium text-text-primary transition-colors hover:bg-[var(--fintech-surface-soft)] cursor-pointer"
-            >
-              <RiNotification3Line className="h-3.5 w-3.5 text-text-secondary" />
-              <span>Alerts</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/customer/products')}
-              className="fintech-black-card flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
-            >
-              <RiAddLine className="h-4 w-4" />
-              <span>New Order</span>
-            </button>
-          </div>
-        </header>
-
         <main
           ref={mainRef}
-          className="app-gutter pwa-main-scroll smooth-scroll mx-auto w-full max-w-[1440px] flex-1 overflow-y-auto overscroll-y-none lg:overflow-visible"
+          className="app-gutter pwa-main-scroll smooth-scroll w-full flex-1 overflow-y-auto overscroll-y-none lg:overflow-visible"
         >
           <PullToRefresh scrollRef={mainRef}>
             <div key={location.pathname} className="animate-page w-full">

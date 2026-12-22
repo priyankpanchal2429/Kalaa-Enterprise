@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import {
+  RiAddLine,
   RiArrowDownSLine,
   RiFileTextLine,
   RiTruckLine,
@@ -13,9 +14,14 @@ import {
   RiEyeOffLine,
   RiWallet3Line,
   RiFileList3Line,
-  RiLineChartLine,
 } from '@remixicon/react';
 import { InvoiceViewSheet } from '@/components/InvoiceViewSheet';
+import {
+  CollectionDonut,
+  MiniSparkline,
+  OdometerPercent,
+  PipelineStageBar,
+} from '@/components/VisualAids';
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TRANSITIONS,
@@ -27,13 +33,15 @@ import {
 import { apiRequest, downloadAuthorizedFile } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
-  Badge,
   Button,
   Card,
   CopyCode,
+  DesktopPageHeader,
   EmptyState,
+  GreetingHeader,
   Input,
   Money,
+  OdometerText,
   OrderStepper,
   PageHeading,
   PageLoader,
@@ -42,6 +50,8 @@ import {
   StepProgress,
   Textarea,
   formatDateShort,
+  formatTodayLong,
+  getTimeGreeting,
   orderStatusTone,
 } from '../../components/ui';
 import { DesktopAnalyticsChart } from '../../components/DesktopAnalyticsChart';
@@ -71,7 +81,7 @@ interface AdminDashboardStats {
 }
 
 export function AdminDashboardPage() {
-  const { liveTick, toast } = useApp();
+  const { user, liveTick, toast } = useApp();
   const navigate = useNavigate();
   const [hideBalance, setHideBalance] = useState(false);
 
@@ -100,176 +110,160 @@ export function AdminDashboardPage() {
     stats.totalPaymentsReceivedPaise,
     stats.totalSalesPaise,
   );
+  const firstName = (user?.name?.trim() || 'Admin').split(/\s+/)[0] || 'Admin';
+  const sparkValues = stats.recentOrders.map((o) => o.totalPaise);
+  const pipelineSegments = [
+    { label: 'New', count: stats.newOrders, colorClass: 'bg-[#2563eb] dark:bg-[#60a5fa]' },
+    { label: 'In Progress', count: stats.processingOrders, colorClass: 'bg-[#d97706] dark:bg-[#fbbf24]' },
+    { label: 'Delivered', count: stats.deliveredOrders, colorClass: 'bg-[#16a34a] dark:bg-[#4ade80]' },
+  ];
 
   return (
-    <div className="space-y-4 lg:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
-        <span className="text-[13px] font-semibold text-text-primary">Your account</span>
-        <div className="flex items-center gap-2">
-          {stats.pendingApprovals > 0 && (
-            <Button size="sm" variant="secondary" onClick={() => navigate('/admin/customers')}>
-              <RiErrorWarningLine className="h-4 w-4 text-status-orange-text" />
-              {stats.pendingApprovals} Pending
+    <div className="stagger-page space-y-4 lg:space-y-6">
+      <GreetingHeader
+        greeting={getTimeGreeting()}
+        name={firstName}
+        subtitle={formatTodayLong()}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => navigate('/admin/orders')}>
+              Orders
             </Button>
-          )}
-          <button
-            type="button"
-            onClick={() => navigate('/admin/payments')}
-            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-text-secondary cursor-pointer"
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-text-primary text-background-primary-default text-[13px] leading-none">
-              +
+            <Button onClick={() => navigate('/admin/payments')}>
+              <RiAddLine className="h-4 w-4" /> Record Payment
+            </Button>
+          </>
+        }
+      />
+
+      {/* MOBILE ADMIN HOME */}
+      <div className="stagger-page space-y-3.5 lg:hidden">
+        {/* Hero Outstanding Card */}
+        <div className="fintech-black-card rounded-[20px] p-4 shadow-md sm:rounded-[22px] sm:p-5">
+          <p className="text-[11px] font-semibold tracking-wider uppercase text-white/65">
+            Total Outstanding
+          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <span className="font-display text-[32px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">
+              {hideBalance ? '₹ ••••••' : <Money paise={stats.totalOutstandingPaise} compact animate />}
             </span>
-            Add payment
-          </button>
-        </div>
-      </div>
-
-      {/* MOBILE DASHBOARD (preserved intact) */}
-      <div className="space-y-4 lg:hidden">
-        {/* Glossy Black Account Card */}
-        <div className="fintech-black-card rounded-[20px] p-4 shadow-md sm:rounded-[22px] sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold tracking-wider uppercase text-white/65">
-                Kalaa Ledger · Outstanding
-              </p>
-              <div className="mt-1.5 flex items-center gap-2">
-                <span className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-white sm:text-[34px]">
-                  {hideBalance ? '₹ ••••••' : <Money paise={stats.totalOutstandingPaise} compact animate />}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setHideBalance((v) => !v)}
-                  aria-label={hideBalance ? 'Show amounts' : 'Hide amounts'}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-opacity hover:text-white cursor-pointer"
-                >
-                  {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="mt-1.5 text-[12px] text-white/70 tabular-nums">
-                Sales: {hideBalance ? '••••' : <Money paise={stats.totalSalesPaise} compact animate />} · Received:{' '}
-                {hideBalance ? '••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact animate />}
-              </p>
-            </div>
             <button
               type="button"
-              onClick={() => navigate('/admin/payments')}
-              className="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#111318] transition-opacity hover:opacity-90 cursor-pointer"
+              onClick={() => setHideBalance((v) => !v)}
+              aria-label={hideBalance ? 'Show amounts' : 'Hide amounts'}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-opacity hover:text-white cursor-pointer"
             >
-              Ledger
+              {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
             </button>
           </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/admin/payments')}
-              className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-[13px] font-semibold text-[#111318] transition-opacity hover:opacity-90 sm:min-h-[44px] sm:text-[14px] cursor-pointer"
-            >
-              <RiWallet3Line className="h-4 w-4 shrink-0" />
-              Add payment
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/orders')}
-              className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-white/15 px-3 text-[13px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 sm:min-h-[44px] sm:text-[14px] cursor-pointer"
-            >
-              <RiFileList3Line className="h-4 w-4 shrink-0" />
-              View orders
-            </button>
-          </div>
-        </div>
-
-        {/* Collection Rate Progress Bar */}
-        <div className="space-y-2 px-0.5">
-          <div className="flex items-center justify-between text-[13px] font-semibold text-text-primary">
-            <span>Collection Rate</span>
-            <span className="tabular-nums">{collectionPct}%</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full border border-border-default bg-[var(--fintech-surface)]">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full rounded-full bg-text-primary transition-[width] duration-500"
+              className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
               style={{ width: `${collectionPct}%` }}
             />
           </div>
-        </div>
-
-        {/* Mobile Business Overview Bento Card */}
-        <div className="space-y-3 rounded-[22px] bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)]">
-          <div className="flex items-center justify-between px-0.5">
-            <span className="text-[13px] font-semibold text-text-primary">Business Overview</span>
-            <span className="text-[11px] font-medium text-text-secondary">
-              {stats.totalCustomers} clients · {stats.totalProducts} products
+          <div className="mt-2 flex items-center justify-between text-[11.5px] text-white/70 tabular-nums">
+            <span>{collectionPct}% collected</span>
+            <span>
+              {hideBalance ? '••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact />} of{' '}
+              {hideBalance ? '••••' : <Money paise={stats.totalSalesPaise} compact />}
             </span>
           </div>
-          <div className="grid grid-cols-5 gap-2.5">
-            <div
+
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
               onClick={() => navigate('/admin/payments')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  navigate('/admin/payments');
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              className="fintech-black-card col-span-3 flex cursor-pointer items-center justify-between rounded-2xl p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+              className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-white px-3 text-[12.5px] font-semibold text-[#111318] transition-opacity hover:opacity-90 cursor-pointer"
             >
-              <div>
-                <div className="text-[22px] font-bold leading-none text-white tabular-nums">
-                  {collectionPct}%
-                </div>
-                <div className="mt-1 text-[11px] text-white/75">Collected</div>
-              </div>
-              <RiWallet3Line className="h-7 w-7 text-white/80" />
-            </div>
+              <RiAddLine className="h-4 w-4 shrink-0" />
+              Record Payment
+            </button>
             <button
               type="button"
               onClick={() => navigate('/admin/orders')}
-              className="col-span-2 flex flex-col items-center justify-center gap-1 rounded-2xl bg-[var(--fintech-surface-soft)] p-3 text-center cursor-pointer"
+              className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-white/15 px-3 text-[12.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
             >
-              <span className="text-[20px] font-bold leading-none text-text-primary tabular-nums">
-                {stats.newOrders}
-              </span>
-              <span className="text-[11px] font-semibold text-text-secondary">New Orders</span>
+              <RiFileList3Line className="h-4 w-4 shrink-0" />
+              View Orders
             </button>
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
+        </div>
+
+        {/* Visual 2-Up Strip */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate('/admin/payments')}
+            className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11.5px] font-medium text-text-secondary">Collection</p>
+                <p className="font-display mt-1 text-[22px] font-semibold leading-none text-text-primary tabular-nums">
+                  <OdometerPercent value={collectionPct} />
+                </p>
+              </div>
+              <CollectionDonut percent={collectionPct} size={42} />
+            </div>
+            <p className="mt-2.5 text-[11px] text-text-tertiary">Synced with ledger</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/admin/orders')}
+            className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] cursor-pointer"
+          >
+            <div>
+              <p className="text-[11.5px] font-medium text-text-secondary">Pipeline</p>
+              <p className="font-display mt-1 text-[22px] font-semibold leading-none text-text-primary tabular-nums">
+                <OdometerText value={`${stats.newOrders + stats.processingOrders} Active`} />
+              </p>
+            </div>
+            <div>
+              <PipelineStageBar segments={pipelineSegments} className="mt-2.5" />
+              <p className="mt-2 text-[11px] text-text-tertiary">
+                {stats.newOrders} new · {stats.deliveredOrders} delivered
+              </p>
+            </div>
+          </button>
+        </div>
+
+        {/* Visual Sparkline + Attention Queue */}
+        <div className="space-y-2.5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)]">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[13.5px] font-semibold text-text-primary">Order Volume</p>
+              <p className="text-[11.5px] text-text-secondary tabular-nums">
+                <Money paise={stats.totalSalesPaise} compact /> across {stats.totalOrders} orders
+              </p>
+            </div>
+            <MiniSparkline values={sparkValues} width={72} height={24} />
+          </div>
+          <div className="space-y-1.5 border-t border-separator-border pt-2.5">
             <button
               type="button"
-              onClick={() => navigate('/admin/orders')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
+              onClick={() => navigate('/admin/customers')}
+              className="flex w-full items-center justify-between rounded-xl bg-[var(--fintech-surface-soft)] px-3 py-2 text-left cursor-pointer"
             >
-              <RiFileList3Line className="h-4.5 w-4.5" />
-              <span>Orders</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/products')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
-            >
-              <RiFileTextLine className="h-4.5 w-4.5" />
-              <span>Products</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/payments')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[var(--fintech-surface-soft)] py-3 text-[11px] font-semibold text-text-primary cursor-pointer"
-            >
-              <RiWallet3Line className="h-4.5 w-4.5" />
-              <span>Ledger</span>
+              <span className="text-[12px] font-semibold text-text-primary">
+                {stats.pendingApprovals} Pending Client Signups
+              </span>
+              <StatusDot tone={stats.pendingApprovals > 0 ? 'orange' : 'green'} className="text-[11.5px]">
+                {stats.pendingApprovals > 0 ? 'Review' : 'Clear'}
+              </StatusDot>
             </button>
           </div>
         </div>
 
         {/* Mobile Recent Orders */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[17px] font-semibold">Recent Orders</h2>
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="text-[15.5px] font-semibold text-text-primary">Recent Orders</h2>
             <button
+              type="button"
               onClick={() => navigate('/admin/orders')}
-              className="text-[14px] font-medium text-status-blue-text cursor-pointer"
+              className="text-[12.5px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
             >
               View All
             </button>
@@ -281,36 +275,31 @@ export function AdminDashboardPage() {
               description="New customer orders will appear here live."
             />
           ) : (
-            <div className="space-y-2.5">
+            <div className="stagger-grid space-y-2">
               {stats.recentOrders.map((order) => (
                 <Card
                   key={order._id}
                   onClick={() => navigate(`/admin/orders/${order._id}`)}
-                  className={order.status === 'NEW_ORDER' ? 'border-border-focus/40' : ''}
+                  className="p-3"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="doc-code text-[15px] font-semibold">
-                          {order.orderNumber}
-                        </span>
-                        {order.status === 'NEW_ORDER' && <Badge tone="blue">NEW</Badge>}
-                      </div>
-                      <p className="truncate text-[13px] text-text-secondary">
-                        {order.customerSnapshot.companyName} · {order.customerSnapshot.name}
+                      <p className="truncate text-[13.5px] font-semibold text-text-primary">
+                        {order.customerSnapshot.companyName}
                       </p>
-                      <p className="text-[11px] text-text-secondary">
-                        {new Date(order.createdAt).toLocaleString('en-IN')}
+                      <p className="mt-0.5 truncate text-[11.5px] text-text-secondary">
+                        <span className="doc-code font-medium text-text-primary">{order.orderNumber}</span> ·{' '}
+                        {order.customerSnapshot.name}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="text-[15px] font-semibold">
+                      <p className="text-[13.5px] font-bold text-text-primary tabular-nums">
                         <Money paise={order.totalPaise} />
                       </p>
-                      <div className="mt-1">
-                        <Badge tone={orderStatusTone(order.status)}>
+                      <div className="mt-0.5 flex justify-end">
+                        <StatusDot tone={orderStatusTone(order.status)} className="text-[11px] text-text-secondary">
                           {ORDER_STATUS_LABELS[order.status]}
-                        </Badge>
+                        </StatusDot>
                       </div>
                     </div>
                   </div>
@@ -321,11 +310,11 @@ export function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* DESKTOP EDITORIAL WORKSPACE (Mercury / Linear style) */}
+      {/* DESKTOP FULL-WIDTH WORKSPACE */}
       <div className="hidden space-y-5 lg:block">
-        {/* Row 1: Responsive 2->4 Column KPI Strip */}
-        <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <div className="fintech-black-card rounded-2xl p-5 shadow-md">
+        {/* Row 1: Responsive 2->4 Column Visual KPI Bento */}
+        <section className="stagger-grid grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <div className="fintech-black-card flex flex-col justify-between rounded-2xl p-5 shadow-md">
             <div className="flex items-center justify-between text-[12px] font-medium text-white/70">
               <span>Total Outstanding</span>
               <button
@@ -337,12 +326,20 @@ export function AdminDashboardPage() {
                 {hideBalance ? <RiEyeLine className="h-3.5 w-3.5" /> : <RiEyeOffLine className="h-3.5 w-3.5" />}
               </button>
             </div>
-            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
               {hideBalance ? '₹ ••••••' : <Money paise={stats.totalOutstandingPaise} compact animate />}
             </div>
-            <div className="mt-3 flex items-center justify-between text-[12px] text-white/65">
-              <span>{stats.totalCustomers} active clients</span>
-              <span className="doc-code">{collectionPct}% collected</span>
+            <div>
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                <div
+                  className="anim-sweep h-full rounded-full bg-[#4ade80] transition-[width] duration-700"
+                  style={{ width: `${collectionPct}%` }}
+                />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between text-[12px] text-white/65">
+                <span>{stats.totalCustomers} active clients</span>
+                <span className="tabular-nums">{collectionPct}% collected</span>
+              </div>
             </div>
           </div>
 
@@ -356,18 +353,18 @@ export function AdminDashboardPage() {
             }}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+            className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
           >
             <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
               <span>Total Sales (Billed)</span>
-              <RiLineChartLine className="h-4 w-4 text-text-tertiary" />
+              <MiniSparkline values={sparkValues} />
             </div>
-            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+            <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
               {hideBalance ? '₹ ••••••' : <Money paise={stats.totalSalesPaise} compact animate />}
             </div>
             <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
               <span>{stats.totalOrders} total orders</span>
-              <span className="font-semibold text-text-secondary">{stats.deliveredOrders} delivered</span>
+              <span className="font-semibold text-status-lime-text">{stats.deliveredOrders} delivered</span>
             </div>
           </div>
 
@@ -381,17 +378,21 @@ export function AdminDashboardPage() {
             }}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+            className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
           >
-            <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
-              <span>Payments Received</span>
-              <RiWallet3Line className="h-4 w-4 text-text-tertiary" />
-            </div>
-            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
-              {hideBalance ? '₹ ••••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact animate />}
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[12px] font-medium text-text-secondary">Collection Rate</p>
+                <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+                  <OdometerPercent value={collectionPct} />
+                </div>
+              </div>
+              <CollectionDonut percent={collectionPct} size={50} />
             </div>
             <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
-              <span>Verified ledger credits</span>
+              <span>
+                {hideBalance ? '₹ ••••' : <Money paise={stats.totalPaymentsReceivedPaise} compact />} received
+              </span>
               <span className="font-semibold text-status-lime-text">Synced</span>
             </div>
           </div>
@@ -406,18 +407,21 @@ export function AdminDashboardPage() {
             }}
             role="button"
             tabIndex={0}
-            className="cursor-pointer rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+            className="flex cursor-pointer flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)] transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
           >
             <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
               <span>Active Pipeline</span>
-              <RiTruckLine className="h-4 w-4 text-text-tertiary" />
+              <span className="text-[11px] text-text-tertiary">{stats.totalOrders} total</span>
             </div>
-            <div className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
-              {stats.newOrders + stats.processingOrders} Orders
+            <div className="font-display mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.025em] text-text-primary tabular-nums">
+              <OdometerText value={`${stats.newOrders + stats.processingOrders} Orders`} />
             </div>
-            <div className="mt-3 flex items-center justify-between text-[12px] text-text-tertiary">
-              <span>{stats.newOrders} new · {stats.processingOrders} in progress</span>
-              <span className="font-semibold text-text-primary">{stats.totalProducts} SKUs</span>
+            <div>
+              <PipelineStageBar segments={pipelineSegments} className="mt-3" />
+              <div className="mt-2.5 flex items-center justify-between text-[12px] text-text-tertiary">
+                <span>{stats.newOrders} new · {stats.processingOrders} in progress</span>
+                <span className="font-semibold text-text-primary">{stats.totalProducts} SKUs</span>
+              </div>
             </div>
           </div>
         </section>
@@ -438,7 +442,7 @@ export function AdminDashboardPage() {
                 Needs Attention
               </h3>
               <p className="mt-0.5 text-[12.5px] text-text-secondary">
-                Approvals, incoming orders, and collection rate
+                Approvals, incoming orders, and receivables
               </p>
 
               <div className="mt-4 space-y-2.5">
@@ -455,9 +459,9 @@ export function AdminDashboardPage() {
                       {stats.pendingApprovals > 0 ? 'Waiting for approval' : 'All signups reviewed'}
                     </p>
                   </div>
-                  <Badge tone={stats.pendingApprovals > 0 ? 'orange' : 'green'}>
+                  <StatusDot tone={stats.pendingApprovals > 0 ? 'orange' : 'green'} className="text-[12px]">
                     {stats.pendingApprovals > 0 ? 'Review' : 'Clear'}
-                  </Badge>
+                  </StatusDot>
                 </button>
 
                 <button
@@ -473,9 +477,9 @@ export function AdminDashboardPage() {
                       {stats.processingOrders} currently in dispatch
                     </p>
                   </div>
-                  <Badge tone={stats.newOrders > 0 ? 'blue' : 'neutral'}>
-                    {stats.newOrders > 0 ? 'New' : '0'}
-                  </Badge>
+                  <StatusDot tone={stats.newOrders > 0 ? 'blue' : 'neutral'} className="text-[12px]">
+                    {stats.newOrders > 0 ? 'Open' : '0'}
+                  </StatusDot>
                 </button>
 
                 <button
@@ -503,7 +507,7 @@ export function AdminDashboardPage() {
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--fintech-surface-soft)]">
                 <div
-                  className="h-full rounded-full bg-text-primary transition-[width] duration-500"
+                  className="anim-sweep h-full rounded-full bg-text-primary transition-[width] duration-700"
                   style={{ width: `${collectionPct}%` }}
                 />
               </div>
@@ -565,7 +569,7 @@ export function AdminDashboardPage() {
                           {order.customerSnapshot.companyName}
                         </p>
                         <p className="text-[12px] text-text-secondary">
-                          {order.customerSnapshot.name} · {order.customerSnapshot.customerCode}
+                          {order.customerSnapshot.name}
                         </p>
                       </td>
                       <td className="px-5 py-3.5 text-text-secondary tabular-nums">
@@ -576,14 +580,14 @@ export function AdminDashboardPage() {
                         })}
                       </td>
                       <td className="px-5 py-3.5">
-                        <Badge tone={orderStatusTone(order.paymentStatus)}>
+                        <StatusDot tone={orderStatusTone(order.paymentStatus)} className="text-[12px]">
                           {PAYMENT_STATUS_LABELS[order.paymentStatus]}
-                        </Badge>
+                        </StatusDot>
                       </td>
                       <td className="px-5 py-3.5">
-                        <Badge tone={orderStatusTone(order.status)}>
+                        <StatusDot tone={orderStatusTone(order.status)} className="text-[12px]">
                           {ORDER_STATUS_LABELS[order.status]}
-                        </Badge>
+                        </StatusDot>
                       </td>
                       <td className="px-5 py-3.5 text-right font-semibold tabular-nums">
                         <Money paise={order.totalPaise} />
@@ -1131,7 +1135,43 @@ export function AdminOrdersPage() {
   };
 
   return (
-    <div className="space-y-3.5 lg:space-y-4">
+    <div className="stagger-page space-y-3.5 lg:space-y-4">
+      <DesktopPageHeader
+        icon={<RiFileList3Line className="h-5 w-5" />}
+        title="Orders"
+        countLabel={`${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'}`}
+        actions={
+          <div
+            role="group"
+            aria-label="Order view mode"
+            className="inline-flex rounded-lg border border-border-default bg-[var(--fintech-surface)] p-0.5"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('grouped')}
+              className={`rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+                viewMode === 'grouped'
+                  ? 'bg-[#111317] text-white dark:bg-white dark:text-[#111317]'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              By Client
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-[#111317] text-white dark:bg-white dark:text-[#111317]'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              All Orders
+            </button>
+          </div>
+        }
+      />
+
       <div className="flex items-center justify-between gap-2 lg:hidden">
         <PageHeading>Orders</PageHeading>
         <div
@@ -1405,9 +1445,9 @@ export function AdminOrdersPage() {
                                       {formatDateShort(o.createdAt)} · {PAYMENT_STATUS_LABELS[o.paymentStatus]}
                                     </td>
                                     <td className="px-4 py-2.5">
-                                      <Badge tone={orderStatusTone(o.status)}>
+                                      <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
                                         {ORDER_STATUS_LABELS[o.status]}
-                                      </Badge>
+                                      </StatusDot>
                                     </td>
                                     <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
                                       <Money paise={o.totalPaise} />
@@ -1442,9 +1482,9 @@ export function AdminOrdersPage() {
                               </p>
                             </td>
                             <td className="px-4 py-3">
-                              <Badge tone={orderStatusTone(o.status)}>
+                              <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
                                 {ORDER_STATUS_LABELS[o.status]}
-                              </Badge>
+                              </StatusDot>
                             </td>
                             <td className="px-4 py-3 text-right font-semibold tabular-nums">
                               <Money paise={o.totalPaise} />

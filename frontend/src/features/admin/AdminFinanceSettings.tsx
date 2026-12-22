@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, RiLogoutBoxRLine, RiMessage3Line, RiFileList3Line } from '@remixicon/react';
+import { RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, RiLogoutBoxRLine, RiMessage3Line, RiFileList3Line, RiSettings3Line } from '@remixicon/react';
 import {
   PAYMENT_METHOD_LABELS,
   REMINDER_TEMPLATE_KEYS,
@@ -12,19 +12,22 @@ import { invalidateCache } from '@/lib/cache';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import { CustomerQrShareCard } from '@/components/AppInstallCard';
 import { SendLedgerSheet } from '@/components/SendLedgerSheet';
+import { ReceivableShareList } from '@/components/VisualAids';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
-  Badge,
   Button,
   Card,
+  DesktopPageHeader,
   EmptyState,
   Input,
   Money,
+  OdometerText,
   PageHeading,
   PageLoader,
   Select,
   Sheet,
+  StatusDot,
   StepProgress,
   Textarea,
   ToggleSwitch,
@@ -259,7 +262,18 @@ export function AdminPaymentsPage() {
   const totalOutstandingPaise = outstanding.reduce((sum, c) => sum + c.cachedOutstandingPaise, 0);
 
   return (
-    <div className="space-y-3.5 lg:space-y-5">
+    <div className="stagger-page space-y-3.5 lg:space-y-5">
+      <DesktopPageHeader
+        icon={<RiWallet3Line className="h-5 w-5" />}
+        title="Payments & Ledger"
+        countLabel={`${outstanding.length} due · ${payments.length} receipts`}
+        actions={
+          <Button onClick={() => openPayModal()}>
+            <RiWallet3Line className="h-4 w-4" /> Record Payment
+          </Button>
+        }
+      />
+
       <div className="flex items-center justify-between gap-2 lg:hidden">
         <PageHeading className="truncate">Payments &amp; Ledger</PageHeading>
         <Button size="sm" onClick={() => openPayModal()}>
@@ -269,46 +283,46 @@ export function AdminPaymentsPage() {
 
       {/* Mobile Compact 3-Up Summary Strip */}
       <div className="grid grid-cols-3 gap-2 lg:hidden">
-        <div className="fintech-black-card rounded-xl px-2.5 py-2">
+        <div className="fintech-black-card rounded-xl px-2.5 py-2.5">
           <p className="text-[10.5px] font-medium text-white/70">Outstanding</p>
-          <p className="mt-0.5 text-[13.5px] font-semibold text-white tabular-nums">
-            <Money paise={totalOutstandingPaise} compact />
+          <p className="font-display mt-0.5 text-[14px] font-semibold text-white tabular-nums">
+            <Money paise={totalOutstandingPaise} compact animate />
           </p>
         </div>
-        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-2.5 py-2">
+        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-2.5 py-2.5">
           <p className="text-[10.5px] font-medium text-text-secondary">Due Accounts</p>
-          <p className="mt-0.5 text-[13.5px] font-semibold text-text-primary tabular-nums">
-            {outstanding.length}
+          <p className="font-display mt-0.5 text-[14px] font-semibold text-text-primary tabular-nums">
+            <OdometerText value={String(outstanding.length)} />
           </p>
         </div>
-        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-2.5 py-2">
+        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-2.5 py-2.5">
           <p className="text-[10.5px] font-medium text-text-secondary">Receipts</p>
-          <p className="mt-0.5 text-[13.5px] font-semibold text-text-primary tabular-nums">
-            {payments.length}
+          <p className="font-display mt-0.5 text-[14px] font-semibold text-text-primary tabular-nums">
+            <OdometerText value={String(payments.length)} />
           </p>
         </div>
       </div>
 
       {/* Desktop 3-Card Summary Strip */}
-      <div className="hidden grid-cols-3 gap-4 lg:grid">
+      <div className="stagger-grid hidden grid-cols-3 gap-4 lg:grid">
         <div className="fintech-black-card rounded-2xl p-5 shadow-md">
           <p className="text-[12px] font-medium text-white/70">Total Outstanding</p>
-          <p className="mt-2 text-[28px] font-semibold leading-none text-white tabular-nums">
-            <Money paise={totalOutstandingPaise} compact />
+          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-white tabular-nums">
+            <Money paise={totalOutstandingPaise} compact animate />
           </p>
           <p className="mt-2.5 text-[11.5px] text-white/65">Receivables across pending client accounts</p>
         </div>
         <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
           <p className="text-[12px] font-medium text-text-secondary">Accounts With Dues</p>
-          <p className="mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
-            {outstanding.length} Clients
+          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+            <OdometerText value={`${outstanding.length} Clients`} />
           </p>
           <p className="mt-2.5 text-[11.5px] text-text-tertiary">Active receivables queue</p>
         </div>
         <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
           <p className="text-[12px] font-medium text-text-secondary">Recorded Receipts</p>
-          <p className="mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
-            {payments.length} Entries
+          <p className="font-display mt-2 text-[28px] font-semibold leading-none text-text-primary tabular-nums">
+            <OdometerText value={`${payments.length} Entries`} />
           </p>
           <p className="mt-2.5 text-[11.5px] font-medium text-status-lime-text">Auditable ledger</p>
         </div>
@@ -362,25 +376,49 @@ export function AdminPaymentsPage() {
             />
           ) : (
             <>
-              <div className="divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden">
+              {filteredOutstanding.length > 0 && (
+                <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+                  <div className="mb-3 flex items-center justify-between">
+                    <p className="text-[13.5px] font-semibold text-text-primary">Receivable Share</p>
+                    <span className="text-[11.5px] text-text-tertiary">Top accounts</span>
+                  </div>
+                  <ReceivableShareList
+                    items={filteredOutstanding.slice(0, 4).map((c) => ({
+                      id: c._id,
+                      name: c.companyName,
+                      paise: c.cachedOutstandingPaise,
+                    }))}
+                    totalPaise={totalOutstandingPaise}
+                    onSelect={(id) => {
+                      const match = filteredOutstanding.find((c) => c._id === id);
+                      if (match) setLedgerTarget(match);
+                    }}
+                  />
+                </div>
+              )}
+
+              <div className="stagger-grid space-y-2.5 lg:hidden">
                 {filteredOutstanding.map((c) => (
-                  <div key={c._id} className="space-y-2 px-3 py-2.5">
+                  <div
+                    key={c._id}
+                    className="space-y-2.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3 shadow-[var(--fintech-card-shadow)]"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-[13.5px] font-semibold text-text-primary">
                           {c.companyName}
                         </p>
-                        <p className="mt-0.5 truncate text-[11px] text-text-secondary tabular-nums">
+                        <p className="mt-0.5 truncate text-[11.5px] text-text-secondary tabular-nums">
                           {c.name} · Billed <Money paise={c.cachedTotalBilledPaise} compact /> · Paid{' '}
                           <Money paise={c.cachedTotalPaidPaise} compact />
                         </p>
                       </div>
-                      <p className="shrink-0 text-[13.5px] font-semibold text-[#dc2626] dark:text-[#f87171] tabular-nums">
+                      <p className="shrink-0 text-[14px] font-bold text-[#dc2626] dark:text-[#f87171] tabular-nums">
                         <Money paise={c.cachedOutstandingPaise} />
                       </p>
                     </div>
-                    <div className="flex items-center justify-between gap-1.5 border-t border-separator-border pt-2">
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
+                      <div className="flex items-center gap-2">
                         <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
                           Ledger
                         </Button>
@@ -406,7 +444,6 @@ export function AdminPaymentsPage() {
                   <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                     <tr>
                       <th className="px-5 py-3">Customer</th>
-                      <th className="px-5 py-3">Code</th>
                       <th className="px-5 py-3 text-right">Billed</th>
                       <th className="px-5 py-3 text-right">Paid</th>
                       <th className="px-5 py-3 text-right">Outstanding</th>
@@ -422,7 +459,6 @@ export function AdminPaymentsPage() {
                             {c.name} · {c.mobile}
                           </p>
                         </td>
-                        <td className="doc-code px-5 py-3.5 text-text-secondary">{c.customerCode}</td>
                         <td className="px-5 py-3.5 text-right font-medium tabular-nums">
                           <Money paise={c.cachedTotalBilledPaise} />
                         </td>
@@ -550,9 +586,12 @@ export function AdminPaymentsPage() {
                           {new Date(p.paymentDate).toLocaleDateString('en-IN')}
                         </td>
                         <td className="px-5 py-3.5">
-                          <Badge tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}>
-                            {p.isReversed ? 'REVERSED' : p.type}
-                          </Badge>
+                          <StatusDot
+                            tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}
+                            className="text-[12px]"
+                          >
+                            {p.isReversed ? 'Reversed' : p.type.charAt(0) + p.type.slice(1).toLowerCase()}
+                          </StatusDot>
                         </td>
                         <td
                           className={`px-5 py-3.5 text-right font-semibold tabular-nums ${
@@ -925,7 +964,12 @@ export function AdminSettingsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="stagger-page space-y-4">
+      <DesktopPageHeader
+        icon={<RiSettings3Line className="h-5 w-5" />}
+        title="Settings"
+        countLabel="Business details, 2FA, push alerts & QR"
+      />
       <PageHeading className="lg:hidden">Settings</PageHeading>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
