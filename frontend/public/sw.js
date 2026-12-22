@@ -4,7 +4,7 @@
  * falling back to cache/offline.html only when offline.
  */
 
-const SHELL_CACHE = 'ke-shell-v12';
+const SHELL_CACHE = 'ke-shell-v13';
 const STATIC_ASSETS = [
   '/offline.html',
   '/manifest.webmanifest',
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   '/icon-192.png',
   '/icon-512.png',
   '/maskable-icon-512.png',
+  '/badge-mono.png',
   '/logo-light-192.png',
   '/apple-touch-icon.png',
 ];
@@ -77,7 +78,13 @@ self.addEventListener('fetch', (event) => {
 
 /* ─── Web Push Notifications ──────────────────────────────────────────────── */
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Kalaa Enterprise', body: 'You have a new update.', url: '/' };
+  let payload = {
+    title: 'Kalaa Enterprise',
+    body: 'You have a new update.',
+    url: '/',
+    tag: 'kalaa-enterprise',
+    data: {},
+  };
   try {
     if (event.data) {
       payload = { ...payload, ...event.data.json() };
@@ -86,28 +93,50 @@ self.addEventListener('push', (event) => {
     if (event.data) payload.body = event.data.text();
   }
 
+  const tag = payload.tag || payload.data?.notificationId || 'kalaa-enterprise';
+  const targetUrl = payload.url || payload.data?.url || '/';
+
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
       icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      tag: payload.tag || 'kalaa-enterprise',
+      badge: '/badge-mono.png',
+      vibrate: [160, 70, 160],
+      timestamp: Date.now(),
+      tag,
       renotify: true,
-      data: { url: payload.url || '/', ...(payload.data || {}) },
+      data: { url: targetUrl, ...(payload.data || {}) },
     }),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || '/';
+  const targetPath = event.notification.data?.url || '/';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+  const targetPortalPrefix = targetPath.startsWith('/admin')
+    ? '/admin'
+    : targetPath.startsWith('/customer')
+      ? '/customer'
+      : '/';
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       for (const client of clients) {
-        if ('focus' in client) {
-          client.navigate(targetUrl);
-          return client.focus();
+        try {
+          const clientPath = new URL(client.url).pathname;
+          const samePortal =
+            targetPortalPrefix === '/'
+              ? client.url.startsWith(self.location.origin)
+              : clientPath.startsWith(targetPortalPrefix);
+          if (samePortal && 'focus' in client) {
+            if ('navigate' in client) {
+              await client.navigate(targetUrl).catch(() => undefined);
+            }
+            return client.focus();
+          }
+        } catch {
+          // Ignore malformed client URL
         }
       }
       if (self.clients.openWindow) {

@@ -174,3 +174,37 @@ export async function sendTestPushAlert(): Promise<{ sent: number; failed: numbe
     },
   );
 }
+
+/**
+ * Displays a native OS/Android notification via the active Service Worker when permission
+ * is granted, keeping foreground SSE alerts consistent with background Web Push notifications.
+ */
+export async function showLocalAppNotification(params: {
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+}): Promise<boolean> {
+  if (
+    typeof window === 'undefined' ||
+    !('Notification' in window) ||
+    !('serviceWorker' in navigator) ||
+    Notification.permission !== 'granted'
+  ) {
+    return false;
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification(params.title, {
+      body: params.body,
+      icon: '/icon-192.png',
+      badge: '/badge-mono.png',
+      tag: params.tag ?? `kalaa-${Date.now()}`,
+      renotify: false,
+      data: { url: params.url ?? '/' },
+    } as NotificationOptions);
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -416,9 +416,11 @@ export function AdminProductsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Products ({products.length})</h1>
-        <div className="flex gap-2">
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <h1 className="truncate text-[21px] font-semibold tracking-[-0.01em]">
+          Products <span className="text-text-tertiary">({products.length})</span>
+        </h1>
+        <div className="flex shrink-0 gap-1.5">
           <Button variant="secondary" size="sm" onClick={() => setCatOpen(true)}>
             <RiAddLine className="h-4 w-4" /> Category
           </Button>
@@ -1089,8 +1091,8 @@ export function AdminCustomersPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 lg:hidden">
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Customers</h1>
-        <div className="flex gap-2">
+        <h1 className="truncate text-[21px] font-semibold tracking-[-0.01em]">Customers</h1>
+        <div className="flex shrink-0 gap-1.5">
           <Button size="sm" variant="secondary" onClick={() => setQrOpen(true)}>
             <RiQrCodeLine className="h-4 w-4" /> App QR
           </Button>

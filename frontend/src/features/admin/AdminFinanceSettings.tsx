@@ -232,13 +232,10 @@ export function AdminPaymentsPage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 lg:hidden">
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em]">Payments & outstanding</h1>
-        <Button
-          size="sm"
-          onClick={() => openPayModal()}
-        >
-          <RiWallet3Line className="h-4 w-4" /> Record Payment
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <h1 className="truncate text-[21px] font-semibold tracking-[-0.01em]">Payments &amp; ledger</h1>
+        <Button size="sm" onClick={() => openPayModal()}>
+          <RiWallet3Line className="h-4 w-4" /> Record
         </Button>
       </div>
 
@@ -687,6 +684,7 @@ export function AdminSettingsPage() {
   const { user, logout, refreshUser, liveTick, triggerRefresh, toast } = useApp();
   const [saving, setSaving] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
+  const [demoError, setDemoError] = useState('');
   const { data: settingsData, loading } = useCachedQuery<BusinessSettingsDto>(
     'admin:settings',
     () => apiRequest<BusinessSettingsDto>('/api/v1/settings'),
@@ -695,7 +693,11 @@ export function AdminSettingsPage() {
       onError: (err) => toast(err.message, 'error'),
     },
   );
-  const { data: demoStatus, refetch: refetchDemo } = useCachedQuery<{
+  const {
+    data: demoStatus,
+    refetch: refetchDemo,
+    setData: setDemoStatus,
+  } = useCachedQuery<{
     hasDemoData: boolean;
     customers: number;
     products: number;
@@ -703,18 +705,28 @@ export function AdminSettingsPage() {
     demoCredentials: { mobile: string; password: string };
   }>('admin:demo-status', () => apiRequest('/api/v1/settings/demo-status'), {
     refreshToken: liveTick,
+    onError: (err) => setDemoError(err.message),
   });
 
   const handleSeedDemo = async () => {
     setDemoBusy(true);
+    setDemoError('');
     try {
-      await apiRequest('/api/v1/settings/demo-seed', { method: 'POST' });
+      const next = await apiRequest<{
+        hasDemoData: boolean;
+        customers: number;
+        products: number;
+        orders: number;
+        demoCredentials: { mobile: string; password: string };
+      }>('/api/v1/settings/demo-seed', { method: 'POST' });
       invalidateCache();
-      await refetchDemo();
+      setDemoStatus(next);
       void triggerRefresh();
       toast('Sample demo data loaded across Admin & Customer apps', 'success');
     } catch (err) {
-      toast((err as Error).message, 'error');
+      const msg = (err as Error).message || 'Could not load demo data';
+      setDemoError(msg);
+      toast(msg, 'error');
     } finally {
       setDemoBusy(false);
     }
@@ -725,14 +737,24 @@ export function AdminSettingsPage() {
       return;
     }
     setDemoBusy(true);
+    setDemoError('');
     try {
-      await apiRequest('/api/v1/settings/demo-seed', { method: 'DELETE' });
+      const next = await apiRequest<{
+        hasDemoData: boolean;
+        customers: number;
+        products: number;
+        orders: number;
+        demoCredentials: { mobile: string; password: string };
+      }>('/api/v1/settings/demo-seed', { method: 'DELETE' });
       invalidateCache();
+      setDemoStatus(next);
       await refetchDemo();
       void triggerRefresh();
       toast('Demo data cleared', 'info');
     } catch (err) {
-      toast((err as Error).message, 'error');
+      const msg = (err as Error).message || 'Could not clear demo data';
+      setDemoError(msg);
+      toast(msg, 'error');
     } finally {
       setDemoBusy(false);
     }
@@ -840,49 +862,13 @@ export function AdminSettingsPage() {
               </Button>
             </form>
           </Card>
-        </div>
-
-        <div className="space-y-4 lg:col-span-5">
-          <PushOptInCard />
-
-          <CustomerQrShareCard />
 
           <Card className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[15px] font-semibold text-text-primary">Sample Demo Data</p>
-                <p className="mt-0.5 text-[12px] text-text-secondary">
-                  {demoStatus?.hasDemoData
-                    ? `Active: ${demoStatus.customers} demo clients, ${demoStatus.products} products, ${demoStatus.orders} orders`
-                    : 'Load sample clients, products, orders, and ledger entries to preview the app'}
-                </p>
-              </div>
-              {demoStatus?.hasDemoData ? (
-                <Button size="sm" variant="danger" loading={demoBusy} onClick={() => void handleClearDemo()}>
-                  Clear Demo
-                </Button>
-              ) : (
-                <Button size="sm" loading={demoBusy} onClick={() => void handleSeedDemo()}>
-                  Load Demo
-                </Button>
-              )}
-            </div>
-            {demoStatus?.hasDemoData && (
-              <div className="rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-[12px]">
-                <p className="font-semibold text-text-primary">Demo Customer Login</p>
-                <p className="doc-code mt-0.5 text-text-secondary">
-                  Mobile: {demoStatus.demoCredentials.mobile} · Password: {demoStatus.demoCredentials.password}
-                </p>
-              </div>
-            )}
-          </Card>
-
-          <Card className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <RiShieldCheckLine className="h-5 w-5 text-text-primary" />
-                <div>
-                  <p className="text-[15px] font-semibold">Two-Factor Authentication (TOTP)</p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <RiShieldCheckLine className="h-5 w-5 shrink-0 text-text-primary" />
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold">Two-Factor Authentication (TOTP)</p>
                   <p className="text-[12px] text-text-secondary">
                     {user?.twoFactorEnabled ? 'Enabled on your admin account' : 'Optional extra protection'}
                   </p>
@@ -904,12 +890,67 @@ export function AdminSettingsPage() {
                   value={twoFaCode}
                   onChange={(e) => setTwoFaCode(e.target.value)}
                 />
-                <Button size="sm" onClick={enable2FA}>Verify & Enable</Button>
+                <Button size="sm" onClick={enable2FA}>Verify &amp; Enable</Button>
               </div>
             )}
           </Card>
 
           <SessionsCard />
+        </div>
+
+        <div className="space-y-4 lg:col-span-5">
+          <PushOptInCard />
+
+          <CustomerQrShareCard />
+
+          <Card className="space-y-3">
+            <div>
+              <p className="text-[15px] font-semibold text-text-primary">Sample Demo Data</p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-text-secondary">
+                {demoStatus?.hasDemoData
+                  ? `Active: ${demoStatus.customers} demo clients, ${demoStatus.products} products, ${demoStatus.orders} orders`
+                  : 'Load sample clients, products, orders, invoices, and ledger entries to preview both apps.'}
+              </p>
+            </div>
+
+            {demoError && (
+              <div className="rounded-xl bg-status-rose-background px-3 py-2 text-[12px] text-status-rose-text">
+                {demoError}
+              </div>
+            )}
+
+            {demoStatus?.hasDemoData && (
+              <div className="rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-[12px]">
+                <p className="font-semibold text-text-primary">Demo Customer Login</p>
+                <p className="doc-code mt-0.5 text-text-secondary">
+                  Mobile: {demoStatus.demoCredentials.mobile} · Password: {demoStatus.demoCredentials.password}
+                </p>
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              {demoStatus?.hasDemoData ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  className="w-full"
+                  loading={demoBusy}
+                  onClick={() => void handleClearDemo()}
+                >
+                  Clear Demo Data
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  className="w-full"
+                  loading={demoBusy}
+                  onClick={() => void handleSeedDemo()}
+                >
+                  Load Demo Data
+                </Button>
+              )}
+            </div>
+          </Card>
         </div>
       </div>
 

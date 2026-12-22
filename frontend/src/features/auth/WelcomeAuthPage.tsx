@@ -75,9 +75,9 @@ export function WelcomeAuthPage({
   };
 
   return (
-    <div className="min-h-dvh bg-background-full lg:grid lg:grid-cols-2">
+    <div className="min-h-dvh bg-[var(--fintech-canvas)] lg:grid lg:grid-cols-2">
       {/* Desktop Brand Column */}
-      <aside className="hidden border-r border-separator-border bg-background-primary-default p-12 lg:flex lg:flex-col lg:justify-between">
+      <aside className="hidden border-r border-border-default bg-[var(--fintech-surface)] p-12 lg:flex lg:flex-col lg:justify-between">
         <BrandLockup size="md" />
 
         <div className="max-w-md space-y-8">
@@ -161,7 +161,7 @@ export function WelcomeAuthPage({
             </Card>
           ) : (
             <Card className="p-6">
-              <div className="mb-6 grid grid-cols-2 rounded-xl border border-border-default bg-background-secondary-default p-1">
+              <div className="mb-6 grid grid-cols-2 rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -171,7 +171,7 @@ export function WelcomeAuthPage({
                   className={cx(
                     'h-9 rounded-lg text-body-medium transition-colors duration-150 cursor-pointer',
                     mode === 'customer-login'
-                      ? 'bg-background-primary-default text-text-primary shadow-xs'
+                      ? 'bg-[var(--fintech-surface)] text-text-primary shadow-xs'
                       : 'text-text-secondary hover:text-text-primary',
                   )}
                 >
@@ -186,7 +186,7 @@ export function WelcomeAuthPage({
                   className={cx(
                     'h-9 rounded-lg text-body-medium transition-colors duration-150 cursor-pointer',
                     mode === 'register'
-                      ? 'bg-background-primary-default text-text-primary shadow-xs'
+                      ? 'bg-[var(--fintech-surface)] text-text-primary shadow-xs'
                       : 'text-text-secondary hover:text-text-primary',
                   )}
                 >

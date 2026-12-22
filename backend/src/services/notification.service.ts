@@ -115,6 +115,7 @@ export class NotificationService {
             title: params.title,
             body: params.body,
             url: params.url ?? '/admin',
+            tag: doc._id.toString(),
             data: { notificationId: doc._id.toString(), ...(params.data ?? {}) },
           });
         }
@@ -125,7 +126,7 @@ export class NotificationService {
       title: params.title,
       body: params.body,
       category: params.category,
-      data: params.data ?? {},
+      data: { ...(params.data ?? {}), url: params.url ?? '/admin' },
     });
   }
 
@@ -161,15 +162,17 @@ export class NotificationService {
         title: params.title,
         body: params.body,
         url: params.url ?? '/customer',
+        tag: doc._id.toString(),
         data: { notificationId: doc._id.toString(), ...(params.data ?? {}) },
       });
     }
 
     sseHub.emitToCustomer(customerObjId.toString(), params.sseEvent ?? 'notification', params.ssePayload ?? {
+      notificationId: doc._id.toString(),
       title: params.title,
       body: params.body,
       category: params.category,
-      data: params.data ?? {},
+      data: { ...(params.data ?? {}), url: params.url ?? '/customer' },
     });
   }
 

@@ -8,6 +8,7 @@ import {
   setAccessToken,
   setOnSessionExpired,
 } from '../lib/api';
+import { showLocalAppNotification } from '../lib/push';
 import { clearCache } from '../lib/cache';
 
 export interface AuthUser {
@@ -267,20 +268,59 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
 
     const handleEvent = (type: string) => (ev: MessageEvent) => {
-      let data: unknown = null;
+      let data: Record<string, unknown> | null = null;
       try {
-        data = JSON.parse(ev.data);
+        data = JSON.parse(ev.data) as Record<string, unknown>;
       } catch {
-        data = ev.data;
+        data = null;
       }
       setLastLiveEvent({ type, data });
       setLiveTick((t) => t + 1);
+
+      const defaultPortalUrl = user.role === 'SUPER_ADMIN' ? '/admin' : '/customer';
+      const payloadData = (data?.data as Record<string, unknown> | undefined) ?? data ?? undefined;
+      const targetUrl =
+        typeof payloadData?.url === 'string' && payloadData.url.startsWith('/')
+          ? payloadData.url
+          : defaultPortalUrl;
+      const notifTag =
+        typeof data?.notificationId === 'string'
+          ? data.notificationId
+          : typeof payloadData?.notificationId === 'string'
+            ? payloadData.notificationId
+            : `kalaa-sse-${type}`;
+
       if (type === 'order:new') {
         toast('New order received', 'info');
+        void showLocalAppNotification({
+          title: 'New Order Received',
+          body: 'A customer placed a new wholesale order.',
+          url: '/admin/orders',
+          tag: notifTag,
+        });
       } else if (type === 'customer:registered') {
         toast('New customer registration pending approval', 'info');
+        void showLocalAppNotification({
+          title: 'New Customer Registration',
+          body: 'A new customer is waiting for approval.',
+          url: '/admin/customers',
+          tag: notifTag,
+        });
       } else if (type === 'ledger:updated') {
         toast('Account balance updated', 'success');
+        void showLocalAppNotification({
+          title: 'Account Balance Updated',
+          body: 'Your payment or invoice ledger has been updated.',
+          url: '/customer/payments',
+          tag: notifTag,
+        });
+      } else if (type === 'notification' && typeof data?.title === 'string') {
+        void showLocalAppNotification({
+          title: data.title,
+          body: typeof data.body === 'string' ? data.body : 'Tap to open Kalaa Enterprise.',
+          url: targetUrl,
+          tag: notifTag,
+        });
       }
     };
 

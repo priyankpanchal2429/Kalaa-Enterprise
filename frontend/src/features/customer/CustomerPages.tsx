@@ -155,14 +155,13 @@ export function CustomerHomePage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       {/* MOBILE CUSTOMER HOME */}
-      <div className="space-y-4 lg:hidden">
+      <div className="space-y-3.5 lg:hidden">
         {/* Personal Greeting */}
-        <div className="px-0.5 pt-0.5">
-          <p className="text-[12px] font-medium text-text-secondary">{greeting}</p>
-          <h1 className="mt-0.5 truncate text-[21px] font-semibold tracking-tight text-text-primary">
-            {displayName}
+        <div className="px-0.5 leading-tight">
+          <h1 className="truncate text-[20px] font-semibold tracking-tight text-text-primary">
+            {greeting}, {displayName.split(' ')[0]}
           </h1>
-          <p className="truncate text-[12.5px] text-text-secondary">{companyLine}</p>
+          <p className="mt-0.5 truncate text-[12px] text-text-secondary">{companyLine}</p>
         </div>
 
         <InstallAppBanner compact />
