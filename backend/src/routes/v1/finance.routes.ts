@@ -6,6 +6,7 @@ import {
   ledgerAdjustmentSchema,
   recordPaymentSchema,
   reversePaymentSchema,
+  sendLedgerSchema,
   sendReminderSchema,
 } from '@kalaa/shared';
 import {
@@ -21,7 +22,7 @@ import {
   PaymentService,
   ReminderService,
 } from '../../services/finance.service.js';
-import { streamInvoicePdf } from '../../services/pdf.service.js';
+import { streamInvoicePdf, streamLedgerPdf } from '../../services/pdf.service.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { requireRole } from '../../middleware/rbac.js';
 import { validateBody } from '../../middleware/validate.js';
@@ -112,7 +113,16 @@ financeRouter.get(
   }),
 );
 
-/* ─── Invoices (Admin create; Customer downloads own only) ────────────────── */
+financeRouter.get(
+  '/customer/ledger/pdf',
+  requireRole(ROLES.CUSTOMER),
+  asyncHandler(async (req, res) => {
+    const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
+    const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
+    const stmt = await LedgerService.getStatement(req.user!.sub, { fromDate, toDate });
+    streamLedgerPdf(stmt, res);
+  }),
+);
 
 financeRouter.get(
   '/invoices',
@@ -214,6 +224,27 @@ financeRouter.get(
   asyncHandler(async (req, res) => {
     const report = await LedgerService.reconcileCustomerBalance(String(req.params.id));
     res.json({ success: true, data: report });
+  }),
+);
+
+financeRouter.get(
+  '/customers/:id/ledger/pdf',
+  requireRole(ROLES.SUPER_ADMIN),
+  asyncHandler(async (req, res) => {
+    const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
+    const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
+    const stmt = await LedgerService.getStatement(String(req.params.id), { fromDate, toDate });
+    streamLedgerPdf(stmt, res);
+  }),
+);
+
+financeRouter.post(
+  '/customers/:id/ledger/send',
+  requireRole(ROLES.SUPER_ADMIN),
+  validateBody(sendLedgerSchema),
+  asyncHandler(async (req, res) => {
+    const result = await LedgerService.sendStatement(req.user!.sub, String(req.params.id), req.body);
+    res.status(201).json({ success: true, data: result });
   }),
 );
 

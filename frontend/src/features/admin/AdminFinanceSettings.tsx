@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, RiLogoutBoxRLine, RiMessage3Line } from '@remixicon/react';
+import { RiWallet3Line, RiSendPlaneLine, RiArrowGoBackLine, RiShieldCheckLine, RiLogoutBoxRLine, RiMessage3Line, RiFileList3Line } from '@remixicon/react';
 import {
   PAYMENT_METHOD_LABELS,
   REMINDER_TEMPLATE_KEYS,
@@ -11,6 +11,7 @@ import { useCachedQuery } from '@/hooks/use-cached-query';
 import { invalidateCache } from '@/lib/cache';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import { CustomerQrShareCard } from '@/components/AppInstallCard';
+import { SendLedgerSheet } from '@/components/SendLedgerSheet';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -72,6 +73,7 @@ export function AdminPaymentsPage() {
     notes: '',
   });
   const [reminderTarget, setReminderTarget] = useState<OutstandingCustomer | null>(null);
+  const [ledgerTarget, setLedgerTarget] = useState<OutstandingCustomer | null>(null);
   const [tplKey, setTplKey] = useState<ReminderTemplateKey>('FRIENDLY');
   const [customMsg, setCustomMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -335,8 +337,11 @@ export function AdminPaymentsPage() {
                       >
                         Record Payment
                       </Button>
+                      <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
+                        <RiFileList3Line className="h-3.5 w-3.5" /> Send Ledger
+                      </Button>
                       <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
-                        <RiSendPlaneLine className="h-3.5 w-3.5" /> Send Reminder
+                        <RiSendPlaneLine className="h-3.5 w-3.5" /> Remind
                       </Button>
                     </div>
                   </Card>
@@ -383,6 +388,9 @@ export function AdminPaymentsPage() {
                               }
                             >
                               Record Payment
+                            </Button>
+                            <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
+                              <RiFileList3Line className="h-3.5 w-3.5" /> Ledger
                             </Button>
                             <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
                               <RiSendPlaneLine className="h-3.5 w-3.5" /> Remind
@@ -664,6 +672,8 @@ export function AdminPaymentsPage() {
           </div>
         </div>
       </Sheet>
+
+      <SendLedgerSheet target={ledgerTarget} onClose={() => setLedgerTarget(null)} />
     </div>
   );
 }

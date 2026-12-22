@@ -116,6 +116,135 @@ export class LedgerService {
       entryCount: entries.length,
     };
   }
+
+  /** Fetch customer ledger statement + summary, optionally filtered by inclusive YYYY-MM-DD dates. */
+  static async getStatement(
+    customerId: string,
+    opts: { fromDate?: string; toDate?: string } = {},
+  ) {
+    if (!Types.ObjectId.isValid(customerId)) {
+      throw AppError.badRequest('Invalid customer ID');
+    }
+    const customer = await CustomerModel.findById(customerId)
+      .select(
+        'customerCode name companyName mobile address gstNumber cachedTotalBilledPaise cachedTotalPaidPaise cachedOutstandingPaise lastPaymentAt',
+      )
+      .lean();
+    if (!customer) throw AppError.notFound('Customer not found');
+
+    const query: Record<string, unknown> = { customerId: customer._id };
+    if (opts.fromDate || opts.toDate) {
+      const range: Record<string, Date> = {};
+      if (opts.fromDate) range.$gte = new Date(`${opts.fromDate}T00:00:00.000Z`);
+      if (opts.toDate) range.$lte = new Date(`${opts.toDate}T23:59:59.999Z`);
+      query.entryDate = range;
+    }
+
+    const [entries, settings] = await Promise.all([
+      CustomerLedgerModel.find(query).sort({ entryDate: 1, createdAt: 1 }).limit(500).lean(),
+      SettingsService.getGlobal(),
+    ]);
+
+    return {
+      seller: {
+        companyName: settings.companyName,
+        address: settings.address,
+        mobile: settings.mobile,
+        gstNumber: settings.gstNumber,
+      },
+      customer,
+      entries,
+      dateRange: { fromDate: opts.fromDate, toDate: opts.toDate },
+      summary: {
+        totalBilledPaise: customer.cachedTotalBilledPaise,
+        totalPaidPaise: customer.cachedTotalPaidPaise,
+        outstandingPaise: customer.cachedOutstandingPaise,
+        entryCount: entries.length,
+      },
+    };
+  }
+
+  /** Send an account ledger statement alert (In-App + Push, or WhatsApp link) and audit it. */
+  static async sendStatement(
+    adminId: string,
+    customerId: string,
+    input: { fromDate?: string; toDate?: string; note?: string; channel?: 'IN_APP' | 'WHATSAPP' },
+  ) {
+    const stmt = await this.getStatement(customerId, {
+      fromDate: input.fromDate,
+      toDate: input.toDate,
+    });
+
+    const { customer, entries, summary, seller } = stmt;
+    const periodLabel =
+      input.fromDate || input.toDate
+        ? `${input.fromDate || 'Start'} to ${input.toDate || 'Today'}`
+        : 'All transactions';
+
+    const recentLines = entries
+      .slice(-5)
+      .map((e) => {
+        const dateStr = new Date(e.entryDate).toLocaleDateString('en-IN');
+        const amt = e.debitPaise > 0 ? `+${formatINR(e.debitPaise)}` : `-${formatINR(e.creditPaise)}`;
+        return `• ${dateStr} | ${e.refNumber}: ${amt} (Bal ${formatINR(e.runningBalancePaise)})`;
+      })
+      .join('\n');
+
+    const parts = [
+      `*${seller.companyName} — Account Ledger Statement*`,
+      `Customer: ${customer.companyName} (${customer.customerCode})`,
+      `Period: ${periodLabel}`,
+      ``,
+      `Total Billed: ${formatINR(summary.totalBilledPaise)}`,
+      `Total Paid: ${formatINR(summary.totalPaidPaise)}`,
+      `Outstanding Balance: ${formatINR(Math.max(0, summary.outstandingPaise))}`,
+    ];
+    if (recentLines) {
+      parts.push('', `Recent Entries (${entries.length} total):`, recentLines);
+    }
+    if (input.note?.trim()) {
+      parts.push('', `Note: ${input.note.trim()}`);
+    }
+    parts.push('', 'View full statement & download PDF in your Kalaa Enterprise app.');
+    const message = parts.join('\n');
+
+    const channel = input.channel === 'WHATSAPP' ? 'WHATSAPP' : 'IN_APP';
+    const notifBody = `Billed: ${formatINR(summary.totalBilledPaise)} · Paid: ${formatINR(summary.totalPaidPaise)} · Due: ${formatINR(Math.max(0, summary.outstandingPaise))}${input.note?.trim() ? ` — ${input.note.trim()}` : ''}`;
+
+    await NotificationService.notifyCustomer({
+      customerId: customer._id,
+      category: 'SYSTEM',
+      title: `Ledger Statement — ${seller.companyName}`,
+      body: notifBody,
+      url: '/customer/payments',
+      channel,
+      sentBy: adminId,
+      data: {
+        type: 'LEDGER_STATEMENT',
+        outstandingPaise: String(summary.outstandingPaise),
+      },
+    });
+
+    await AuditService.log({
+      actorType: 'ADMIN',
+      actorId: adminId,
+      action: 'LEDGER_SENT',
+      targetModel: 'Customer',
+      targetId: customer._id.toString(),
+      metadata: {
+        channel,
+        fromDate: input.fromDate,
+        toDate: input.toDate,
+        entryCount: entries.length,
+      },
+    });
+
+    const waPhone = customer.mobile.replace(/\D/g, '');
+    const normalizedPhone = waPhone.length === 10 ? `91${waPhone}` : waPhone;
+    const whatsappUrl = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
+
+    return { message, whatsappUrl, summary };
+  }
 }
 
 export class InvoiceService {

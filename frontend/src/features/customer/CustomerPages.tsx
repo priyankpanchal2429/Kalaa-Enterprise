@@ -1386,7 +1386,18 @@ export function CustomerPaymentsPage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <h1 className="px-1 text-[22px] font-bold lg:hidden">My Account & Ledger</h1>
+      <div className="flex items-center justify-between gap-2 px-1 lg:hidden">
+        <h1 className="text-[21px] font-bold">My Account &amp; Ledger</h1>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() =>
+            downloadAuthorizedFile('/api/v1/finance/customer/ledger/pdf', 'Kalaa-Ledger-Statement.pdf')
+          }
+        >
+          <RiDownloadLine className="h-3.5 w-3.5" /> Statement PDF
+        </Button>
+      </div>
       <Card className="p-5 lg:hidden">
         <div className="grid grid-cols-3 gap-3 text-center">
           <div>
@@ -1507,7 +1518,19 @@ export function CustomerPaymentsPage() {
 
         {/* Transaction Ledger */}
         <div className="space-y-2.5 lg:col-span-7">
-          <h2 className="px-1 text-[17px] font-semibold lg:text-[15px]">Transaction History</h2>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="text-[17px] font-semibold lg:text-[15px]">Transaction History</h2>
+            <Button
+              size="sm"
+              variant="secondary"
+              className="hidden lg:inline-flex"
+              onClick={() =>
+                downloadAuthorizedFile('/api/v1/finance/customer/ledger/pdf', 'Kalaa-Ledger-Statement.pdf')
+              }
+            >
+              <RiDownloadLine className="h-3.5 w-3.5" /> Statement PDF
+            </Button>
+          </div>
           {data.ledger.length === 0 ? (
             <Card>
               <p className="text-center text-[14px] text-text-secondary">No transactions yet.</p>

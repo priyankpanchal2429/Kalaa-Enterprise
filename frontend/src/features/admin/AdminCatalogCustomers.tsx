@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine, RiDeleteBinLine, RiQrCodeLine } from '@remixicon/react';
+import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine, RiDeleteBinLine, RiFileList3Line, RiQrCodeLine } from '@remixicon/react';
 import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import { CustomerQrShareCard } from '@/components/AppInstallCard';
+import { SendLedgerSheet } from '@/components/SendLedgerSheet';
 import { apiRequest } from '../../lib/api';
 import { useApp } from '../../contexts/AppContext';
 import {
@@ -935,6 +936,7 @@ export function AdminCustomersPage() {
   const [custStep, setCustStep] = useState(0);
   const [custError, setCustError] = useState('');
   const [qrOpen, setQrOpen] = useState(false);
+  const [ledgerTarget, setLedgerTarget] = useState<CustomerRow | null>(null);
   const [resetTarget, setResetTarget] = useState<CustomerRow | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<CustomerRow | null>(null);
   const [customerSessions, setCustomerSessions] = useState<
@@ -1190,6 +1192,9 @@ export function AdminCustomersPage() {
                         Reactivate
                       </Button>
                     )}
+                    <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
+                      <RiFileList3Line className="h-3.5 w-3.5" /> Ledger
+                    </Button>
                     <Button size="sm" variant="secondary" onClick={() => setResetTarget(c)}>
                       <RiKey2Line className="h-3.5 w-3.5" /> Reset
                     </Button>
@@ -1268,6 +1273,9 @@ export function AdminCustomersPage() {
                               Reactivate
                             </Button>
                           )}
+                          <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
+                            <RiFileList3Line className="h-3.5 w-3.5" /> Ledger
+                          </Button>
                           <Button size="sm" variant="secondary" onClick={() => setResetTarget(c)}>
                             <RiKey2Line className="h-3.5 w-3.5" /> Reset
                           </Button>
@@ -1355,6 +1363,8 @@ export function AdminCustomersPage() {
       <Sheet open={qrOpen} onClose={() => setQrOpen(false)} title="Share Customer App">
         <CustomerQrShareCard />
       </Sheet>
+
+      <SendLedgerSheet target={ledgerTarget} onClose={() => setLedgerTarget(null)} />
 
       <Sheet open={Boolean(resetTarget)} onClose={() => setResetTarget(null)} title={`Reset Password — ${resetTarget?.name}`}>
         <form onSubmit={handleResetPwd} className="space-y-3">

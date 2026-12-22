@@ -255,6 +255,13 @@ export const sendReminderSchema = z.object({
   sendWhatsAppLog: z.boolean().optional().default(false),
 });
 
+export const sendLedgerSchema = z.object({
+  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  note: z.string().trim().max(500).optional().default(''),
+  channel: z.enum(['IN_APP', 'WHATSAPP']).optional().default('IN_APP'),
+});
+
 export const pushSubscriptionSchema = z.object({
   endpoint: z.string().url().max(2048),
   keys: z.object({
