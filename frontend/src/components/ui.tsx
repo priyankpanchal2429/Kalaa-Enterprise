@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Switch as AriaSwitch } from 'react-aria-components';
+import { parseDate, type CalendarDate } from '@internationalized/date';
 import {
   RiArrowDownSLine,
   RiArrowLeftLine,
@@ -13,6 +14,7 @@ import {
 import { formatINR } from '@kalaa/shared';
 import { Button as BoardButton } from '@/components/base/buttons/button';
 import { Chip, type ChipColor } from '@/components/base/badges/chip';
+import { DatePicker } from '@/components/base/date-picker/date-picker';
 import { Skeleton } from '@/components/base/skeleton/skeleton';
 import { Spinner } from '@/components/base/spinner/spinner';
 import { ScrollFade, useScrollFade } from '@/components/foundations/scroll-fade/scroll-fade';
@@ -232,6 +234,94 @@ export function formatDateShort(raw: string | undefined | null): string {
   });
 }
 
+function toCalendarDateSafe(raw: string): CalendarDate | null {
+  const trimmed = raw.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  try {
+    return parseDate(trimmed);
+  } catch {
+    return null;
+  }
+}
+
+function DateInputField({
+  label,
+  error,
+  className = '',
+  value,
+  placeholder,
+  onChange,
+  disabled,
+  min,
+  max,
+  id,
+  'aria-label': ariaLabel,
+}: React.InputHTMLAttributes<HTMLInputElement> & { label?: string; error?: string }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const strVal = typeof value === 'string' ? value : '';
+  const formatted = formatDateShort(strVal);
+  const calendarValue = toCalendarDateSafe(strVal);
+  const minValue = typeof min === 'string' ? toCalendarDateSafe(min) ?? undefined : undefined;
+  const maxValue = typeof max === 'string' ? toCalendarDateSafe(max) ?? undefined : undefined;
+
+  return (
+    <div className="block w-full min-w-0">
+      {label && (
+        <span className="mb-1.5 block truncate text-footnote-medium text-text-secondary">
+          {label}
+        </span>
+      )}
+      <button
+        ref={triggerRef}
+        id={id}
+        type="button"
+        disabled={disabled}
+        aria-label={ariaLabel || label || 'Select date'}
+        aria-expanded={open}
+        onClick={() => {
+          if (!disabled) setOpen((prev) => !prev);
+        }}
+        className={cx(
+          'relative flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular transition-colors duration-150 outline-none focus-visible:border-border-focus focus-visible:ring-2 focus-visible:ring-border-focus-ring/25 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55',
+          error ? 'border-status-rose-text' : 'border-border-default hover:border-border-strong',
+          className,
+        )}
+      >
+        <span
+          className={cx(
+            'truncate tabular-nums',
+            formatted ? 'text-text-primary font-medium' : 'text-text-placeholder',
+          )}
+        >
+          {formatted || placeholder || 'Select date'}
+        </span>
+        <RiCalendarLine className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
+      </button>
+      <DatePicker
+        triggerRef={triggerRef}
+        isOpen={open}
+        onOpenChange={setOpen}
+        value={calendarValue}
+        minValue={minValue}
+        maxValue={maxValue}
+        isDisabled={disabled}
+        aria-label={ariaLabel || label || 'Select date'}
+        onChange={(nextDate) => {
+          if (!onChange) return;
+          const nextValue = nextDate ? nextDate.toString() : '';
+          const synthetic = {
+            target: { value: nextValue },
+            currentTarget: { value: nextValue },
+          } as unknown as React.ChangeEvent<HTMLInputElement>;
+          onChange(synthetic);
+        }}
+      />
+      {error && <span className="mt-1 block text-caption-1-regular text-status-rose-text">{error}</span>}
+    </div>
+  );
+}
+
 export function Input({
   label,
   error,
@@ -242,40 +332,15 @@ export function Input({
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string; error?: string }) {
   if (type === 'date') {
-    const strVal = typeof value === 'string' ? value : '';
-    const formatted = formatDateShort(strVal);
     return (
-      <label className="block w-full min-w-0">
-        {label && (
-          <span className="mb-1.5 block truncate text-footnote-medium text-text-secondary">
-            {label}
-          </span>
-        )}
-        <div
-          className={cx(
-            'relative flex min-h-[40px] w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-[var(--fintech-surface-soft)] px-3 text-body-regular transition-colors duration-150 focus-within:border-border-focus focus-within:ring-2 focus-within:ring-border-focus-ring/25',
-            error ? 'border-status-rose-text' : 'border-border-default',
-            className,
-          )}
-        >
-          <span
-            className={cx(
-              'truncate tabular-nums',
-              formatted ? 'text-text-primary font-medium' : 'text-text-placeholder',
-            )}
-          >
-            {formatted || placeholder || 'Select date'}
-          </span>
-          <RiCalendarLine className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
-          <input
-            type="date"
-            value={value}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [color-scheme:light] dark:[color-scheme:dark]"
-            {...props}
-          />
-        </div>
-        {error && <span className="mt-1 block text-caption-1-regular text-status-rose-text">{error}</span>}
-      </label>
+      <DateInputField
+        label={label}
+        error={error}
+        className={className}
+        value={value}
+        placeholder={placeholder}
+        {...props}
+      />
     );
   }
 
