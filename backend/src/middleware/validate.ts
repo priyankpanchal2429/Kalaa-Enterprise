@@ -6,9 +6,11 @@ export function validateBody<T>(schema: ZodSchema<T>) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issue?.path?.length ? `${issue.path.join('.')}: ` : '';
       return next(
         AppError.badRequest(
-          parsed.error.issues[0]?.message ?? 'Invalid request data',
+          issue ? `${field}${issue.message}` : 'Invalid request data',
           parsed.error.flatten().fieldErrors,
           'VALIDATION_ERROR',
         ),

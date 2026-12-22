@@ -388,11 +388,15 @@ export function Sheet({
   open,
   onClose,
   title,
+  size = 'md',
+  footer,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  size?: 'md' | 'lg';
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   if (!open) return null;
@@ -404,12 +408,16 @@ export function Sheet({
         aria-hidden="true"
       />
       <div
-        className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl sm:rounded-3xl border border-border-default bg-[var(--fintech-surface)] shadow-2xl pb-safe"
+        className={cx(
+          'relative z-10 flex max-h-[90dvh] w-full flex-col rounded-t-3xl border border-border-default bg-[var(--fintech-surface)] shadow-2xl sm:rounded-3xl',
+          size === 'lg' ? 'max-w-2xl' : 'max-w-lg',
+          !footer && 'pb-safe',
+        )}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
-        <div className="flex items-center justify-between border-b border-separator-border px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-separator-border px-5 py-4">
           <h2 className="text-headline-semibold text-text-primary">{title}</h2>
           <button
             onClick={onClose}
@@ -419,7 +427,12 @@ export function Sheet({
             <RiCloseLine className="h-4.5 w-4.5" />
           </button>
         </div>
-        <div className="smooth-scroll overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && (
+          <div className="pb-safe shrink-0 border-t border-separator-border bg-[var(--fintech-surface)] px-5 py-3.5 sm:rounded-b-3xl">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

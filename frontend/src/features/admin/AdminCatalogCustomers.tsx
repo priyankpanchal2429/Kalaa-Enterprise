@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine } from '@remixicon/react';
+import { useEffect, useState } from 'react';
+import { RiAddLine, RiBox3Line, RiGroupLine, RiUpload2Line, RiKey2Line, RiArchiveLine, RiCheckLine, RiCloseLine, RiComputerLine, RiDeleteBinLine } from '@remixicon/react';
 import { PRODUCT_UNITS, rupeesToPaise, type ProductUnit } from '@kalaa/shared';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
@@ -44,14 +44,54 @@ interface Product {
   images: Array<{ url: string; publicId: string }>;
 }
 
+function QueuedImagePreview({
+  file,
+  onRemove,
+}: {
+  file: File;
+  onRemove: () => void;
+}) {
+  const [src, setSrc] = useState('');
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  return (
+    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border-default bg-[var(--fintech-surface-soft)]">
+      {src && <img src={src} alt={file.name} className="h-full w-full object-cover" />}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${file.name}`}
+        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white cursor-pointer"
+      >
+        <RiCloseLine className="h-3 w-3" />
+      </button>
+    </div>
+  );
+}
+
+const PRODUCT_FORM_ID = 'admin-product-form';
+
 export function AdminProductsPage() {
   const { liveTick, toast } = useApp();
   const [catOpen, setCatOpen] = useState(false);
   const [catName, setCatName] = useState('');
+  const [catError, setCatError] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [prodOpen, setProdOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingImages, setEditingImages] = useState<Array<{ url: string; publicId: string }>>([]);
+  const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
+  const [inlineCatOpen, setInlineCatOpen] = useState(false);
+  const [inlineCatName, setInlineCatName] = useState('');
+  const [creatingCat, setCreatingCat] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
@@ -61,8 +101,8 @@ export function AdminProductsPage() {
     brand: '',
     size: '',
     description: '',
-    sellingRupees: '0',
-    wholesaleRupees: '0',
+    sellingRupees: '',
+    wholesaleRupees: '',
     unit: 'Boxes' as ProductUnit,
     stockQty: '0',
     minOrderQty: '1',
@@ -91,6 +131,11 @@ export function AdminProductsPage() {
 
   const openNewProduct = () => {
     setEditingId(null);
+    setEditingImages([]);
+    setQueuedFiles([]);
+    setFormError('');
+    setInlineCatOpen(categories.length === 0);
+    setInlineCatName('');
     setForm({
       name: '',
       categoryId: categories[0]?._id ?? '',
@@ -98,8 +143,8 @@ export function AdminProductsPage() {
       brand: '',
       size: '',
       description: '',
-      sellingRupees: '0',
-      wholesaleRupees: '0',
+      sellingRupees: '',
+      wholesaleRupees: '',
       unit: 'Boxes',
       stockQty: '0',
       minOrderQty: '1',
@@ -111,6 +156,11 @@ export function AdminProductsPage() {
 
   const openEditProduct = (p: Product) => {
     setEditingId(p._id);
+    setEditingImages(p.images ?? []);
+    setQueuedFiles([]);
+    setFormError('');
+    setInlineCatOpen(false);
+    setInlineCatName('');
     const catId = typeof p.categoryId === 'string' ? p.categoryId : p.categoryId?._id ?? '';
     setForm({
       name: p.name,
@@ -132,38 +182,139 @@ export function AdminProductsPage() {
 
   const saveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = catName.trim();
+    if (trimmed.length < 2) {
+      setCatError('Category name must be at least 2 characters');
+      return;
+    }
+    setCatError('');
     setSaving(true);
     try {
       await apiRequest('/api/v1/catalog/categories', {
         method: 'POST',
-        body: JSON.stringify({ name: catName }),
+        body: JSON.stringify({ name: trimmed }),
       });
       setCatName('');
       setCatOpen(false);
       toast('Category added', 'success');
-      load();
+      await load();
     } catch (err) {
-      toast((err as Error).message, 'error');
+      setCatError((err as Error).message);
     } finally {
       setSaving(false);
     }
   };
 
+  const createInlineCategory = async () => {
+    const trimmed = inlineCatName.trim();
+    if (trimmed.length < 2) {
+      setFormError('New category name must be at least 2 characters');
+      return;
+    }
+    setFormError('');
+    setCreatingCat(true);
+    try {
+      const created = await apiRequest<Category>('/api/v1/catalog/categories', {
+        method: 'POST',
+        body: JSON.stringify({ name: trimmed }),
+      });
+      setInlineCatName('');
+      setInlineCatOpen(false);
+      setForm((prev) => ({ ...prev, categoryId: created._id }));
+      toast('Category added', 'success');
+      await load();
+    } catch (err) {
+      setFormError((err as Error).message);
+    } finally {
+      setCreatingCat(false);
+    }
+  };
+
+  const uploadImages = async (
+    productId: string,
+    files: FileList | File[] | null,
+    syncEditing = false,
+  ) => {
+    const fileArray = files ? Array.from(files) : [];
+    if (fileArray.length === 0) return;
+    setUploadingId(productId);
+    const fd = new FormData();
+    fileArray.forEach((f) => fd.append('images', f));
+    try {
+      const updatedImages = await apiRequest<Array<{ url: string; publicId: string }>>(
+        `/api/v1/catalog/products/${productId}/images`,
+        {
+          method: 'POST',
+          body: fd,
+        },
+      );
+      if (syncEditing) setEditingImages(updatedImages);
+      toast('Images uploaded', 'success');
+      await load();
+    } catch (err) {
+      const msg = (err as Error).message;
+      if (syncEditing) setFormError(msg);
+      toast(msg, 'error');
+    } finally {
+      setUploadingId(null);
+    }
+  };
+
+  const removeProductImage = async (productId: string, publicId: string) => {
+    setUploadingId(productId);
+    try {
+      const updatedImages = await apiRequest<Array<{ url: string; publicId: string }>>(
+        `/api/v1/catalog/products/${productId}/images/${encodeURIComponent(publicId)}`,
+        { method: 'DELETE' },
+      );
+      setEditingImages(updatedImages);
+      toast('Image removed', 'info');
+      await load();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setUploadingId(null);
+    }
+  };
+
   const saveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
+
+    const trimmedName = form.name.trim();
+    const trimmedSku = form.sku.trim();
+    if (trimmedName.length < 2) {
+      setFormError('Product name must be at least 2 characters');
+      return;
+    }
+    if (!form.categoryId) {
+      setFormError('Select or create a category first');
+      return;
+    }
+    if (trimmedSku.length < 2) {
+      setFormError('SKU / Code must be at least 2 characters');
+      return;
+    }
+    const wholesaleVal = Number(form.wholesaleRupees || 0);
+    const sellingVal = Number(form.sellingRupees || 0);
+    if (!Number.isFinite(wholesaleVal) || wholesaleVal < 0 || !Number.isFinite(sellingVal) || sellingVal < 0) {
+      setFormError('Enter valid non-negative wholesale and selling prices');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
-        name: form.name,
+        name: trimmedName,
         categoryId: form.categoryId,
-        sku: form.sku,
-        brand: form.brand,
-        size: form.size,
-        description: form.description,
-        sellingPricePaise: rupeesToPaise(Number(form.sellingRupees) || 0),
-        wholesalePricePaise: rupeesToPaise(Number(form.wholesaleRupees) || 0),
+        sku: trimmedSku,
+        brand: form.brand.trim(),
+        size: form.size.trim(),
+        description: form.description.trim(),
+        sellingPricePaise: rupeesToPaise(sellingVal),
+        wholesalePricePaise: rupeesToPaise(wholesaleVal),
         unit: form.unit,
-        stockQty: Number(form.stockQty) || 0,
+        stockQty: Math.max(0, Number(form.stockQty) || 0),
         minOrderQty: Math.max(1, Number(form.minOrderQty) || 1),
         isAvailable: form.isAvailable,
         isActive: form.isActive,
@@ -175,42 +326,33 @@ export function AdminProductsPage() {
         });
         toast('Product updated', 'success');
       } else {
-        await apiRequest('/api/v1/catalog/products', {
+        const created = await apiRequest<Product>('/api/v1/catalog/products', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
         toast('Product created', 'success');
+        if (queuedFiles.length > 0 && created?._id) {
+          await uploadImages(created._id, queuedFiles);
+        }
       }
+      setQueuedFiles([]);
       setProdOpen(false);
-      load();
+      await load();
     } catch (err) {
-      toast((err as Error).message, 'error');
+      setFormError((err as Error).message);
     } finally {
       setSaving(false);
     }
   };
 
-  const uploadImages = async (productId: string, files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const fd = new FormData();
-    Array.from(files).forEach((f) => fd.append('images', f));
-    try {
-      await apiRequest(`/api/v1/catalog/products/${productId}/images`, {
-        method: 'POST',
-        body: fd,
-      });
-      toast('Images uploaded', 'success');
-      load();
-    } catch (err) {
-      toast((err as Error).message, 'error');
+  const archiveProduct = async (p: Product) => {
+    if (!window.confirm(`Archive "${p.name}"? Customers will no longer see it in the catalogue.`)) {
+      return;
     }
-  };
-
-  const archiveProduct = async (id: string) => {
     try {
-      await apiRequest(`/api/v1/catalog/products/${id}`, { method: 'DELETE' });
+      await apiRequest(`/api/v1/catalog/products/${p._id}`, { method: 'DELETE' });
       toast('Product archived', 'info');
-      load();
+      await load();
     } catch (err) {
       toast((err as Error).message, 'error');
     }
@@ -320,18 +462,32 @@ export function AdminProductsPage() {
                 <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
                   Edit
                 </Button>
-                <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--fintech-surface-soft)] px-3.5 text-[13px] font-medium text-text-primary transition-opacity hover:opacity-85 lg:rounded-[8px]">
-                  <RiUpload2Line className="h-3.5 w-3.5" /> Photo
+                <label
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--fintech-surface-soft)] px-3.5 text-[13px] font-medium text-text-primary transition-opacity hover:opacity-85 lg:rounded-[8px] ${
+                    uploadingId === p._id ? 'pointer-events-none opacity-55' : 'cursor-pointer'
+                  }`}
+                >
+                  <RiUpload2Line className="h-3.5 w-3.5" />
+                  <span>{uploadingId === p._id ? 'Uploading...' : 'Photo'}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     multiple
+                    disabled={uploadingId === p._id}
                     className="hidden"
-                    onChange={(e) => uploadImages(p._id, e.target.files)}
+                    onChange={(e) => {
+                      void uploadImages(p._id, e.target.files);
+                      e.target.value = '';
+                    }}
                   />
                 </label>
                 {p.isActive && (
-                  <Button size="sm" variant="danger" onClick={() => archiveProduct(p._id)}>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    aria-label={`Archive ${p.name}`}
+                    onClick={() => archiveProduct(p)}
+                  >
                     <RiArchiveLine className="h-3.5 w-3.5" />
                   </Button>
                 )}
@@ -341,13 +497,31 @@ export function AdminProductsPage() {
         </div>
       )}
 
-      <Sheet open={catOpen} onClose={() => setCatOpen(false)} title="Add Category">
+      <Sheet
+        open={catOpen}
+        onClose={() => {
+          setCatOpen(false);
+          setCatError('');
+        }}
+        title="Add Category"
+      >
         <form onSubmit={saveCategory} className="space-y-4">
+          {catError && (
+            <div
+              role="alert"
+              className="rounded-xl bg-status-rose-background px-3.5 py-2.5 text-[13px] font-medium text-status-rose-text"
+            >
+              {catError}
+            </div>
+          )}
           <Input
             label="Category Name"
             placeholder="e.g. Solvent Cement"
             value={catName}
-            onChange={(e) => setCatName(e.target.value)}
+            onChange={(e) => {
+              setCatName(e.target.value);
+              if (catError) setCatError('');
+            }}
             required
           />
           <Button type="submit" loading={saving} className="w-full">
@@ -360,36 +534,266 @@ export function AdminProductsPage() {
         open={prodOpen}
         onClose={() => setProdOpen(false)}
         title={editingId ? 'Edit Product' : 'Add Product'}
+        size="lg"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setProdOpen(false)}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form={PRODUCT_FORM_ID}
+              loading={saving}
+              className="flex-1 sm:flex-none sm:min-w-[160px]"
+            >
+              {editingId ? 'Save Changes' : 'Create Product'}
+            </Button>
+          </div>
+        }
       >
-        <form onSubmit={saveProduct} className="space-y-3.5">
-          <Input label="Product Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <Select label="Category" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} required>
-            <option value="">Select category</option>
-            {categories.map((c) => (
-              <option key={c._id} value={c._id}>{c.name}</option>
-            ))}
-          </Select>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="SKU / Code" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} required />
-            <Select label="Unit" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value as ProductUnit })}>
+        <form id={PRODUCT_FORM_ID} onSubmit={saveProduct} noValidate className="space-y-4">
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-xl bg-status-rose-background px-3.5 py-2.5 text-[13px] font-medium text-status-rose-text"
+            >
+              {formError}
+            </div>
+          )}
+
+          <Input
+            label="Product Name"
+            placeholder="e.g. Heavy Duty Brass Valve 2 inch"
+            value={form.name}
+            onChange={(e) => {
+              setForm({ ...form, name: e.target.value });
+              if (formError) setFormError('');
+            }}
+            required
+          />
+
+          <div className="space-y-2">
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <Select
+                  label="Category"
+                  value={form.categoryId}
+                  onChange={(e) => {
+                    setForm({ ...form, categoryId: e.target.value });
+                    if (formError) setFormError('');
+                  }}
+                  required
+                >
+                  <option value="">
+                    {categories.length === 0 ? 'No categories yet — add one' : 'Select category'}
+                  </option>
+                  {categories.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-[40px] shrink-0"
+                onClick={() => setInlineCatOpen((v) => !v)}
+              >
+                <RiAddLine className="h-4 w-4" /> New Category
+              </Button>
+            </div>
+
+            {inlineCatOpen && (
+              <div className="flex items-center gap-2 rounded-xl bg-[var(--fintech-surface-soft)] p-2.5">
+                <input
+                  type="text"
+                  placeholder="Enter new category name..."
+                  value={inlineCatName}
+                  onChange={(e) => setInlineCatName(e.target.value)}
+                  className="h-9 flex-1 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] text-text-primary outline-none focus:border-border-focus"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={creatingCat}
+                  onClick={() => void createInlineCategory()}
+                >
+                  Add
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="SKU / Code"
+              placeholder="e.g. KE-VLV-200"
+              value={form.sku}
+              onChange={(e) => {
+                setForm({ ...form, sku: e.target.value });
+                if (formError) setFormError('');
+              }}
+              required
+            />
+            <Select
+              label="Unit"
+              value={form.unit}
+              onChange={(e) => setForm({ ...form, unit: e.target.value as ProductUnit })}
+            >
               {PRODUCT_UNITS.map((u) => (
-                <option key={u} value={u}>{u}</option>
+                <option key={u} value={u}>
+                  {u}
+                </option>
               ))}
             </Select>
           </div>
+
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Wholesale Price (₹)" type="number" step="0.01" min={0} value={form.wholesaleRupees} onChange={(e) => setForm({ ...form, wholesaleRupees: e.target.value })} required />
-            <Input label="Selling Price (₹)" type="number" step="0.01" min={0} value={form.sellingRupees} onChange={(e) => setForm({ ...form, sellingRupees: e.target.value })} required />
+            <Input
+              label="Wholesale Price (₹)"
+              type="number"
+              step="0.01"
+              min={0}
+              placeholder="0.00"
+              value={form.wholesaleRupees}
+              onChange={(e) => setForm({ ...form, wholesaleRupees: e.target.value })}
+              required
+            />
+            <Input
+              label="Selling / MRP Price (₹)"
+              type="number"
+              step="0.01"
+              min={0}
+              placeholder="0.00"
+              value={form.sellingRupees}
+              onChange={(e) => setForm({ ...form, sellingRupees: e.target.value })}
+              required
+            />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Stock Qty" type="number" min={0} value={form.stockQty} onChange={(e) => setForm({ ...form, stockQty: e.target.value })} />
-            <Input label="Min Order Qty" type="number" min={1} value={form.minOrderQty} onChange={(e) => setForm({ ...form, minOrderQty: e.target.value })} />
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Input
+              label="Stock Qty"
+              type="number"
+              min={0}
+              value={form.stockQty}
+              onChange={(e) => setForm({ ...form, stockQty: e.target.value })}
+            />
+            <Input
+              label="Min Order Qty"
+              type="number"
+              min={1}
+              value={form.minOrderQty}
+              onChange={(e) => setForm({ ...form, minOrderQty: e.target.value })}
+            />
+            <Input
+              label="Brand"
+              placeholder="Optional"
+              value={form.brand}
+              onChange={(e) => setForm({ ...form, brand: e.target.value })}
+            />
+            <Input
+              label="Size"
+              placeholder="Optional"
+              value={form.size}
+              onChange={(e) => setForm({ ...form, size: e.target.value })}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Brand" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
-            <Input label="Size" value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} />
+
+          <Textarea
+            label="Description"
+            placeholder="Product specifications, packing details..."
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+
+          {/* Integrated Product Photos */}
+          <div className="space-y-2 rounded-xl bg-[var(--fintech-surface-soft)] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-semibold text-text-primary">Product Photos</span>
+              <label
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-[12px] font-semibold text-text-primary transition-opacity hover:opacity-85 ${
+                  editingId && uploadingId === editingId
+                    ? 'pointer-events-none opacity-55'
+                    : 'cursor-pointer'
+                }`}
+              >
+                <RiUpload2Line className="h-3.5 w-3.5" />
+                <span>
+                  {editingId && uploadingId === editingId ? 'Uploading...' : 'Add Photos'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={Boolean(editingId && uploadingId === editingId)}
+                  className="hidden"
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    if (!files || files.length === 0) return;
+                    if (editingId) {
+                      void uploadImages(editingId, files, true);
+                    } else {
+                      setQueuedFiles((prev) => [...prev, ...Array.from(files)].slice(0, 6));
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+
+            {editingId ? (
+              editingImages.length === 0 ? (
+                <p className="text-[12px] text-text-secondary">
+                  No photos uploaded yet. Select up to 6 JPG/PNG/WebP images.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {editingImages.map((img) => (
+                    <div
+                      key={img.publicId}
+                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border-default bg-[var(--fintech-surface)]"
+                    >
+                      <img src={img.url} alt="" className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        disabled={uploadingId === editingId}
+                        onClick={() => void removeProductImage(editingId, img.publicId)}
+                        aria-label="Delete product photo"
+                        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white cursor-pointer"
+                      >
+                        <RiDeleteBinLine className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : queuedFiles.length === 0 ? (
+              <p className="text-[12px] text-text-secondary">
+                Optional: attach photos now to upload right after creating the product.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {queuedFiles.map((file, idx) => (
+                  <QueuedImagePreview
+                    key={`${file.name}-${idx}`}
+                    file={file}
+                    onRemove={() =>
+                      setQueuedFiles((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                  />
+                ))}
+              </div>
+            )}
           </div>
-          <Textarea label="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <ToggleSwitch
               checked={form.isAvailable}
@@ -402,9 +806,6 @@ export function AdminProductsPage() {
               label="Visible in catalogue"
             />
           </div>
-          <Button type="submit" loading={saving} className="w-full" size="lg">
-            {editingId ? 'Save Changes' : 'Create Product'}
-          </Button>
         </form>
       </Sheet>
     </div>
