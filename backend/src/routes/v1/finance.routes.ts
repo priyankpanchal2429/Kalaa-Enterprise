@@ -149,6 +149,20 @@ financeRouter.post(
 );
 
 financeRouter.get(
+  '/invoices/:id',
+  asyncHandler(async (req, res) => {
+    const invoiceObjId = parseObjectId(String(req.params.id), 'invoice ID');
+    const isAdmin = req.user!.role === ROLES.SUPER_ADMIN;
+    const filter: Record<string, unknown> = { _id: invoiceObjId };
+    if (!isAdmin) filter.customerId = req.user!.sub;
+
+    const invoice = await InvoiceModel.findOne(filter).lean();
+    if (!invoice) throw AppError.notFound('Invoice not found');
+    res.json({ success: true, data: invoice });
+  }),
+);
+
+financeRouter.get(
   '/invoices/:id/pdf',
   asyncHandler(async (req, res) => {
     const invoiceObjId = parseObjectId(String(req.params.id), 'invoice ID');

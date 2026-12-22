@@ -11,7 +11,7 @@ import {
   setOnSessionExpired,
 } from '../src/lib/api';
 import { isIosDevice, isPushSupported, isStandalonePwa } from '../src/lib/push';
-import { orderStatusTone } from '../src/components/ui';
+import { orderStatusTone, formatDateShort } from '../src/components/ui';
 import { buildLedgerStatementPdfBlob } from '../src/lib/pdfFallback';
 
 describe('Frontend API client helpers', () => {
@@ -183,6 +183,12 @@ describe('UI status & INR display helpers', () => {
 
   it('formats paise values cleanly for display', () => {
     expect(formatINR(rupeesToPaise(125000))).toBe('₹1,25,000.00');
+  });
+
+  it('formats ISO and YYYY-MM-DD statement dates consistently across browsers', () => {
+    expect(formatDateShort('2026-12-22')).toContain('22');
+    expect(formatDateShort('2026-12-22')).toContain('2026');
+    expect(formatDateShort('')).toBe('');
   });
 });
 

@@ -14,6 +14,7 @@ import {
   RiFileList3Line,
   RiLineChartLine,
 } from '@remixicon/react';
+import { InvoiceViewSheet } from '@/components/InvoiceViewSheet';
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TRANSITIONS,
@@ -624,6 +625,7 @@ export function AdminOrdersPage() {
   const [inspectorStep, setInspectorStep] = useState(0);
   const [detailLoading, setDetailLoading] = useState(false);
   const [downloadingInv, setDownloadingInv] = useState(false);
+  const [viewingInvoiceId, setViewingInvoiceId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const latestOrderReqRef = useRef(0);
 
@@ -955,23 +957,31 @@ export function AdminOrdersPage() {
               </div>
             )}
             {detail.invoice ? (
-              <Button
-                variant="secondary"
-                className="w-full"
-                loading={downloadingInv}
-                onClick={() => {
-                  const inv = detail.invoice!;
-                  setDownloadingInv(true);
-                  void downloadAuthorizedFile(
-                    `/api/v1/finance/invoices/${inv._id}/pdf`,
-                    `${inv.invoiceNumber}.pdf`,
-                  )
-                    .catch((err) => toast((err as Error).message || 'Could not download invoice PDF', 'error'))
-                    .finally(() => setDownloadingInv(false));
-                }}
-              >
-                <RiDownloadLine className="h-4 w-4" /> Download Invoice ({detail.invoice.invoiceNumber})
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => setViewingInvoiceId(detail.invoice!._id)}
+                >
+                  <RiEyeLine className="h-4 w-4" /> View Invoice
+                </Button>
+                <Button
+                  className="w-full"
+                  loading={downloadingInv}
+                  onClick={() => {
+                    const inv = detail.invoice!;
+                    setDownloadingInv(true);
+                    void downloadAuthorizedFile(
+                      `/api/v1/finance/invoices/${inv._id}/pdf`,
+                      `${inv.invoiceNumber}.pdf`,
+                    )
+                      .catch((err) => toast((err as Error).message || 'Could not download invoice PDF', 'error'))
+                      .finally(() => setDownloadingInv(false));
+                  }}
+                >
+                  <RiDownloadLine className="h-4 w-4" /> Download PDF
+                </Button>
+              </div>
             ) : detail.order.status !== 'CANCELLED' ? (
               <Button className="w-full" loading={busy} onClick={generateInvoice}>
                 <RiFileTextLine className="h-4 w-4" /> Generate Invoice (Add to Ledger)
@@ -1162,6 +1172,27 @@ export function AdminOrdersPage() {
           {renderInspectorContent(true)}
         </Sheet>
       </div>
+
+      <InvoiceViewSheet
+        invoiceId={viewingInvoiceId}
+        fallback={
+          detail?.invoice
+            ? {
+                invoiceNumber: detail.invoice.invoiceNumber,
+                orderNumber: detail.order.orderNumber,
+                paymentStatus: detail.order.paymentStatus,
+                issuedAt: detail.order.createdAt,
+                subtotalPaise: detail.order.totalPaise,
+                gstPaise: 0,
+                totalPaise: detail.order.totalPaise,
+                outstandingPaise: detail.invoice.outstandingPaise,
+                customerSnapshot: detail.order.customerSnapshot,
+                items: detail.items,
+              }
+            : undefined
+        }
+        onClose={() => setViewingInvoiceId(null)}
+      />
     </div>
   );
 }

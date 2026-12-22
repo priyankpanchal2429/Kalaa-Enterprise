@@ -3,7 +3,7 @@ import { RiDownloadLine, RiPrinterLine } from '@remixicon/react';
 import { ApiError, downloadAuthorizedFile, saveBlobAsFile } from '@/lib/api';
 import { buildLedgerStatementPdfBlob } from '@/lib/pdfFallback';
 import { useApp } from '@/contexts/AppContext';
-import { Button, Input, Money, PageLoader, Sheet } from './ui';
+import { Button, Input, Money, PageLoader, Sheet, formatDateShort } from './ui';
 
 export interface LedgerStatementCustomer {
   customerCode: string;
@@ -266,7 +266,7 @@ export function LedgerStatementSheet({
                         {entry.description}
                       </p>
                       <p className="doc-code mt-0.5 truncate text-[11px] text-text-secondary">
-                        {new Date(entry.entryDate).toLocaleDateString('en-IN')} · {entry.refNumber}
+                        {formatDateShort(entry.entryDate)} · {entry.refNumber}
                       </p>
                     </div>
                     <div className="shrink-0 text-right tabular-nums">
@@ -302,7 +302,7 @@ export function LedgerStatementSheet({
                     {filteredEntries.map((entry) => (
                       <tr key={entry._id}>
                         <td className="px-3.5 py-2.5 text-text-secondary tabular-nums">
-                          {new Date(entry.entryDate).toLocaleDateString('en-IN')}
+                          {formatDateShort(entry.entryDate)}
                         </td>
                         <td className="doc-code px-3.5 py-2.5 font-semibold text-text-primary">
                           {entry.refNumber}

@@ -6,6 +6,7 @@ import {
   RiBox3Line,
   RiCheckLine,
   RiDownloadLine,
+  RiEyeLine,
   RiTruckLine,
 } from '@remixicon/react';
 import {
@@ -28,6 +29,7 @@ import {
   PageLoader,
   orderStatusTone,
 } from '@/components/ui';
+import { InvoiceViewSheet } from '@/components/InvoiceViewSheet';
 
 interface OrderDetailPayload {
   order: {
@@ -75,6 +77,7 @@ export function CustomerOrderDetailPage() {
   const { liveTick, toast } = useApp();
   const [cancelling, setCancelling] = useState(false);
   const [downloadingInv, setDownloadingInv] = useState(false);
+  const [viewingInvoiceId, setViewingInvoiceId] = useState<string | null>(null);
 
   const { data, loading, refetch: load } = useCachedQuery<OrderDetailPayload>(
     id ? `customer:order:${id}` : null,
@@ -189,23 +192,34 @@ export function CustomerOrderDetailPage() {
       </Card>
 
       {invoice ? (
-        <Button
-          size="lg"
-          className="w-full"
-          loading={downloadingInv}
-          onClick={() => {
-            setDownloadingInv(true);
-            void downloadAuthorizedFile(
-              `/api/v1/finance/invoices/${invoice._id}/pdf`,
-              `${invoice.invoiceNumber}.pdf`,
-            )
-              .catch((err) => toast((err as Error).message || 'Could not download invoice', 'error'))
-              .finally(() => setDownloadingInv(false));
-          }}
-        >
-          <RiDownloadLine className="h-4 w-4" />
-          Download invoice ({invoice.invoiceNumber})
-        </Button>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button
+            size="lg"
+            variant="secondary"
+            className="w-full"
+            onClick={() => setViewingInvoiceId(invoice._id)}
+          >
+            <RiEyeLine className="h-4 w-4" />
+            View Invoice
+          </Button>
+          <Button
+            size="lg"
+            className="w-full"
+            loading={downloadingInv}
+            onClick={() => {
+              setDownloadingInv(true);
+              void downloadAuthorizedFile(
+                `/api/v1/finance/invoices/${invoice._id}/pdf`,
+                `${invoice.invoiceNumber}.pdf`,
+              )
+                .catch((err) => toast((err as Error).message || 'Could not download invoice', 'error'))
+                .finally(() => setDownloadingInv(false));
+            }}
+          >
+            <RiDownloadLine className="h-4 w-4" />
+            Download PDF
+          </Button>
+        </div>
       ) : order.status === 'NEW_ORDER' ? (
         <Button variant="danger" size="lg" className="w-full" loading={cancelling} onClick={() => void handleCancel()}>
           Cancel order
@@ -283,6 +297,27 @@ export function CustomerOrderDetailPage() {
           ))}
         </div>
       </Card>
+
+      <InvoiceViewSheet
+        invoiceId={viewingInvoiceId}
+        fallback={
+          invoice
+            ? {
+                invoiceNumber: invoice.invoiceNumber,
+                orderNumber: order.orderNumber,
+                status: invoice.status,
+                paymentStatus: order.paymentStatus,
+                issuedAt: invoice.issuedAt,
+                subtotalPaise: order.subtotalPaise,
+                gstPaise: order.gstPaise,
+                totalPaise: order.totalPaise,
+                outstandingPaise: invoice.outstandingPaise,
+                items,
+              }
+            : undefined
+        }
+        onClose={() => setViewingInvoiceId(null)}
+      />
     </div>
   );
 }

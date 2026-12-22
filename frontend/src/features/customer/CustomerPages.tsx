@@ -844,58 +844,211 @@ export function CustomerProductsPage() {
           description="Try a different search term or category."
         />
       ) : (
-        <div
-          className={`grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4 ${
-            cart.length > 0 ? 'pb-24 lg:pb-20' : ''
-          }`}
-        >
-          {products.map((p) => {
-            const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
-            const activeVariants = p.variants.filter((v) => v.isActive).length;
-            return (
-              <Card
-                key={p._id}
-                onClick={() => openProduct(p)}
-                className="flex items-center gap-3 rounded-[14px] border border-border-default/70 p-2.5 sm:p-3 lg:flex-col lg:items-stretch lg:gap-3 lg:rounded-[18px] lg:p-3.5"
-              >
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[var(--fintech-surface-soft)] lg:h-32 lg:w-full lg:rounded-[12px]">
-                  {p.images[0]?.url ? (
-                    <img
-                      src={p.images[0].url}
-                      alt={p.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <RiBox3Line className="h-5 w-5 text-text-secondary lg:h-7 lg:w-7" />
-                  )}
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 lg:justify-between lg:gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-semibold leading-snug text-text-primary lg:text-[15px]">
-                      {p.name}
-                    </p>
-                    <p className="truncate text-[11.5px] text-text-secondary">
-                      {p.brand ? `${p.brand} · ` : ''}
-                      MOQ {p.minOrderQty} {p.unit}
-                      {activeVariants > 0 ? ` · ${activeVariants} variants` : ''}
-                    </p>
+        <>
+          {/* Mobile Compact 2-Line Divided Catalogue List */}
+          <div
+            className={`divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden ${
+              cart.length > 0 ? 'mb-24' : ''
+            }`}
+          >
+            {products.map((p) => {
+              const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
+              const showMrp = p.sellingPricePaise > displayPrice;
+              const activeVariants = p.variants.filter((v) => v.isActive).length;
+              return (
+                <div
+                  key={p._id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openProduct(p)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openProduct(p);
+                    }
+                  }}
+                  className="flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors active:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-default bg-[var(--fintech-surface-soft)]">
+                    {p.images[0]?.url ? (
+                      <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <RiBox3Line className="h-4.5 w-4.5 text-text-tertiary" />
+                    )}
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-[14px] font-bold leading-tight tabular-nums text-text-primary lg:text-[15px]">
-                      <Money paise={displayPrice} />
-                      <span className="text-[11px] font-normal text-text-secondary">
-                        /{p.unit}
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-[13.5px] font-semibold leading-tight text-text-primary">
+                        {p.name}
+                      </p>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-text-secondary">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            p.isAvailable ? 'bg-[#16a34a] dark:bg-[#4ade80]' : 'bg-[#dc2626] dark:bg-[#f87171]'
+                          }`}
+                        />
+                        {p.isAvailable ? 'Available' : 'Out'}
                       </span>
-                    </span>
-                    <Badge tone={p.isAvailable ? 'green' : 'red'}>
-                      {p.isAvailable ? 'Available' : 'Out'}
-                    </Badge>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-baseline gap-1.5 tabular-nums">
+                        <span className="text-[13.5px] font-semibold text-text-primary">
+                          <Money paise={displayPrice} />
+                          <span className="text-[11px] font-normal text-text-secondary">
+                            /{p.unit}
+                          </span>
+                        </span>
+                        {showMrp && (
+                          <span className="text-[11px] text-text-tertiary line-through">
+                            <Money paise={p.sellingPricePaise} />
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="text-[11px] text-text-tertiary tabular-nums">
+                          MOQ {p.minOrderQty}
+                        </span>
+                        {!p.isAvailable ? (
+                          <span className="inline-flex h-6 items-center rounded-[7px] border border-border-default px-2 text-[11px] font-medium text-text-tertiary">
+                            Out
+                          </span>
+                        ) : activeVariants > 0 ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openProduct(p);
+                            }}
+                            className="inline-flex h-7 items-center rounded-[7px] border border-border-default bg-[var(--fintech-surface-soft)] px-2.5 text-[11.5px] font-semibold text-text-primary cursor-pointer"
+                          >
+                            Select
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              addToCart({
+                                key: `${p._id}:base`,
+                                productId: p._id,
+                                name: p.name,
+                                unit: p.unit,
+                                unitPricePaise: displayPrice,
+                                minOrderQty: p.minOrderQty,
+                                quantity: p.minOrderQty,
+                                imageUrl: p.images[0]?.url,
+                              });
+                            }}
+                            className="inline-flex h-7 items-center rounded-[7px] bg-[#111317] px-2.5 text-[11.5px] font-semibold text-white dark:bg-white dark:text-[#111317] cursor-pointer"
+                          >
+                            + Add
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </Card>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Compact Grid */}
+          <div
+            className={`hidden gap-4 lg:grid lg:grid-cols-3 xl:grid-cols-4 ${
+              cart.length > 0 ? 'lg:pb-20' : ''
+            }`}
+          >
+            {products.map((p) => {
+              const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
+              const showMrp = p.sellingPricePaise > displayPrice;
+              const activeVariants = p.variants.filter((v) => v.isActive).length;
+              return (
+                <Card
+                  key={p._id}
+                  onClick={() => openProduct(p)}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border-default/80 p-3.5"
+                >
+                  <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)]">
+                    {p.images[0]?.url ? (
+                      <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <RiBox3Line className="h-7 w-7 text-text-tertiary" />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-[14.5px] font-semibold text-text-primary">{p.name}</p>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-text-secondary">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            p.isAvailable ? 'bg-[#16a34a] dark:bg-[#4ade80]' : 'bg-[#dc2626] dark:bg-[#f87171]'
+                          }`}
+                        />
+                        {p.isAvailable ? 'Available' : 'Out'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="flex min-w-0 items-baseline gap-1.5 tabular-nums">
+                        <span className="text-[14.5px] font-semibold text-text-primary">
+                          <Money paise={displayPrice} />
+                          <span className="text-[11px] font-normal text-text-secondary">/{p.unit}</span>
+                        </span>
+                        {showMrp && (
+                          <span className="text-[11px] text-text-tertiary line-through">
+                            <Money paise={p.sellingPricePaise} />
+                          </span>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-[11px] text-text-tertiary tabular-nums">
+                        MOQ {p.minOrderQty}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
+                    <span className="text-[11.5px] text-text-secondary">
+                      {activeVariants > 0 ? `${activeVariants} variants` : 'Direct order'}
+                    </span>
+                    {p.isAvailable &&
+                      (activeVariants > 0 ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openProduct(p);
+                          }}
+                        >
+                          Select
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addToCart({
+                              key: `${p._id}:base`,
+                              productId: p._id,
+                              name: p.name,
+                              unit: p.unit,
+                              unitPricePaise: displayPrice,
+                              minOrderQty: p.minOrderQty,
+                              quantity: p.minOrderQty,
+                              imageUrl: p.images[0]?.url,
+                            });
+                          }}
+                        >
+                          + Add
+                        </Button>
+                      ))}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {/* Floating Cart Bar: 1 item | Amount | High-contrast View Cart Pill */}

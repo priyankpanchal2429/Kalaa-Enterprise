@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Switch as AriaSwitch } from 'react-aria-components';
-import { RiCheckLine, RiCloseLine, RiFileCopyLine } from '@remixicon/react';
+import { RiCalendarLine, RiCheckLine, RiCloseLine, RiFileCopyLine } from '@remixicon/react';
 import { formatINR } from '@kalaa/shared';
 import { Button as BoardButton } from '@/components/base/buttons/button';
 import { Chip, type ChipColor } from '@/components/base/badges/chip';
@@ -104,12 +104,68 @@ export function Button({
   );
 }
 
+/** Formats ISO or YYYY-MM-DD dates safely across iOS WebKit and desktop browsers. */
+export function formatDateShort(raw: string | undefined | null): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T00:00:00`)
+    : new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return trimmed;
+  return parsed.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 export function Input({
   label,
   error,
   className = '',
+  type,
+  value,
+  placeholder,
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string; error?: string }) {
+  if (type === 'date') {
+    const strVal = typeof value === 'string' ? value : '';
+    const formatted = formatDateShort(strVal);
+    return (
+      <label className="block w-full min-w-0">
+        {label && (
+          <span className="mb-1.5 block truncate text-footnote-medium text-text-secondary">
+            {label}
+          </span>
+        )}
+        <div
+          className={cx(
+            'relative flex min-h-[40px] w-full min-w-0 items-center justify-between gap-2 rounded-xl border bg-[var(--fintech-surface-soft)] px-3 text-body-regular transition-colors duration-150 focus-within:border-border-focus',
+            error ? 'border-status-rose-text' : 'border-border-default',
+            className,
+          )}
+        >
+          <span
+            className={cx(
+              'truncate tabular-nums',
+              formatted ? 'text-text-primary font-medium' : 'text-text-placeholder',
+            )}
+          >
+            {formatted || placeholder || 'Select date'}
+          </span>
+          <RiCalendarLine className="h-4 w-4 shrink-0 text-text-secondary" aria-hidden="true" />
+          <input
+            type="date"
+            value={value}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [color-scheme:light] dark:[color-scheme:dark]"
+            {...props}
+          />
+        </div>
+        {error && <span className="mt-1 block text-caption-1-regular text-status-rose-text">{error}</span>}
+      </label>
+    );
+  }
+
   return (
     <label className="block w-full min-w-0">
       {label && (
@@ -118,6 +174,9 @@ export function Input({
         </span>
       )}
       <input
+        type={type}
+        value={value}
+        placeholder={placeholder}
         className={cx(
           'w-full min-w-0 min-h-[40px] rounded-xl border bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular text-text-primary placeholder:text-text-placeholder outline-none transition-colors duration-150',
           error
