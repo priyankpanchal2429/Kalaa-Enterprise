@@ -38,6 +38,7 @@ import {
   PageHeading,
   PageLoader,
   Sheet,
+  StatusDot,
   StepProgress,
   Textarea,
   formatDateShort,
@@ -850,9 +851,13 @@ export function AdminOrdersPage() {
     const showSummary = !mobileStepped || inspectorStep === 0;
     const showDispatch = !mobileStepped || inspectorStep === 1;
     const showInvoice = !mobileStepped || inspectorStep === 2;
+    const transitions = ORDER_STATUS_TRANSITIONS[detail.order.status];
+    const hasDeliveryInput = Object.values(deliveryInputs).some(
+      (v) => (Number(v.dispatchedQty) || 0) > 0 || (Number(v.deliveredQty) || 0) > 0,
+    );
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {mobileStepped && (
           <StepProgress
             steps={['Summary', 'Dispatch', 'Invoice']}
@@ -864,20 +869,20 @@ export function AdminOrdersPage() {
 
         {showSummary && (
           <>
-            <div className="space-y-3 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-4">
+            <div className="space-y-3 rounded-[14px] border border-border-default bg-[var(--fintech-surface-soft)] p-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[11.5px] font-medium text-text-secondary">Order ID</p>
                   <CopyCode code={detail.order.orderNumber} />
                 </div>
-                <Badge tone={orderStatusTone(detail.order.status)}>
+                <StatusDot tone={orderStatusTone(detail.order.status)} className="text-[12px]">
                   {ORDER_STATUS_LABELS[detail.order.status]}
-                </Badge>
+                </StatusDot>
               </div>
               <OrderStepper status={detail.order.status} />
             </div>
 
-            <div className="space-y-2 rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-4 text-[13px]">
+            <div className="space-y-2 rounded-[14px] border border-border-default bg-[var(--fintech-surface-soft)] p-3.5 text-[13px]">
               <div className="flex justify-between gap-2">
                 <span className="text-text-secondary">Company</span>
                 <span className="text-right font-semibold text-text-primary">
@@ -896,6 +901,12 @@ export function AdminOrdersPage() {
                   {detail.order.customerSnapshot.mobile}
                 </span>
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-secondary">Payment</span>
+                <StatusDot tone={orderStatusTone(detail.order.paymentStatus)} className="text-[12.5px]">
+                  {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
+                </StatusDot>
+              </div>
               <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2">
                 <span className="text-text-secondary">Order Total</span>
                 <span className="text-[14px] font-bold text-text-primary tabular-nums">
@@ -912,60 +923,83 @@ export function AdminOrdersPage() {
               )}
             </div>
 
-            {/* Status Transitions */}
-            <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium text-text-secondary">Order &amp; Payment</span>
-                <div className="flex items-center gap-1.5">
-                  <Badge tone={orderStatusTone(detail.order.paymentStatus)}>
-                    {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
-                  </Badge>
-                </div>
-              </div>
-              {ORDER_STATUS_TRANSITIONS[detail.order.status].length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {ORDER_STATUS_TRANSITIONS[detail.order.status].map((next) => (
+            {transitions.length > 0 && (
+              <div className={transitions.length > 1 ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1'}>
+                {transitions.map((next) => {
+                  const actionLabel =
+                    next === 'CANCELLED'
+                      ? 'Cancel Order'
+                      : ORDER_STATUS_LABELS[next] === 'Confirmed'
+                        ? 'Confirm Order'
+                        : `Mark ${ORDER_STATUS_LABELS[next]}`;
+                  return (
                     <Button
                       key={next}
                       size="sm"
+                      className="min-h-[38px] w-full"
                       variant={next === 'CANCELLED' ? 'danger' : 'primary'}
                       loading={busy}
                       onClick={() => changeStatus(next)}
                     >
-                      Mark {ORDER_STATUS_LABELS[next]}
+                      {actionLabel}
                     </Button>
-                  ))}
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
 
         {/* Items & Partial Delivery */}
         {showDispatch && (
           <div className="space-y-2.5">
-            <p className="flex items-center gap-1.5 text-[14px] font-semibold">
-              <RiTruckLine className="h-4 w-4" /> Items & Partial Delivery
+            <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-text-primary">
+              <RiTruckLine className="h-4 w-4 text-text-secondary" /> Items &amp; Partial Delivery
             </p>
             {detail.items.map((item) => (
-              <div key={item._id} className="rounded-xl border border-separator-border p-3">
-                <div className="flex justify-between gap-2 text-[13.5px] font-semibold">
-                  <span>
+              <div
+                key={item._id}
+                className="rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3.5"
+              >
+                <div className="flex items-baseline justify-between gap-2 text-[13.5px] font-semibold">
+                  <span className="min-w-0 truncate text-text-primary">
                     {item.productSnapshot.name}
                     {item.productSnapshot.variantLabel ? ` (${item.productSnapshot.variantLabel})` : ''}
+                    <span className="ml-1.5 text-[11.5px] font-normal text-text-secondary">
+                      · {item.productSnapshot.unit}
+                    </span>
                   </span>
-                  <Money paise={item.lineTotalPaise} />
+                  <span className="shrink-0 tabular-nums">
+                    <Money paise={item.lineTotalPaise} />
+                  </span>
                 </div>
-                <p className="mt-0.5 text-[12px] text-text-secondary tabular-nums">
-                  Ordered: {item.orderedQty} · Dispatched: {item.dispatchedQty} · Delivered:{' '}
-                  {item.deliveredQty} · Remaining: {item.remainingQty} {item.productSnapshot.unit}
-                </p>
+
+                <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-[10px] bg-[var(--fintech-surface-soft)] px-2 py-2 text-center tabular-nums">
+                  <div>
+                    <p className="text-[10.5px] font-medium text-text-tertiary">Ordered</p>
+                    <p className="mt-0.5 text-[13px] font-bold text-text-primary">{item.orderedQty}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10.5px] font-medium text-text-tertiary">Sent</p>
+                    <p className="mt-0.5 text-[13px] font-bold text-text-primary">{item.dispatchedQty}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10.5px] font-medium text-text-tertiary">Delivered</p>
+                    <p className="mt-0.5 text-[13px] font-bold text-text-primary">{item.deliveredQty}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10.5px] font-medium text-text-tertiary">Left</p>
+                    <p className="mt-0.5 text-[13px] font-bold text-text-primary">{item.remainingQty}</p>
+                  </div>
+                </div>
+
                 {detail.order.status !== 'CANCELLED' && item.remainingQty > 0 && (
-                  <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div className="mt-2.5 grid grid-cols-2 gap-2.5">
                     <Input
                       label="Add Dispatched"
                       type="number"
                       min={0}
+                      className="min-h-[38px]"
                       value={deliveryInputs[item._id]?.dispatchedQty ?? 0}
                       onChange={(e) =>
                         setDeliveryInputs((prev) => ({
@@ -982,6 +1016,7 @@ export function AdminOrdersPage() {
                       type="number"
                       min={0}
                       max={item.remainingQty}
+                      className="min-h-[38px]"
                       value={deliveryInputs[item._id]?.deliveredQty ?? 0}
                       onChange={(e) =>
                         setDeliveryInputs((prev) => ({
@@ -1000,11 +1035,17 @@ export function AdminOrdersPage() {
             {detail.order.status !== 'CANCELLED' && detail.items.some((i) => i.remainingQty > 0) && (
               <>
                 <Textarea
+                  className="min-h-[54px] py-2.5"
                   placeholder="Delivery notes (vehicle #, driver, etc.)"
                   value={deliveryNotes}
                   onChange={(e) => setDeliveryNotes(e.target.value)}
                 />
-                <Button variant="secondary" className="w-full" loading={busy} onClick={recordDelivery}>
+                <Button
+                  variant={hasDeliveryInput ? 'primary' : 'secondary'}
+                  className="w-full"
+                  loading={busy}
+                  onClick={recordDelivery}
+                >
                   Record Delivery Update
                 </Button>
               </>
@@ -1016,17 +1057,34 @@ export function AdminOrdersPage() {
         {showInvoice && (detail.invoice || detail.order.status !== 'CANCELLED' || mobileStepped) && (
           <div className={mobileStepped ? 'space-y-3' : 'border-t border-separator-border pt-3'}>
             {mobileStepped && (
-              <div className="rounded-2xl bg-[var(--fintech-surface-soft)] p-4 text-[13px]">
+              <div className="space-y-2 rounded-[14px] border border-border-default bg-[var(--fintech-surface-soft)] p-3.5 text-[13px]">
+                <div className="flex justify-between gap-2">
+                  <span className="text-text-secondary">Customer</span>
+                  <span className="text-right font-semibold text-text-primary">
+                    {detail.order.customerSnapshot.companyName}
+                  </span>
+                </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-text-secondary">Order Total</span>
-                  <span className="font-semibold">
+                  <span className="font-bold text-text-primary tabular-nums">
                     <Money paise={detail.order.totalPaise} />
                   </span>
                 </div>
-                <div className="mt-1.5 flex justify-between gap-2">
-                  <span className="text-text-secondary">Payment Status</span>
-                  <span className="font-medium">{PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-text-secondary">Payment</span>
+                  <StatusDot tone={orderStatusTone(detail.order.paymentStatus)} className="text-[12.5px]">
+                    {PAYMENT_STATUS_LABELS[detail.order.paymentStatus]}
+                  </StatusDot>
                 </div>
+                {!detail.invoice && detail.order.status !== 'CANCELLED' && (
+                  <p className="border-t border-separator-border pt-2 text-[11.5px] leading-relaxed text-text-secondary">
+                    Issuing an invoice posts{' '}
+                    <span className="font-semibold text-text-primary">
+                      <Money paise={detail.order.totalPaise} />
+                    </span>{' '}
+                    to the customer&apos;s ledger and unlocks PDF download.
+                  </p>
+                )}
               </div>
             )}
             {detail.invoice ? (
@@ -1432,31 +1490,64 @@ export function AdminOrdersPage() {
           title={detail?.order.orderNumber ?? 'Order'}
           footer={
             detail ? (
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() =>
-                    inspectorStep === 0 ? setDetail(null) : setInspectorStep((s) => s - 1)
-                  }
-                >
-                  {inspectorStep === 0 ? 'Close' : 'Back'}
-                </Button>
-                {inspectorStep < 2 ? (
-                  <Button
-                    type="button"
-                    className="flex-1"
-                    onClick={() => setInspectorStep((s) => s + 1)}
-                  >
-                    {inspectorStep === 0 ? 'Dispatch' : 'Invoice'}
-                  </Button>
-                ) : (
-                  <Button type="button" className="flex-1" onClick={() => setDetail(null)}>
-                    Done
-                  </Button>
-                )}
-              </div>
+              (() => {
+                const hasTransitions = ORDER_STATUS_TRANSITIONS[detail.order.status].length > 0;
+                const hasDeliveryInput = Object.values(deliveryInputs).some(
+                  (v) => (Number(v.dispatchedQty) || 0) > 0 || (Number(v.deliveredQty) || 0) > 0,
+                );
+                const nextVariant =
+                  inspectorStep === 0
+                    ? hasTransitions
+                      ? 'secondary'
+                      : 'primary'
+                    : hasDeliveryInput
+                      ? 'secondary'
+                      : 'primary';
+                const doneVariant =
+                  detail.order.status === 'CANCELLED' && !detail.invoice ? 'primary' : 'secondary';
+
+                return (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="flex-1"
+                      onClick={() =>
+                        inspectorStep === 0 ? setDetail(null) : setInspectorStep((s) => s - 1)
+                      }
+                    >
+                      {inspectorStep === 0 ? 'Close' : 'Back'}
+                    </Button>
+                    {inspectorStep < 2 ? (
+                      <Button
+                        type="button"
+                        variant={nextVariant}
+                        className="flex-1"
+                        onClick={() => setInspectorStep((s) => s + 1)}
+                      >
+                        {inspectorStep === 0 ? (
+                          <>
+                            Dispatch <RiArrowRightSLine className="h-4 w-4" />
+                          </>
+                        ) : (
+                          <>
+                            Invoice <RiArrowRightSLine className="h-4 w-4" />
+                          </>
+                        )}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant={doneVariant}
+                        className="flex-1"
+                        onClick={() => setDetail(null)}
+                      >
+                        Done
+                      </Button>
+                    )}
+                  </div>
+                );
+              })()
             ) : undefined
           }
         >

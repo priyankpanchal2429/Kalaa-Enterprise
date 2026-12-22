@@ -100,8 +100,7 @@ export function Button({
   const mappedVariant = variant === 'primary' ? 'primary' : variant === 'danger' ? 'danger' : variant === 'ghost' ? 'ghost' : 'secondary';
   const mappedSize = size === 'sm' ? 'small' : 'medium';
 
-  const roundedClass =
-    size === 'sm' ? 'rounded-full px-3.5 lg:rounded-[8px]' : 'rounded-xl lg:rounded-[10px]';
+  const roundedClass = size === 'sm' ? 'rounded-[8px] px-3' : 'rounded-[10px]';
 
   return (
     <BoardButton
@@ -270,6 +269,35 @@ export function Badge({
     <Chip variant="caption" color={map[tone]} className="rounded-full px-2.5 py-0.5">
       {children}
     </Chip>
+  );
+}
+
+const STATUS_DOT_CLASSES: Record<'red' | 'green' | 'orange' | 'blue' | 'neutral', string> = {
+  red: 'bg-[#dc2626] dark:bg-[#f87171]',
+  green: 'bg-[#16a34a] dark:bg-[#4ade80]',
+  orange: 'bg-[#d97706] dark:bg-[#fbbf24]',
+  blue: 'bg-[#2563eb] dark:bg-[#60a5fa]',
+  neutral: 'bg-text-primary',
+};
+
+/** Minimal dot + text status indicator keeping cards quiet without tinted pills. */
+export function StatusDot({
+  children,
+  tone = 'neutral',
+  className = '',
+}: {
+  children: React.ReactNode;
+  tone?: 'red' | 'green' | 'orange' | 'blue' | 'neutral';
+  className?: string;
+}) {
+  return (
+    <span className={cx('inline-flex shrink-0 items-center gap-1.5 font-semibold text-text-primary', className)}>
+      <span
+        className={cx('h-1.5 w-1.5 shrink-0 rounded-full', STATUS_DOT_CLASSES[tone])}
+        aria-hidden="true"
+      />
+      <span>{children}</span>
+    </span>
   );
 }
 

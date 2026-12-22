@@ -18,6 +18,7 @@ import {
   PageLoader,
   Select,
   Sheet,
+  StatusDot,
   StepProgress,
   Textarea,
   ToggleSwitch,
@@ -493,20 +494,23 @@ export function AdminProductsPage() {
         />
       ) : (
         <>
-          {/* Mobile Compact Divided Catalogue List */}
-          <div className="divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden">
+          {/* Mobile Compact Product Cards with crisp 10px card gap */}
+          <div className="space-y-2.5 lg:hidden">
             {filteredProducts.map((p) => {
               const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
-              const statusDot = !p.isActive
-                ? 'bg-[#dc2626] dark:bg-[#f87171]'
+              const statusTone: 'red' | 'green' | 'orange' = !p.isActive
+                ? 'red'
                 : p.isAvailable
-                  ? 'bg-[#16a34a] dark:bg-[#4ade80]'
-                  : 'bg-[#ea580c] dark:bg-[#fb923c]';
+                  ? 'green'
+                  : 'orange';
               const statusText = !p.isActive ? 'Archived' : p.isAvailable ? 'Active' : 'Out';
               return (
-                <div key={p._id} className="space-y-2 px-3 py-2.5">
+                <div
+                  key={p._id}
+                  className="space-y-2.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3 shadow-[var(--fintech-card-shadow)]"
+                >
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border-default bg-[var(--fintech-surface-soft)]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)]">
                       {p.images[0]?.url ? (
                         <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
                       ) : (
@@ -516,33 +520,32 @@ export function AdminProductsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="truncate text-[13.5px] font-semibold text-text-primary">{p.name}</p>
-                        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-text-secondary">
-                          <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} />
+                        <StatusDot tone={statusTone} className="text-[11px] text-text-secondary">
                           {statusText}
-                        </span>
+                        </StatusDot>
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2 text-[11.5px] tabular-nums">
-                        <span className="doc-code truncate text-text-secondary">
+                        <span className="truncate text-text-secondary">
                           {p.sku} · {p.stockQty} {p.unit}
                         </span>
-                        <span className="shrink-0 font-semibold text-text-primary">
+                        <span className="shrink-0 font-bold text-text-primary">
                           <Money paise={displayPrice} />
                         </span>
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2">
-                    <span className="truncate text-[11px] text-text-tertiary tabular-nums">
-                      MOQ {p.minOrderQty}
+                  <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
+                    <span className="truncate text-[11.5px] text-text-tertiary tabular-nums">
+                      MOQ {p.minOrderQty} {p.unit}
                       {p.size ? ` · ${p.size}` : ''}
                       {p.brand ? ` · ${p.brand}` : ''}
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button size="sm" variant="secondary" className="h-8" onClick={() => openEditProduct(p)}>
                         Edit
                       </Button>
                       <label
-                        className={`inline-flex h-8 items-center gap-1 rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] px-2.5 text-[12px] font-medium text-text-primary transition-opacity hover:opacity-85 ${
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-border-default bg-[var(--fintech-surface-soft)] px-3 text-[12px] font-medium text-text-primary transition-opacity hover:opacity-85 ${
                           uploadingId === p._id ? 'pointer-events-none opacity-55' : 'cursor-pointer'
                         }`}
                       >
@@ -564,6 +567,7 @@ export function AdminProductsPage() {
                         <Button
                           size="sm"
                           variant="danger"
+                          className="h-8 w-8 px-0"
                           loading={archivingId === p._id}
                           aria-label={`Archive ${p.name}`}
                           onClick={() => archiveProduct(p)}
@@ -582,6 +586,12 @@ export function AdminProductsPage() {
           <div className="hidden gap-3.5 lg:grid lg:grid-cols-3 xl:grid-cols-4">
             {filteredProducts.map((p) => {
               const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
+              const statusTone: 'red' | 'green' | 'orange' = !p.isActive
+                ? 'red'
+                : p.isAvailable
+                  ? 'green'
+                  : 'orange';
+              const statusText = !p.isActive ? 'Archived' : p.isAvailable ? 'Active' : 'Out';
               return (
                 <Card key={p._id} className="flex flex-col justify-between gap-2.5 p-3.5">
                   <div className="space-y-2.5">
@@ -593,13 +603,13 @@ export function AdminProductsPage() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2">
                         <p className="truncate text-[14px] font-semibold text-text-primary">{p.name}</p>
-                        <Badge tone={p.isActive ? (p.isAvailable ? 'green' : 'orange') : 'red'}>
-                          {!p.isActive ? 'Archived' : p.isAvailable ? 'Active' : 'Out'}
-                        </Badge>
+                        <StatusDot tone={statusTone} className="text-[11px] text-text-secondary">
+                          {statusText}
+                        </StatusDot>
                       </div>
-                      <p className="doc-code mt-0.5 text-[11.5px] text-text-secondary">
+                      <p className="mt-0.5 text-[11.5px] text-text-secondary tabular-nums">
                         {p.sku} · {p.stockQty} {p.unit}
                       </p>
                       <p className="mt-1 text-[14px] font-semibold tabular-nums">
@@ -608,13 +618,13 @@ export function AdminProductsPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-1.5 border-t border-separator-border pt-2.5">
-                    <div className="flex items-center gap-1.5">
-                      <Button size="sm" variant="secondary" onClick={() => openEditProduct(p)}>
+                  <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="secondary" className="h-8" onClick={() => openEditProduct(p)}>
                         Edit
                       </Button>
                       <label
-                        className={`inline-flex h-8 items-center gap-1 rounded-[8px] border border-border-default bg-[var(--fintech-surface-soft)] px-2.5 text-[12.5px] font-medium text-text-primary transition-opacity hover:opacity-85 ${
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-border-default bg-[var(--fintech-surface-soft)] px-3 text-[12px] font-medium text-text-primary transition-opacity hover:opacity-85 ${
                           uploadingId === p._id ? 'pointer-events-none opacity-55' : 'cursor-pointer'
                         }`}
                       >
@@ -637,6 +647,7 @@ export function AdminProductsPage() {
                       <Button
                         size="sm"
                         variant="danger"
+                        className="h-8 w-8 px-0"
                         loading={archivingId === p._id}
                         aria-label={`Archive ${p.name}`}
                         onClick={() => archiveProduct(p)}
