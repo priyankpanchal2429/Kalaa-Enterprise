@@ -734,11 +734,9 @@ interface BusinessSettingsDto {
 }
 
 export function AdminSettingsPage() {
-  const { user, logout, refreshUser, liveTick, triggerRefresh, toast } = useApp();
+  const { user, logout, refreshUser, liveTick, toast } = useApp();
   const [saving, setSaving] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
-  const [demoBusy, setDemoBusy] = useState(false);
-  const [demoError, setDemoError] = useState('');
   const {
     data: settingsData,
     loading,
@@ -752,73 +750,6 @@ export function AdminSettingsPage() {
       onError: (err) => toast(err.message, 'error'),
     },
   );
-  const {
-    data: demoStatus,
-    refetch: refetchDemo,
-    setData: setDemoStatus,
-  } = useCachedQuery<{
-    hasDemoData: boolean;
-    customers: number;
-    products: number;
-    orders: number;
-    demoCredentials: { mobile: string; password: string };
-  }>('admin:demo-status', () => apiRequest('/api/v1/settings/demo-status'), {
-    refreshToken: liveTick,
-    onSuccess: () => setDemoError(''),
-    onError: (err) => setDemoError(err.message),
-  });
-
-  const handleSeedDemo = async () => {
-    setDemoBusy(true);
-    setDemoError('');
-    try {
-      const next = await apiRequest<{
-        hasDemoData: boolean;
-        customers: number;
-        products: number;
-        orders: number;
-        demoCredentials: { mobile: string; password: string };
-      }>('/api/v1/settings/demo-seed', { method: 'POST' });
-      invalidateCache();
-      setDemoStatus(next);
-      void triggerRefresh();
-      toast('Sample demo data loaded across Admin & Customer apps', 'success');
-    } catch (err) {
-      const msg = (err as Error).message || 'Could not load demo data';
-      setDemoError(msg);
-      toast(msg, 'error');
-    } finally {
-      setDemoBusy(false);
-    }
-  };
-
-  const handleClearDemo = async () => {
-    if (!window.confirm('Remove all DEMO-* sample customers, products, orders, and ledger data?')) {
-      return;
-    }
-    setDemoBusy(true);
-    setDemoError('');
-    try {
-      const next = await apiRequest<{
-        hasDemoData: boolean;
-        customers: number;
-        products: number;
-        orders: number;
-        demoCredentials: { mobile: string; password: string };
-      }>('/api/v1/settings/demo-seed', { method: 'DELETE' });
-      invalidateCache();
-      setDemoStatus(next);
-      await refetchDemo();
-      void triggerRefresh();
-      toast('Demo data cleared', 'info');
-    } catch (err) {
-      const msg = (err as Error).message || 'Could not clear demo data';
-      setDemoError(msg);
-      toast(msg, 'error');
-    } finally {
-      setDemoBusy(false);
-    }
-  };
   const [form, setForm] = useState(() => ({
     companyName: settingsData?.companyName ?? '',
     address: settingsData?.address ?? '',
@@ -1077,55 +1008,6 @@ export function AdminSettingsPage() {
           <PushOptInCard />
 
           <CustomerQrShareCard />
-
-          <Card className="space-y-3">
-            <div>
-              <p className="text-[15px] font-semibold text-text-primary">Sample Demo Data</p>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-text-secondary">
-                {demoStatus?.hasDemoData
-                  ? `Active: ${demoStatus.customers} demo clients, ${demoStatus.products} products, ${demoStatus.orders} orders`
-                  : 'Load sample clients, products, orders, invoices, and ledger entries to preview both apps.'}
-              </p>
-            </div>
-
-            {demoError && (
-              <div className="rounded-xl bg-status-rose-background px-3 py-2 text-[12px] text-status-rose-text">
-                {demoError}
-              </div>
-            )}
-
-            {demoStatus?.hasDemoData && (
-              <div className="rounded-xl bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-[12px]">
-                <p className="font-semibold text-text-primary">Demo Customer Login</p>
-                <p className="doc-code mt-0.5 text-text-secondary">
-                  Mobile: {demoStatus.demoCredentials.mobile} · Password: {demoStatus.demoCredentials.password}
-                </p>
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              {demoStatus?.hasDemoData ? (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  className="w-full"
-                  loading={demoBusy}
-                  onClick={() => void handleClearDemo()}
-                >
-                  Clear Demo Data
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  className="w-full"
-                  loading={demoBusy}
-                  onClick={() => void handleSeedDemo()}
-                >
-                  Load Demo Data
-                </Button>
-              )}
-            </div>
-          </Card>
         </div>
       </div>
 

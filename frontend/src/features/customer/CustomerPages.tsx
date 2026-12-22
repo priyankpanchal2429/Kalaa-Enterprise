@@ -844,7 +844,11 @@ export function CustomerProductsPage() {
           description="Try a different search term or category."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
+        <div
+          className={`grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4 ${
+            cart.length > 0 ? 'pb-24 lg:pb-20' : ''
+          }`}
+        >
           {products.map((p) => {
             const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
             const activeVariants = p.variants.filter((v) => v.isActive).length;

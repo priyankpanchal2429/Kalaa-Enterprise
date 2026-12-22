@@ -1,4 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  RiCheckLine,
+  RiCloseLine,
+  RiErrorWarningLine,
+  RiInformationLine,
+} from '@remixicon/react';
 import type { Role } from '@kalaa/shared';
 import {
   apiRequest,
@@ -215,8 +221,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
     const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, type, message }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3800);
+    setToasts((prev) => [...prev.slice(-2), { id, type, message }]);
+    // Confirmations auto-dismiss after 3.4s; errors stay visible until dismissed per UX guidelines
+    if (type !== 'error') {
+      setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3400);
+    }
   }, []);
 
   const setSession = useCallback((token: string, nextUser: AuthUser) => {
@@ -517,21 +526,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {children}
-      <div className="pointer-events-none fixed bottom-24 left-1/2 z-[95] flex w-[92%] max-w-sm -translate-x-1/2 flex-col items-center gap-2 lg:bottom-6 lg:left-auto lg:right-6 lg:translate-x-0">
-        {toasts.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
-            className={`animate-page pointer-events-auto w-full rounded-2xl px-4 py-3 text-center text-body-medium shadow-xl cursor-pointer ${
-              t.type === 'error'
-                ? 'border border-[#fca5a5]/40 bg-[var(--fintech-surface)] text-[#dc2626] dark:text-[#f87171]'
-                : 'fintech-black-card text-white'
-            }`}
-          >
-            {t.message}
-          </button>
-        ))}
+      <div className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+12px)] z-[95] flex w-[calc(100vw-24px)] max-w-sm -translate-x-1/2 flex-col items-center gap-2 lg:top-5">
+        {toasts.map((t) => {
+          const isError = t.type === 'error';
+          const Icon = isError
+            ? RiErrorWarningLine
+            : t.type === 'success'
+              ? RiCheckLine
+              : RiInformationLine;
+          return (
+            <div
+              key={t.id}
+              role={isError ? 'alert' : 'status'}
+              aria-live={isError ? 'assertive' : 'polite'}
+              onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
+              className={`animate-page pointer-events-auto inline-flex min-h-[40px] max-w-full items-center gap-2.5 px-4 py-2 text-[13.5px] font-medium shadow-xl cursor-pointer ${
+                isError
+                  ? 'w-full justify-between rounded-2xl border border-[#fca5a5]/60 bg-[var(--fintech-surface)] text-[#dc2626] dark:border-[#f87171]/40 dark:text-[#f87171]'
+                  : 'w-fit rounded-full border border-white/15 fintech-black-card text-white'
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="leading-snug">{t.message}</span>
+              </span>
+              {isError && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setToasts((prev) => prev.filter((item) => item.id !== t.id));
+                  }}
+                  aria-label="Dismiss alert"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full opacity-75 hover:opacity-100 cursor-pointer"
+                >
+                  <RiCloseLine className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
     </AppContext.Provider>
   );

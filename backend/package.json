@@ -12,7 +12,6 @@
     "test": "vitest run",
     "init-admin": "tsx src/database/scripts/initAdmin.ts",
     "seed-catalog": "tsx src/database/scripts/seedCatalog.ts",
-    "seed-demo": "tsx src/database/scripts/seedDemo.ts",
     "generate-vapid": "node -e \"import('web-push').then(w => console.log(JSON.stringify(w.default.generateVAPIDKeys(), null, 2)))\""
   },
   "dependencies": {

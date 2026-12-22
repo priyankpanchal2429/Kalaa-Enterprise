@@ -17,7 +17,6 @@ import { deleteCloudinaryImage, uploadImageBuffer } from '../../config/cloudinar
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { AppError } from '../../utils/AppError.js';
 import { AuditService } from '../../services/audit.service.js';
-import { DemoService } from '../../services/demo.service.js';
 import { env } from '../../config/env.js';
 
 export const settingsRouter = Router();
@@ -185,30 +184,5 @@ settingsRouter.get(
   asyncHandler(async (_req, res) => {
     const logs = await ActivityLogModel.find({}).sort({ createdAt: -1 }).limit(150).lean();
     res.json({ success: true, data: logs });
-  }),
-);
-
-settingsRouter.get(
-  '/demo-status',
-  asyncHandler(async (_req, res) => {
-    const status = await DemoService.getStatus();
-    res.json({ success: true, data: status });
-  }),
-);
-
-settingsRouter.post(
-  '/demo-seed',
-  asyncHandler(async (req, res) => {
-    const status = await DemoService.seedDemoData(req.user!.sub);
-    res.status(201).json({ success: true, data: status });
-  }),
-);
-
-settingsRouter.delete(
-  '/demo-seed',
-  asyncHandler(async (_req, res) => {
-    await DemoService.clearDemoData();
-    const status = await DemoService.getStatus();
-    res.json({ success: true, data: status });
   }),
 );
