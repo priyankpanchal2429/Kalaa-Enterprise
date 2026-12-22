@@ -189,16 +189,18 @@ export function SendLedgerSheet({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <Input
-                label="From Date (optional)"
+                label="From Date"
                 type="date"
+                className="px-2.5 text-[13px]"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
               />
               <Input
-                label="To Date (optional)"
+                label="To Date"
                 type="date"
+                className="px-2.5 text-[13px]"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
               />
@@ -211,40 +213,44 @@ export function SendLedgerSheet({
               onChange={(e) => setNote(e.target.value)}
             />
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               <Button
+                className="w-full"
                 loading={busyAction === 'IN_APP'}
                 disabled={Boolean(busyAction)}
                 onClick={() => void sendStatement('IN_APP')}
               >
-                <RiSendPlaneLine className="h-4 w-4" /> Send App Alert
+                <RiSendPlaneLine className="h-4 w-4" /> App Alert
               </Button>
               <Button
                 variant="secondary"
+                className="w-full"
                 loading={busyAction === 'WHATSAPP'}
                 disabled={Boolean(busyAction)}
                 onClick={() => void sendStatement('WHATSAPP')}
               >
-                <RiMessage3Line className="h-4 w-4" /> WhatsApp + Log
+                <RiMessage3Line className="h-4 w-4" /> WhatsApp
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               <Button
                 variant="secondary"
+                className="w-full"
                 loading={busyAction === 'VIEW'}
                 disabled={Boolean(busyAction)}
                 onClick={() => void openStatementPreview()}
               >
-                <RiFileList3Line className="h-4 w-4" /> View Statement
+                <RiFileList3Line className="h-4 w-4" /> Statement
               </Button>
               <Button
                 variant="secondary"
+                className="w-full"
                 loading={busyAction === 'PDF'}
                 disabled={Boolean(busyAction)}
                 onClick={() => void downloadPdf()}
               >
-                <RiDownloadLine className="h-4 w-4" /> Download PDF
+                <RiDownloadLine className="h-4 w-4" /> Save PDF
               </Button>
             </div>
           </div>

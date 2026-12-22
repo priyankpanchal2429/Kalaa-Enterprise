@@ -111,13 +111,15 @@ export function Input({
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string; error?: string }) {
   return (
-    <label className="block w-full">
+    <label className="block w-full min-w-0">
       {label && (
-        <span className="mb-1.5 block text-footnote-medium text-text-secondary">{label}</span>
+        <span className="mb-1.5 block truncate text-footnote-medium text-text-secondary">
+          {label}
+        </span>
       )}
       <input
         className={cx(
-          'w-full min-h-[40px] rounded-xl border bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular text-text-primary placeholder:text-text-placeholder outline-none transition-colors duration-150',
+          'w-full min-w-0 min-h-[40px] rounded-xl border bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular text-text-primary placeholder:text-text-placeholder outline-none transition-colors duration-150',
           error
             ? 'border-status-rose-text focus:border-status-rose-text'
             : 'border-border-default focus:border-border-focus',
@@ -137,13 +139,15 @@ export function Select({
   ...props
 }: React.SelectHTMLAttributes<HTMLSelectElement> & { label?: string }) {
   return (
-    <label className="block w-full">
+    <label className="block w-full min-w-0">
       {label && (
-        <span className="mb-1.5 block text-footnote-medium text-text-secondary">{label}</span>
+        <span className="mb-1.5 block truncate text-footnote-medium text-text-secondary">
+          {label}
+        </span>
       )}
       <select
         className={cx(
-          'w-full min-h-[40px] rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular text-text-primary outline-none transition-colors duration-150 focus:border-border-focus',
+          'w-full min-w-0 min-h-[40px] rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3.5 text-body-regular text-text-primary outline-none transition-colors duration-150 focus:border-border-focus',
           className,
         )}
         {...props}

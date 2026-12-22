@@ -1412,24 +1412,24 @@ export function CustomerPaymentsPage() {
           <RiFileList3Line className="h-3.5 w-3.5" /> Statement
         </Button>
       </div>
-      <Card className="p-5 lg:hidden">
-        <div className="grid grid-cols-3 gap-3 text-center">
-          <div>
+      <Card className="p-4 lg:hidden">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="min-w-0">
             <p className="text-[11px] text-text-secondary">Total Billing</p>
-            <p className="mt-1 text-[14px] font-bold">
+            <p className="mt-1 truncate text-[14px] font-bold tabular-nums">
               <Money paise={data.summary.totalBilledPaise} compact />
             </p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] text-text-secondary">Total Paid</p>
-            <p className="mt-1 text-[14px] font-bold text-text-primary">
+            <p className="mt-1 truncate text-[14px] font-bold text-text-primary tabular-nums">
               <Money paise={data.summary.totalPaidPaise} compact />
             </p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] text-text-secondary">Outstanding</p>
             <p
-              className={`mt-1 text-[14px] font-bold ${
+              className={`mt-1 truncate text-[14px] font-bold tabular-nums ${
                 data.summary.outstandingPaise > 0
                   ? 'text-[#dc2626] dark:text-[#f87171]'
                   : 'text-text-primary'
@@ -1439,7 +1439,7 @@ export function CustomerPaymentsPage() {
             </p>
           </div>
         </div>
-        <p className="mt-3 text-center text-[11px] text-text-secondary">
+        <p className="mt-2.5 border-t border-separator-border pt-2.5 text-center text-[11px] text-text-secondary">
           Read-only financial statement maintained by Kalaa Enterprise.
         </p>
       </Card>

@@ -122,21 +122,21 @@ export function LedgerStatementSheet({
       open={open}
       onClose={onClose}
       size="lg"
-      title="Account Ledger Statement"
+      title="Account Statement"
       footer={
         customer ? (
           <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="secondary"
-              className="flex-1"
+              className="hidden flex-1 sm:inline-flex"
               onClick={() => window.print()}
             >
               <RiPrinterLine className="h-4 w-4" /> Print
             </Button>
             <Button
               type="button"
-              className="flex-1"
+              className="w-full sm:flex-1"
               loading={downloading}
               onClick={() => void handleDownloadPdf()}
             >
@@ -149,46 +149,52 @@ export function LedgerStatementSheet({
       {loading && !customer ? (
         <PageLoader />
       ) : customer ? (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {/* Header Block */}
-          <div className="flex flex-wrap items-start justify-between gap-2 rounded-2xl bg-[var(--fintech-surface-soft)] p-4">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary">
-                {sellerName}
-              </p>
-              <p className="mt-0.5 truncate text-[16px] font-semibold text-text-primary">
-                {customer.companyName}
-              </p>
-              <p className="text-[12.5px] text-text-secondary">
-                {customer.name} · {customer.mobile}
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="doc-code inline-block rounded-full bg-[var(--fintech-surface)] px-2.5 py-1 text-[11px] font-semibold text-text-primary">
+          <div className="space-y-2 rounded-2xl bg-[var(--fintech-surface-soft)] p-3.5 sm:p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-text-tertiary">
+                  {sellerName}
+                </p>
+                <p className="mt-0.5 truncate text-[15px] font-semibold text-text-primary sm:text-[16px]">
+                  {customer.companyName}
+                </p>
+                <p className="truncate text-[12px] text-text-secondary">
+                  {customer.name}
+                  {customer.mobile ? ` · ${customer.mobile}` : ''}
+                </p>
+              </div>
+              <span className="doc-code shrink-0 rounded-full bg-[var(--fintech-surface)] px-2.5 py-1 text-[11px] font-semibold text-text-primary">
                 {customer.customerCode}
               </span>
-              <p className="mt-1 text-[11px] text-text-tertiary">{periodLabel}</p>
+            </div>
+            <div className="flex items-center justify-between border-t border-separator-border pt-2 text-[11px] text-text-tertiary">
+              <span>{periodLabel}</span>
+              <span className="tabular-nums">
+                {filteredEntries.length} entr{filteredEntries.length === 1 ? 'y' : 'ies'}
+              </span>
             </div>
           </div>
 
           {/* 3-Column Financial Totals */}
-          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-center">
-            <div>
-              <p className="text-[11px] text-text-secondary">Total Billed</p>
-              <p className="mt-1 text-[14px] font-bold text-text-primary">
+          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3 text-center sm:p-4">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-medium text-text-secondary">Total Billed</p>
+              <p className="mt-0.5 truncate text-[13.5px] font-bold text-text-primary tabular-nums sm:text-[15px]">
                 <Money paise={customer.cachedTotalBilledPaise} compact />
               </p>
             </div>
-            <div>
-              <p className="text-[11px] text-text-secondary">Total Paid</p>
-              <p className="mt-1 text-[14px] font-bold text-status-lime-text">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-medium text-text-secondary">Total Paid</p>
+              <p className="mt-0.5 truncate text-[13.5px] font-bold text-status-lime-text tabular-nums sm:text-[15px]">
                 <Money paise={customer.cachedTotalPaidPaise} compact />
               </p>
             </div>
-            <div>
-              <p className="text-[11px] text-text-secondary">Outstanding</p>
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-medium text-text-secondary">Outstanding</p>
               <p
-                className={`mt-1 text-[14px] font-bold ${
+                className={`mt-0.5 truncate text-[13.5px] font-bold tabular-nums sm:text-[15px] ${
                   customer.cachedOutstandingPaise > 0
                     ? 'text-[#dc2626] dark:text-[#f87171]'
                     : 'text-text-primary'
@@ -200,42 +206,60 @@ export function LedgerStatementSheet({
           </div>
 
           {/* Date Filter */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <Input
-              label="From Date"
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-            />
-            <Input
-              label="To Date"
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-            />
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                label="From Date"
+                type="date"
+                className="px-2.5 text-[13px]"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+              <Input
+                label="To Date"
+                type="date"
+                className="px-2.5 text-[13px]"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
+            </div>
+            {(fromDate || toDate) && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFromDate('');
+                    setToDate('');
+                  }}
+                  className="text-[11.5px] font-medium text-text-secondary underline-offset-2 hover:text-text-primary hover:underline cursor-pointer"
+                >
+                  Clear date filter
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Entries */}
           {loading ? (
             <PageLoader />
           ) : filteredEntries.length === 0 ? (
-            <div className="rounded-2xl bg-[var(--fintech-surface-soft)] px-4 py-8 text-center text-[13px] text-text-secondary">
+            <div className="rounded-2xl bg-[var(--fintech-surface-soft)] px-4 py-7 text-center text-[13px] text-text-secondary">
               No transactions recorded in this period.
             </div>
           ) : (
             <>
-              <div className="divide-y divide-separator-border rounded-2xl border border-border-default bg-[var(--fintech-surface)] sm:hidden">
+              <div className="divide-y divide-separator-border overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] sm:hidden">
                 {filteredEntries.map((entry) => (
-                  <div key={entry._id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                    <div className="min-w-0">
+                  <div key={entry._id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-semibold text-text-primary">
                         {entry.description}
                       </p>
-                      <p className="doc-code text-[11px] text-text-secondary">
+                      <p className="doc-code mt-0.5 truncate text-[11px] text-text-secondary">
                         {new Date(entry.entryDate).toLocaleDateString('en-IN')} · {entry.refNumber}
                       </p>
                     </div>
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0 text-right tabular-nums">
                       {entry.debitPaise > 0 ? (
                         <p className="text-[13.5px] font-semibold text-[#dc2626] dark:text-[#f87171]">
                           +<Money paise={entry.debitPaise} />
@@ -245,7 +269,7 @@ export function LedgerStatementSheet({
                           -<Money paise={entry.creditPaise} />
                         </p>
                       )}
-                      <p className="text-[11px] text-text-secondary">
+                      <p className="mt-0.5 text-[11px] text-text-secondary">
                         Bal: <Money paise={entry.runningBalancePaise} />
                       </p>
                     </div>
