@@ -1399,11 +1399,12 @@ export function CustomerPaymentsPage() {
 
   return (
     <div className="space-y-4 lg:space-y-5">
-      <div className="flex items-center justify-between gap-2 px-1 lg:hidden">
-        <h1 className="text-[21px] font-bold">My Account &amp; Ledger</h1>
+      <div className="flex items-center justify-between gap-2 px-0.5 lg:hidden">
+        <h1 className="truncate text-[20px] font-bold">Account &amp; Ledger</h1>
         <Button
           size="sm"
           variant="secondary"
+          className="shrink-0"
           loading={downloadingKey === 'statement'}
           onClick={() =>
             void handleDownload(
