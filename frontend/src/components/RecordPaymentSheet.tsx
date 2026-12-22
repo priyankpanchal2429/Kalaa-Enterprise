@@ -11,21 +11,24 @@ import { useApp } from '@/contexts/AppContext';
 import {
   Button,
   Input,
+  Money,
   Select,
   Sheet,
-  StepProgress,
   Textarea,
+  formatDateShort,
 } from '@/components/ui';
+import { cx } from '@/utils/cx';
 
 export interface RecordPaymentCustomerOption {
   _id: string;
   name: string;
   companyName: string;
+  cachedOutstandingPaise?: number;
 }
 
 /**
- * Shared 2-step Record Payment right-side drawer used from both the Admin
- * Dashboard quick action and the Payments & Ledger page.
+ * Shared single-screen Record Payment right-side drawer used from both the
+ * Admin Dashboard quick action and the Payments & Ledger page.
  */
 export function RecordPaymentSheet({
   open,
@@ -43,7 +46,6 @@ export function RecordPaymentSheet({
   onSuccess?: () => void;
 }) {
   const { toast } = useApp();
-  const [step, setStep] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
@@ -64,19 +66,22 @@ export function RecordPaymentSheet({
   );
 
   const customerList = providedCustomers ?? fetchedCustomers;
+  const selectedCustomer = customerList.find((c) => c._id === form.customerId);
+  const parsedAmount = Number(form.amountRupees);
+  const previewPaise =
+    Number.isFinite(parsedAmount) && parsedAmount > 0 ? rupeesToPaise(parsedAmount) : 0;
 
   useEffect(() => {
     if (!open) return;
-    setStep(0);
     setError('');
-    setForm((prev) => ({
-      ...prev,
-      customerId: initialCustomerId || prev.customerId || customerList[0]?._id || '',
+    setForm({
+      customerId: initialCustomerId || customerList[0]?._id || '',
       amountRupees: initialAmountRupees,
-      paymentDate: new Date().toISOString().slice(0, 10),
+      method: 'UPI',
       reference: '',
+      paymentDate: new Date().toISOString().slice(0, 10),
       notes: '',
-    }));
+    });
   }, [open, initialCustomerId, initialAmountRupees]);
 
   useEffect(() => {
@@ -87,32 +92,16 @@ export function RecordPaymentSheet({
     }));
   }, [open, form.customerId, customerList, initialCustomerId]);
 
-  const handleNext = () => {
-    if (!form.customerId) {
-      setError('Select a customer first');
-      return;
-    }
-    const amt = Number(form.amountRupees);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setError('Enter a valid amount greater than ₹0');
-      return;
-    }
-    setError('');
-    setStep(1);
-  };
-
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (busy) return;
     if (!form.customerId) {
       setError('Select a customer first');
-      setStep(0);
       return;
     }
     const amt = Number(form.amountRupees);
     if (!Number.isFinite(amt) || amt <= 0) {
       setError('Enter a valid amount greater than ₹0');
-      setStep(0);
       return;
     }
     setError('');
@@ -150,128 +139,147 @@ export function RecordPaymentSheet({
       open={open}
       onClose={onClose}
       title="Record Payment"
-      subtitle="Post a payment to a customer ledger"
+      subtitle="Post a payment entry to the customer ledger"
       footer={
         <div className="flex items-center justify-between gap-2.5">
-          {step > 0 ? (
-            <Button type="button" variant="secondary" onClick={() => setStep(0)} disabled={busy}>
-              Back
-            </Button>
-          ) : (
-            <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
-              Cancel
-            </Button>
-          )}
-          {step === 0 ? (
-            <Button type="button" onClick={handleNext} className="flex-1 sm:flex-none sm:min-w-[140px]">
-              Continue
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              loading={busy}
-              onClick={() => void handleSubmit()}
-              className="flex-1 sm:flex-none sm:min-w-[160px]"
-            >
-              Save Payment
-            </Button>
-          )}
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            loading={busy}
+            onClick={() => void handleSubmit()}
+            className="flex-1 sm:flex-none sm:min-w-[160px]"
+          >
+            Save Payment
+          </Button>
         </div>
       }
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (step === 0) handleNext();
-          else void handleSubmit();
-        }}
-        noValidate
-        className="space-y-3.5"
-      >
-        <StepProgress
-          steps={['Customer & Amount', 'Method & Details']}
-          currentStep={step}
-          onSelectStep={setStep}
-        />
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
+        {/* Dashboard-Matched Live Summary Card */}
+        <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-medium text-white/70">Amount Received</span>
+            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+              {PAYMENT_METHOD_LABELS[form.method]}
+            </span>
+          </div>
+          <p className="font-display mt-2 text-[28px] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums">
+            <Money paise={previewPaise} />
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/12 pt-2.5 text-[11.5px] text-white/75">
+            <span className="min-w-0 truncate font-medium text-white/90">
+              {selectedCustomer ? `${selectedCustomer.companyName} (${selectedCustomer.name})` : 'Select a customer'}
+            </span>
+            <span className="shrink-0 tabular-nums">
+              {typeof selectedCustomer?.cachedOutstandingPaise === 'number' ? (
+                <>
+                  Due <Money paise={Math.max(0, selectedCustomer.cachedOutstandingPaise)} compact />
+                </>
+              ) : (
+                formatDateShort(form.paymentDate)
+              )}
+            </span>
+          </div>
+        </div>
 
         {error && (
           <div
             role="alert"
-            className="rounded-xl bg-status-rose-background px-3.5 py-2.5 text-[13px] font-medium text-status-rose-text"
+            className="rounded-2xl bg-status-rose-background px-4 py-3 text-[13px] font-medium text-status-rose-text"
           >
             {error}
           </div>
         )}
 
-        {step === 0 && (
-          <>
-            <Select
-              label="Customer"
-              value={form.customerId}
-              onChange={(e) => {
-                setForm({ ...form, customerId: e.target.value });
-                if (error) setError('');
-              }}
-              required
-            >
-              <option value="">Select customer</option>
-              {customerList.map((c) => (
-                <option key={c._id} value={c._id}>
-                  {c.companyName} ({c.name})
-                </option>
-              ))}
-            </Select>
+        {/* Section 1: Customer & Amount */}
+        <section className="space-y-3.5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+          <h3 className="text-[14px] font-semibold text-text-primary">Customer &amp; Amount</h3>
+          <Select
+            label="Customer"
+            value={form.customerId}
+            onChange={(e) => {
+              setForm({ ...form, customerId: e.target.value });
+              if (error) setError('');
+            }}
+            required
+          >
+            <option value="">Select customer</option>
+            {customerList.map((c) => (
+              <option key={c._id} value={c._id}>
+                {c.companyName} ({c.name})
+              </option>
+            ))}
+          </Select>
+
+          <Input
+            label="Amount Received (₹)"
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min={0.01}
+            placeholder="0.00"
+            value={form.amountRupees}
+            onChange={(e) => {
+              setForm({ ...form, amountRupees: e.target.value });
+              if (error) setError('');
+            }}
+            required
+          />
+        </section>
+
+        {/* Section 2: Payment Method & Details */}
+        <section className="space-y-3.5 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]">
+          <h3 className="text-[14px] font-semibold text-text-primary">Payment Details</h3>
+
+          <div>
+            <span className="mb-1.5 block text-footnote-medium text-text-secondary">Method</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Payment method">
+              {Object.entries(PAYMENT_METHOD_LABELS).map(([key, label]) => {
+                const active = form.method === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setForm({ ...form, method: key as PaymentMethod })}
+                    className={cx(
+                      'inline-flex h-8 items-center rounded-full px-3 text-caption-1-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer',
+                      active
+                        ? 'fintech-black-card text-white shadow-xs'
+                        : 'border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary hover:border-border-strong hover:text-text-primary',
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
-              label="Amount Received (₹)"
-              type="number"
-              step="0.01"
-              min={0.01}
-              placeholder="0.00"
-              value={form.amountRupees}
-              onChange={(e) => {
-                setForm({ ...form, amountRupees: e.target.value });
-                if (error) setError('');
-              }}
+              label="Payment Date"
+              type="date"
+              value={form.paymentDate}
+              onChange={(e) => setForm({ ...form, paymentDate: e.target.value })}
               required
             />
-          </>
-        )}
-
-        {step === 1 && (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <Select
-                label="Method"
-                value={form.method}
-                onChange={(e) => setForm({ ...form, method: e.target.value as PaymentMethod })}
-              >
-                {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-              <Input
-                label="Payment Date"
-                type="date"
-                value={form.paymentDate}
-                onChange={(e) => setForm({ ...form, paymentDate: e.target.value })}
-                required
-              />
-            </div>
             <Input
               label="Transaction Reference (optional)"
               placeholder="UTR / Cheque # / Ref"
               value={form.reference}
               onChange={(e) => setForm({ ...form, reference: e.target.value })}
             />
-            <Textarea
-              label="Notes"
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            />
-          </>
-        )}
+          </div>
+
+          <Textarea
+            label="Notes (optional)"
+            placeholder="Payment remarks or invoice reference..."
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+          />
+        </section>
       </form>
     </Sheet>
   );
