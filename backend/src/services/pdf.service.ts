@@ -124,7 +124,7 @@ export function streamInvoicePdf(invoice: IInvoice, res: Response): void {
   doc
     .fontSize(8)
     .fillColor('#8E8E93')
-    .text('This is a computer-generated invoice issued by Kalaa Enterprise.', 48, 780, {
+    .text('This is a computer-generated invoice issued by Kalaa Enterprise.', 48, 760, {
       align: 'center',
       width: 499,
     });
@@ -238,8 +238,8 @@ export function streamLedgerPdf(
       }
       doc.fontSize(8.5).fillColor('#1D1D1F');
       doc.text(new Date(entry.entryDate).toLocaleDateString('en-IN'), 54, y, { width: 64 });
-      doc.text(entry.refNumber, 120, y, { width: 88 });
-      doc.text(entry.description, 210, y, { width: 150, ellipsis: true, height: 14 });
+      doc.text(String(entry.refNumber ?? ''), 120, y, { width: 88 });
+      doc.text(String(entry.description ?? ''), 210, y, { width: 150, ellipsis: true, height: 14 });
       doc
         .fillColor(entry.debitPaise > 0 ? '#DC2626' : '#6E6E73')
         .text(entry.debitPaise > 0 ? formatINR(entry.debitPaise) : '-', 362, y, { width: 60, align: 'right' });
@@ -259,7 +259,7 @@ export function streamLedgerPdf(
     .font('Helvetica')
     .fontSize(8)
     .fillColor('#8E8E93')
-    .text(`Computer-generated statement from ${seller.companyName}.`, 48, 780, {
+    .text(`Computer-generated statement from ${seller.companyName}.`, 48, 760, {
       align: 'center',
       width: 499,
     });

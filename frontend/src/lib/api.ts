@@ -139,19 +139,78 @@ export async function apiRequest<T>(
 }
 
 export async function downloadAuthorizedFile(path: string, filename: string): Promise<void> {
-  const headers = new Headers();
-  if (inMemoryAccessToken) headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
-  const res = await fetch(getApiUrl(path), { headers, credentials: 'include' });
-  if (!res.ok) {
-    throw new ApiError(res.status, 'Failed to download file');
+  const buildFetch = () => {
+    const headers = new Headers();
+    headers.set('X-App-Portal', getAppPortal());
+    if (inMemoryAccessToken) headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
+    return fetch(getApiUrl(path), { headers, credentials: 'include' });
+  };
+
+  let res = await buildFetch();
+  if (res.status === 401) {
+    const newToken = await silentRefresh();
+    if (newToken) {
+      res = await buildFetch();
+    } else {
+      inMemoryAccessToken = null;
+      onSessionExpiredCb?.();
+      throw new ApiError(401, 'Session expired. Please sign in again.', 'UNAUTHORIZED');
+    }
   }
-  const blob = await res.blob();
+
+  if (!res.ok) {
+    let payload: { message?: string; code?: string } = {};
+    try {
+      payload = await res.json();
+    } catch {
+      // Non-JSON response
+    }
+    throw new ApiError(
+      res.status,
+      payload.message ?? `Failed to download file (${res.status})`,
+      payload.code ?? 'HTTP_ERROR',
+    );
+  }
+
+  const rawBlob = await res.blob();
+  const mimeType = rawBlob.type || 'application/pdf';
+  const blob = new Blob([rawBlob], { type: mimeType });
+
+  const isIos = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isStandalone =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
+
+  if (isIos && isStandalone && typeof navigator.share === 'function') {
+    const file = new File([blob], filename, { type: mimeType });
+    const navWithShare = navigator as Navigator & {
+      canShare?: (data?: ShareData) => boolean;
+    };
+    if (navWithShare.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: filename });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+  }
+
   const url = URL.createObjectURL(blob);
+  if (isIos && isStandalone) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
+
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Defer revocation so mobile DownloadManager reads the blob before cleanup
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

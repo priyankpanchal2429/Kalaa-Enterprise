@@ -1372,6 +1372,7 @@ interface CustomerLedgerData {
 
 export function CustomerPaymentsPage() {
   const { liveTick, toast } = useApp();
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const { data, loading } = useCachedQuery<CustomerLedgerData>(
     'customer:ledger',
     () => apiRequest<CustomerLedgerData>('/api/v1/finance/customer/ledger'),
@@ -1380,6 +1381,18 @@ export function CustomerPaymentsPage() {
       onError: (err) => toast(err.message, 'error'),
     },
   );
+
+  const handleDownload = async (key: string, path: string, filename: string) => {
+    if (downloadingKey) return;
+    setDownloadingKey(key);
+    try {
+      await downloadAuthorizedFile(path, filename);
+    } catch (err) {
+      toast((err as Error).message || 'Could not download PDF', 'error');
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
 
   if (loading && !data) return <PageLoader />;
   if (!data) return null;
@@ -1391,8 +1404,13 @@ export function CustomerPaymentsPage() {
         <Button
           size="sm"
           variant="secondary"
+          loading={downloadingKey === 'statement'}
           onClick={() =>
-            downloadAuthorizedFile('/api/v1/finance/customer/ledger/pdf', 'Kalaa-Ledger-Statement.pdf')
+            void handleDownload(
+              'statement',
+              '/api/v1/finance/customer/ledger/pdf',
+              'Kalaa-Ledger-Statement.pdf',
+            )
           }
         >
           <RiDownloadLine className="h-3.5 w-3.5" /> Statement PDF
@@ -1502,8 +1520,10 @@ export function CustomerPaymentsPage() {
                   variant="secondary"
                   size="sm"
                   className="mt-3 w-full"
+                  loading={downloadingKey === inv._id}
                   onClick={() =>
-                    downloadAuthorizedFile(
+                    void handleDownload(
+                      inv._id,
                       `/api/v1/finance/invoices/${inv._id}/pdf`,
                       `${inv.invoiceNumber}.pdf`,
                     )
@@ -1524,8 +1544,13 @@ export function CustomerPaymentsPage() {
               size="sm"
               variant="secondary"
               className="hidden lg:inline-flex"
+              loading={downloadingKey === 'statement'}
               onClick={() =>
-                downloadAuthorizedFile('/api/v1/finance/customer/ledger/pdf', 'Kalaa-Ledger-Statement.pdf')
+                void handleDownload(
+                  'statement',
+                  '/api/v1/finance/customer/ledger/pdf',
+                  'Kalaa-Ledger-Statement.pdf',
+                )
               }
             >
               <RiDownloadLine className="h-3.5 w-3.5" /> Statement PDF

@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { PassThrough } from 'node:stream';
+import type { Response } from 'express';
 import {
   rupeesToPaise,
   paiseToRupees,
@@ -11,6 +13,7 @@ import {
   recordPaymentSchema,
   ORDER_STATUS_TRANSITIONS,
 } from '@kalaa/shared';
+import { streamLedgerPdf } from '../src/services/pdf.service.js';
 
 describe('Financial integer paise utilities', () => {
   it('converts rupees to exact integer paise without float drift', () => {
@@ -78,5 +81,39 @@ describe('Security & input validation schemas', () => {
     expect(ORDER_STATUS_TRANSITIONS.DELIVERED).toEqual([]);
     expect(ORDER_STATUS_TRANSITIONS.CANCELLED).toEqual([]);
     expect(ORDER_STATUS_TRANSITIONS.NEW_ORDER).toContain('CONFIRMED');
+  });
+});
+
+describe('Ledger Statement PDF generator', () => {
+  it('streams valid PDF bytes for a customer ledger statement', async () => {
+    const chunks: Buffer[] = [];
+    const stream = new PassThrough() as PassThrough & Partial<Response>;
+    stream.setHeader = () => stream as unknown as Response;
+    stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+
+    await new Promise<void>((resolve, reject) => {
+      stream.on('finish', resolve);
+      stream.on('error', reject);
+      streamLedgerPdf(
+        {
+          seller: { companyName: 'Kalaa Enterprise', mobile: '9876543210' },
+          customer: {
+            customerCode: 'CUST-0001',
+            name: 'Priyank',
+            companyName: 'Rajesh Engineering',
+            mobile: '9000000001',
+            cachedTotalBilledPaise: 1180000,
+            cachedTotalPaidPaise: 500000,
+            cachedOutstandingPaise: 680000,
+          },
+          entries: [],
+        },
+        stream as unknown as Response,
+      );
+    });
+
+    const pdf = Buffer.concat(chunks);
+    expect(pdf.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+    expect(pdf.length).toBeGreaterThan(500);
   });
 });

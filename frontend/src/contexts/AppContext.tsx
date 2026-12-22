@@ -77,6 +77,54 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+/**
+ * Checks if a newer Vite bundle is deployed on Vercel and updates any registered Service Worker.
+ * Returns true if the page initiated a reload onto the new build.
+ */
+async function checkForNewBuildAndUpdateSw(): Promise<boolean> {
+  if (typeof window === 'undefined' || !navigator.onLine) return false;
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker
+      .getRegistration()
+      .then((reg) => reg?.update())
+      .catch(() => undefined);
+  }
+
+  try {
+    const currentScript = document
+      .querySelector('script[type="module"][src*="/assets/"]')
+      ?.getAttribute('src');
+    if (!currentScript) return false;
+
+    const htmlPath = window.location.pathname.startsWith('/admin')
+      ? '/admin/index.html'
+      : window.location.pathname.startsWith('/customer')
+        ? '/customer/index.html'
+        : '/index.html';
+
+    const resp = await fetch(`${htmlPath}?_=${Date.now()}`, { cache: 'no-store' });
+    if (!resp.ok) return false;
+
+    const html = await resp.text();
+    // Guard against unexpected fallback pages before reloading to prevent reload loops
+    if (html.includes('type="module"') && html.includes('/assets/') && !html.includes(currentScript)) {
+      if ('caches' in window) {
+        await caches
+          .keys()
+          .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+          .catch(() => undefined);
+      }
+      window.location.reload();
+      return true;
+    }
+  } catch {
+    // Transient network error — continue with in-place data sync
+  }
+
+  return false;
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('boardui:theme') || localStorage.getItem('ke-theme');
@@ -100,6 +148,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   });
   const lastRefreshAtRef = useRef<number>(Date.now());
+  const lastAutoSyncAtRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    void checkForNewBuildAndUpdateSw();
+  }, []);
 
   useEffect(() => {
     const onBeforeInstall = (e: Event) => {
@@ -143,7 +196,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
+    const onOnline = () => {
+      setIsOnline(true);
+      if (Date.now() - lastAutoSyncAtRef.current < 3000) return;
+      lastAutoSyncAtRef.current = Date.now();
+      void checkForNewBuildAndUpdateSw().then((reloading) => {
+        if (!reloading) setLiveTick((t) => t + 1);
+      });
+    };
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -194,10 +254,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => setOnSessionExpired(null);
   }, [toast]);
 
-  // Proactive silent refresh before 15m access token expiry + on PWA resume (single-flight)
+  const refreshUser = useCallback(async () => {
+    const me = await apiRequest<AuthUser>('/api/v1/auth/me');
+    setUser(me);
+  }, []);
+
+  // Proactive silent refresh + automatic in-place data sync when opening/resuming Admin or Customer PWA
   useEffect(() => {
     if (!user) return;
-    const run = async (force = false) => {
+    const runTokenRefresh = async (force = false) => {
       if (!force && Date.now() - lastRefreshAtRef.current < 10 * 60 * 1000) return;
       const result = await performSilentRefresh();
       if (!result) return; // Offline / transient error — keep session state
@@ -211,23 +276,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const interval = setInterval(() => void run(true), 14 * 60 * 1000);
+    const syncOnAppOpen = async () => {
+      if (!navigator.onLine) return;
+      if (Date.now() - lastAutoSyncAtRef.current < 3000) return;
+      lastAutoSyncAtRef.current = Date.now();
+
+      const reloading = await checkForNewBuildAndUpdateSw();
+      if (reloading) return;
+
+      await runTokenRefresh(false);
+      setLiveTick((t) => t + 1);
+      void refreshUser().catch(() => undefined);
+    };
+
+    const interval = setInterval(() => void runTokenRefresh(true), 14 * 60 * 1000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void run(false);
+        void syncOnAppOpen();
       }
     };
+    const onResume = () => {
+      void syncOnAppOpen();
+    };
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onResume);
+    window.addEventListener('focus', onResume);
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onResume);
+      window.removeEventListener('focus', onResume);
     };
-  }, [user]);
-
-  const refreshUser = useCallback(async () => {
-    const me = await apiRequest<AuthUser>('/api/v1/auth/me');
-    setUser(me);
-  }, []);
+  }, [user, refreshUser]);
 
   // Restore session silently via single-flight HttpOnly refresh cookie
   useEffect(() => {
@@ -379,43 +459,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Check if a newer frontend bundle is deployed on Vercel; if so, clear cache & reload
-      try {
-        const currentScript = document
-          .querySelector('script[type="module"][src*="/assets/"]')
-          ?.getAttribute('src');
-        if (currentScript && navigator.onLine) {
-          const htmlPath = window.location.pathname.startsWith('/admin')
-            ? '/admin/index.html'
-            : window.location.pathname.startsWith('/customer')
-              ? '/customer/index.html'
-              : '/index.html';
-          const resp = await fetch(`${htmlPath}?_=${Date.now()}`, { cache: 'no-store' });
-          if (resp.ok) {
-            const html = await resp.text();
-            if (!html.includes(currentScript)) {
-              if ('caches' in window) {
-                await caches
-                  .keys()
-                  .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
-                  .catch(() => undefined);
-              }
-              window.location.reload();
-              return;
-            }
-          }
-        }
-      } catch {
-        // Offline or transient error — fall through to in-place data refresh
-      }
+      const reloading = await checkForNewBuildAndUpdateSw();
+      if (reloading) return;
 
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker
-          .getRegistration()
-          .then((reg) => reg?.update())
-          .catch(() => undefined);
-      }
-
+      lastAutoSyncAtRef.current = Date.now();
       setLiveTick((t) => t + 1);
       void refreshUser().catch(() => undefined);
       await new Promise((resolve) => setTimeout(resolve, 550));
