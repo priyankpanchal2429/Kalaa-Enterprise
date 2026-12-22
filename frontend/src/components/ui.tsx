@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Switch as AriaSwitch } from 'react-aria-components';
 import { RiCalendarLine, RiCheckLine, RiCloseLine, RiFileCopyLine } from '@remixicon/react';
 import { formatINR } from '@kalaa/shared';
@@ -7,6 +8,7 @@ import { Button as BoardButton } from '@/components/base/buttons/button';
 import { Chip, type ChipColor } from '@/components/base/badges/chip';
 import { Skeleton } from '@/components/base/skeleton/skeleton';
 import { Spinner } from '@/components/base/spinner/spinner';
+import { ScrollFade, useScrollFade } from '@/components/foundations/scroll-fade/scroll-fade';
 import { BrandLogo } from '@/components/BrandLogo';
 import { cx } from '@/utils/cx';
 
@@ -129,9 +131,9 @@ export function Card({
           : undefined
       }
       className={cx(
-        'rounded-[20px] bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)] lg:rounded-2xl lg:border lg:border-border-default lg:p-5',
+        'rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)] transition-[border-color,box-shadow,transform] duration-200 lg:p-5',
         onClick &&
-          'cursor-pointer transition-colors duration-150 hover:border-border-strong active:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
+          'cursor-pointer hover:border-border-strong hover:shadow-md active:scale-[0.992] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
         className,
       )}
     >
@@ -145,6 +147,7 @@ export function Button({
   variant = 'primary',
   size = 'md',
   loading = false,
+  wrap = false,
   className = '',
   disabled,
   type = 'button',
@@ -153,19 +156,20 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'hero';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
+  wrap?: boolean;
 }) {
   if (variant === 'hero') {
     const heroSizes = {
-      sm: 'min-h-[34px] px-3.5 text-caption-1-semibold rounded-xl',
-      md: 'min-h-[40px] px-4 text-body-medium rounded-xl',
-      lg: 'min-h-[44px] px-5 text-body-semibold rounded-xl',
+      sm: 'h-8 px-3 text-caption-1-semibold rounded-[8px]',
+      md: 'h-9 px-3.5 text-body-medium rounded-[10px]',
+      lg: 'min-h-[44px] px-5 text-body-semibold rounded-[10px]',
     }[size];
     return (
       <button
         type={type}
         disabled={disabled || loading}
         className={cx(
-          'inline-flex items-center justify-center gap-2 bg-background-primary-default text-text-primary font-medium transition-opacity duration-150 hover:opacity-90 active:scale-[0.985] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer',
+          'inline-flex items-center justify-center gap-2 bg-white text-[#111318] font-semibold transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer',
           heroSizes,
           className,
         )}
@@ -180,7 +184,10 @@ export function Button({
   const mappedVariant = variant === 'primary' ? 'primary' : variant === 'danger' ? 'danger' : variant === 'ghost' ? 'ghost' : 'secondary';
   const mappedSize = size === 'sm' ? 'small' : 'medium';
 
-  const roundedClass = size === 'sm' ? 'rounded-[8px] px-3' : 'rounded-[10px]';
+  const roundedClass =
+    size === 'sm'
+      ? 'rounded-[8px] px-3 text-caption-1-semibold'
+      : 'rounded-[10px] px-3.5';
 
   return (
     <BoardButton
@@ -188,7 +195,13 @@ export function Button({
       variant={mappedVariant}
       size={mappedSize}
       disabled={disabled || loading}
-      className={cx('whitespace-nowrap', roundedClass, size === 'lg' && 'min-h-[44px] px-5', className)}
+      className={cx(
+        'transition-[transform,opacity,border-color,background-color] duration-150 active:scale-[0.98]',
+        wrap ? 'h-auto min-h-[36px] py-1.5 whitespace-normal text-center leading-snug' : 'whitespace-nowrap',
+        roundedClass,
+        size === 'lg' && 'h-auto min-h-[44px] px-5 text-body-semibold',
+        className,
+      )}
       {...props}
     >
       {loading && <Spinner size="xs" aria-hidden />}
@@ -365,17 +378,36 @@ export function StatusDot({
   children,
   tone = 'neutral',
   className = '',
+  pulse = false,
 }: {
   children: React.ReactNode;
   tone?: 'red' | 'green' | 'orange' | 'blue' | 'neutral';
   className?: string;
+  pulse?: boolean;
 }) {
   return (
-    <span className={cx('inline-flex shrink-0 items-center gap-1.5 font-semibold text-text-primary', className)}>
-      <span
-        className={cx('h-1.5 w-1.5 shrink-0 rounded-full', STATUS_DOT_CLASSES[tone])}
-        aria-hidden="true"
-      />
+    <span
+      className={cx(
+        'inline-flex shrink-0 items-center gap-1.5 font-semibold text-text-primary transition-colors duration-200',
+        className,
+      )}
+    >
+      <span className="relative flex h-2 w-2 shrink-0 items-center justify-center" aria-hidden="true">
+        {pulse && (
+          <span
+            className={cx(
+              'absolute inline-flex h-full w-full animate-ping rounded-full opacity-55 motion-reduce:hidden',
+              STATUS_DOT_CLASSES[tone],
+            )}
+          />
+        )}
+        <span
+          className={cx(
+            'relative h-1.5 w-1.5 rounded-full transition-colors duration-200',
+            STATUS_DOT_CLASSES[tone],
+          )}
+        />
+      </span>
       <span>{children}</span>
     </span>
   );
@@ -476,11 +508,17 @@ export function CopyCode({ code }: { code: string }) {
       type="button"
       onClick={handleCopy}
       aria-label={`Copy ${code}`}
-      className="inline-flex items-center gap-1.5 text-left doc-code text-body-semibold text-text-primary hover:opacity-75 cursor-pointer"
+      className={cx(
+        'inline-flex items-center gap-1.5 rounded-md px-1 -mx-1 py-0.5 text-left doc-code text-body-semibold text-text-primary transition-all duration-150 hover:bg-[var(--fintech-surface-soft)] active:scale-[0.98] cursor-pointer',
+        copied && 'bg-status-lime-background/50',
+      )}
     >
       <span>{code}</span>
       {copied ? (
-        <RiCheckLine className="h-3.5 w-3.5 text-status-lime-text" />
+        <span className="inline-flex items-center gap-0.5 text-[11px] font-sans font-semibold text-status-lime-text anim-status-pop">
+          <RiCheckLine className="h-3.5 w-3.5" />
+          Copied
+        </span>
       ) : (
         <RiFileCopyLine className="h-3.5 w-3.5 text-foreground-icon-tertiary" />
       )}
@@ -488,47 +526,54 @@ export function CopyCode({ code }: { code: string }) {
   );
 }
 
-export function OrderStepper({ status }: { status: string }) {
+export function OrderStepper({ status, cancelReason }: { status: string; cancelReason?: string }) {
   const stepIndex =
     status === 'DELIVERED'
-      ? 2
-      : ['DISPATCHED', 'PARTIALLY_DELIVERED', 'READY_FOR_DISPATCH'].includes(status)
-        ? 1
-        : status === 'CANCELLED'
-          ? -1
-          : 0;
+      ? 4
+      : status === 'DISPATCHED' || status === 'PARTIALLY_DELIVERED'
+        ? 3
+        : status === 'PROCESSING' || status === 'READY_FOR_DISPATCH'
+          ? 2
+          : status === 'CONFIRMED'
+            ? 1
+            : status === 'CANCELLED'
+              ? -1
+              : 0;
 
   if (stepIndex === -1) {
     return (
-      <div className="rounded-lg bg-status-rose-background px-3 py-2 text-caption-1-medium text-status-rose-text">
-        Order cancelled
+      <div className="anim-status-pop rounded-xl border border-[#dc2626]/20 bg-status-rose-background px-3 py-2 text-caption-1-medium text-status-rose-text">
+        <span>Order cancelled</span>
+        {cancelReason ? <span className="mt-0.5 block text-[11.5px] opacity-90">Reason: {cancelReason}</span> : null}
       </div>
     );
   }
 
-  const steps = ['Placed', 'Dispatched', 'Delivered'];
+  const steps = ['New', 'Confirmed', 'Processing', 'Dispatched', 'Delivered'];
+  const progressPct = (stepIndex / (steps.length - 1)) * 100;
 
   return (
     <div className="w-full pt-1">
       <div className="relative flex items-center justify-between">
         <div className="absolute left-3 right-3 top-1/2 h-[2px] -translate-y-1/2 bg-border-strong/60" />
         <div
-          className="absolute left-3 top-1/2 h-[2px] -translate-y-1/2 bg-text-primary transition-[width] duration-300"
+          className="absolute left-3 top-1/2 h-[2px] -translate-y-1/2 bg-text-primary transition-[width] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
-            width:
-              stepIndex === 0 ? '0%' : stepIndex === 1 ? 'calc(50% - 12px)' : 'calc(100% - 24px)',
+            width: stepIndex === 0 ? '0%' : `calc(${progressPct}% - ${(24 * stepIndex) / (steps.length - 1)}px)`,
           }}
         />
         {steps.map((label, idx) => {
           const done = idx <= stepIndex;
+          const isCurrent = idx === stepIndex && stepIndex < steps.length - 1;
           return (
             <div key={label} className="relative z-10 flex flex-col items-center">
               <div
                 className={cx(
-                  'flex h-6 w-6 items-center justify-center rounded-full transition-colors',
+                  'flex h-6 w-6 items-center justify-center rounded-full transition-all duration-300',
                   done
                     ? 'bg-text-primary text-[var(--fintech-canvas)] shadow-xs'
                     : 'border-2 border-border-strong bg-[var(--fintech-surface)] text-transparent',
+                  isCurrent && 'ring-4 ring-text-primary/12',
                 )}
               >
                 {done ? (
@@ -541,11 +586,16 @@ export function OrderStepper({ status }: { status: string }) {
           );
         })}
       </div>
-      <div className="mt-2 flex justify-between text-caption-1-medium">
+      <div className="mt-2 grid grid-cols-5 gap-1 text-center text-[10.5px] font-medium sm:text-caption-1-medium">
         {steps.map((label, idx) => (
           <span
             key={label}
-            className={idx <= stepIndex ? 'font-semibold text-text-primary' : 'text-text-tertiary'}
+            className={cx(
+              'truncate transition-colors duration-200',
+              idx === 0 && 'text-left',
+              idx === steps.length - 1 && 'text-right',
+              idx <= stepIndex ? 'font-semibold text-text-primary' : 'text-text-tertiary',
+            )}
           >
             {label}
           </span>
@@ -621,8 +671,14 @@ export function Sheet({
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+  const { progress: scrollProgress, onScroll: onBodyScroll, reset: resetScrollFade } = useScrollFade();
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      resetScrollFade();
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -633,45 +689,65 @@ export function Sheet({
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, onClose, resetScrollFade]);
 
-  if (!open || typeof document === 'undefined') return null;
+  if (typeof document === 'undefined') return null;
+
+  const duration = prefersReducedMotion ? 0 : 0.22;
+
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
-      <div
-        className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        className={cx(
-          'relative z-10 flex max-h-[90dvh] w-full flex-col rounded-t-3xl border border-border-default bg-[var(--fintech-surface)] shadow-2xl sm:rounded-3xl',
-          size === 'lg' ? 'max-w-2xl' : 'max-w-lg',
-          !footer && 'pb-safe',
-        )}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
-        <div className="flex shrink-0 items-center justify-between border-b border-separator-border px-5 py-4">
-          <h2 className="text-headline-semibold text-text-primary">{title}</h2>
-          <button
-            type="button"
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary cursor-pointer"
-            aria-label="Close dialog"
+            aria-hidden="true"
+          />
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.985 }}
+            transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
+            className={cx(
+              'relative z-10 flex max-h-[90dvh] w-full flex-col rounded-t-3xl border border-border-default bg-[var(--fintech-surface)] shadow-2xl sm:rounded-3xl',
+              size === 'lg' ? 'max-w-2xl' : 'max-w-lg',
+              !footer && 'pb-safe',
+            )}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
           >
-            <RiCloseLine className="h-4.5 w-4.5" />
-          </button>
+            <div className="flex shrink-0 items-center justify-between border-b border-separator-border px-5 py-4">
+              <h2 className="min-w-0 truncate pr-2 text-headline-semibold text-text-primary">{title}</h2>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary active:scale-95 cursor-pointer"
+                aria-label="Close dialog"
+              >
+                <RiCloseLine className="h-4.5 w-4.5" />
+              </button>
+            </div>
+            <div className="relative min-h-0 flex-1 overflow-hidden">
+              <div onScroll={onBodyScroll} className="h-full overflow-y-auto px-5 py-4">
+                {children}
+              </div>
+              <ScrollFade progress={scrollProgress} surfaceClassName="from-[var(--fintech-surface)]" />
+            </div>
+            {footer && (
+              <div className="pb-safe shrink-0 border-t border-separator-border bg-[var(--fintech-surface)] px-5 py-3.5 sm:rounded-b-3xl">
+                {footer}
+              </div>
+            )}
+          </motion.div>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && (
-          <div className="pb-safe shrink-0 border-t border-separator-border bg-[var(--fintech-surface)] px-5 py-3.5 sm:rounded-b-3xl">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>,
+      )}
+    </AnimatePresence>,
     document.body,
   );
 }
@@ -857,7 +933,7 @@ export function InfoSection({
   rows: Array<{ label: string; value: React.ReactNode }>;
 }) {
   return (
-    <Card className="p-4">
+    <Card>
       <div className="mb-2.5 flex items-center gap-2 px-1 text-caption-1-medium text-text-secondary">
         {icon}
         <span>{title}</span>

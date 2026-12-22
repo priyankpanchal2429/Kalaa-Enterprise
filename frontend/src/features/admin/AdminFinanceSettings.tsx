@@ -275,7 +275,7 @@ export function AdminPaymentsPage() {
   const totalOutstandingPaise = outstanding.reduce((sum, c) => sum + c.cachedOutstandingPaise, 0);
 
   return (
-    <div className="stagger-page space-y-3.5 lg:space-y-5">
+    <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
         icon={<RiWallet3Line className="h-5 w-5" />}
         title="Payments & Ledger"
@@ -296,19 +296,19 @@ export function AdminPaymentsPage() {
 
       {/* Mobile Compact 3-Up Summary Strip */}
       <div className="grid grid-cols-3 gap-2 lg:hidden">
-        <div className="fintech-black-card rounded-xl px-2.5 py-2.5">
+        <div className="fintech-black-card rounded-2xl px-3 py-2.5">
           <p className="text-[10.5px] font-medium text-white/70">Outstanding</p>
           <p className="font-display mt-0.5 text-[14px] font-semibold text-white tabular-nums">
             <Money paise={totalOutstandingPaise} compact animate />
           </p>
         </div>
-        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-2.5 py-2.5">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
           <p className="text-[10.5px] font-medium text-text-secondary">Due Accounts</p>
           <p className="font-display mt-0.5 text-[14px] font-semibold text-text-primary tabular-nums">
             <OdometerText value={String(outstanding.length)} />
           </p>
         </div>
-        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-2.5 py-2.5">
+        <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2.5">
           <p className="text-[10.5px] font-medium text-text-secondary">Receipts</p>
           <p className="font-display mt-0.5 text-[14px] font-semibold text-text-primary tabular-nums">
             <OdometerText value={String(payments.length)} />
@@ -369,7 +369,6 @@ export function AdminPaymentsPage() {
               </select>
             )}
             <Button
-              size="sm"
               className="hidden lg:inline-flex"
               onClick={() => openPayModal()}
             >
@@ -412,10 +411,7 @@ export function AdminPaymentsPage() {
 
               <div className="stagger-grid space-y-2.5 lg:hidden">
                 {filteredOutstanding.map((c) => (
-                  <div
-                    key={c._id}
-                    className="space-y-2.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3 shadow-[var(--fintech-card-shadow)]"
-                  >
+                  <Card key={c._id} className="space-y-2.5 p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-[13.5px] font-semibold text-text-primary">
@@ -448,7 +444,7 @@ export function AdminPaymentsPage() {
                         Record Payment
                       </Button>
                     </div>
-                  </div>
+                  </Card>
                 ))}
               </div>
 
@@ -517,9 +513,9 @@ export function AdminPaymentsPage() {
             <>
               <div className="stagger-grid space-y-2.5 lg:hidden">
                 {filteredPayments.map((p) => (
-                  <div
+                  <Card
                     key={p._id}
-                    className="flex items-center justify-between gap-2.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3 shadow-[var(--fintech-card-shadow)]"
+                    className="flex items-center justify-between gap-2.5 p-3.5"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -565,7 +561,7 @@ export function AdminPaymentsPage() {
                         </Button>
                       )}
                     </div>
-                  </div>
+                  </Card>
                 ))}
               </div>
 
@@ -1047,7 +1043,7 @@ export function AdminSettingsPage() {
   }
 
   return (
-    <div className="stagger-page space-y-4">
+    <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
         icon={<RiSettings3Line className="h-5 w-5" />}
         title="Settings"
@@ -1059,7 +1055,7 @@ export function AdminSettingsPage() {
         <div className="space-y-4 lg:col-span-7">
           <Card>
             <form onSubmit={save} className="space-y-3.5">
-              <h2 className="text-[17px] font-semibold">Business &amp; Invoice Details</h2>
+              <h2 className="text-[15px] font-semibold text-text-primary">Business &amp; Invoice Details</h2>
               <Input label="Company Name" value={form.companyName} onChange={(e) => updateFormField('companyName', e.target.value)} />
               <Textarea label="Address" value={form.address} onChange={(e) => updateFormField('address', e.target.value)} />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

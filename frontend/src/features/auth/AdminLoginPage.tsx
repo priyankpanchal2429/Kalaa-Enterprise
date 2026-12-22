@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RiPulseLine, RiShieldCheckLine } from '@remixicon/react';
-import { Button, Input } from '@/components/ui';
+import { Button, Card, Input } from '@/components/ui';
 import { BrandLockup } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
 import { apiRequest, ApiError } from '@/lib/api';
@@ -54,19 +54,19 @@ export function AdminLoginPage() {
 
         <div className="max-w-md space-y-6">
           <div className="space-y-3">
-            <span className="inline-flex rounded-full bg-[var(--fintech-surface-soft)] px-3 py-1 text-[11.5px] font-semibold text-text-secondary">
+            <span className="inline-flex rounded-full bg-[var(--fintech-surface-soft)] px-3 py-1 text-caption-1-semibold text-text-secondary">
               Admin Console
             </span>
             <h1 className="font-display text-[32px] font-light leading-[1.15] tracking-[-0.025em] text-text-primary">
               Operations, dispatch, and receivable control in one console
             </h1>
-            <p className="text-[14px] leading-relaxed text-text-secondary">
-              Verify wholesale client registrations, confirm incoming orders, record partial
-              deliveries, issue GST invoices, and reconcile ledger receipts.
+            <p className="text-body-regular text-text-secondary">
+              Verify wholesale client registrations, confirm incoming orders, record deliveries,
+              issue GST invoices, and reconcile ledger receipts.
             </p>
           </div>
 
-          <div className="space-y-3.5 border-t border-separator-border pt-6 text-[13px] text-text-secondary">
+          <div className="space-y-3.5 border-t border-separator-border pt-6 text-body-2-regular text-text-secondary">
             <div className="flex items-center gap-3">
               <RiShieldCheckLine className="h-4 w-4 shrink-0 text-text-primary" />
               <span>Role-isolated admin session with optional TOTP two-factor auth</span>
@@ -78,14 +78,14 @@ export function AdminLoginPage() {
           </div>
         </div>
 
-        <p className="doc-code text-[11.5px] font-medium text-text-tertiary">
+        <p className="doc-code text-caption-1-medium text-text-tertiary">
           ADMIN PORTAL · KALAA ENTERPRISE
         </p>
       </aside>
 
       {/* Sign-In Column (mobile + desktop right) */}
       <div className="app-gutter pt-safe pb-safe flex min-h-dvh flex-col justify-between">
-        <div className="mx-auto flex w-full max-w-sm items-center justify-end gap-2 lg:max-w-md">
+        <div className="mx-auto flex w-full max-w-md items-center justify-end gap-2">
           <span className="rounded-full border border-border-default bg-[var(--fintech-surface)] px-3 py-1 text-caption-1-semibold text-text-secondary shadow-xs lg:hidden">
             Admin
           </span>
@@ -95,28 +95,28 @@ export function AdminLoginPage() {
           />
         </div>
 
-        <div className="stagger-page mx-auto my-auto w-full max-w-sm py-6">
-          <div className="mb-7 lg:hidden">
+        <div className="stagger-page mx-auto my-auto w-full max-w-md py-6">
+          <div className="mb-8 lg:hidden">
             <BrandLockup size="lg" align="center" />
           </div>
 
-          <div className="rounded-[24px] bg-[var(--fintech-surface)] p-6 shadow-[var(--fintech-card-shadow)] lg:rounded-2xl lg:border lg:border-border-default lg:p-7">
+          <Card className="p-6 lg:p-7">
             <div className="mb-5 flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-[22px] font-light tracking-[-0.02em] text-text-primary">
                   Admin sign in
                 </h2>
-                <p className="mt-0.5 text-[12.5px] text-text-secondary">
+                <p className="mt-0.5 text-caption-1-regular text-text-secondary">
                   Authorized operators only
                 </p>
               </div>
-              <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-text-secondary">
+              <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2.5 py-0.5 text-caption-2-semibold text-text-secondary">
                 Admin
               </span>
             </div>
 
             {user?.role === 'CUSTOMER' && (
-              <div className="mb-4 rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-[12px] text-text-secondary">
+              <div className="mb-4 rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] px-3.5 py-2.5 text-caption-1-regular text-text-secondary">
                 Signed in as customer on this browser. Signing in here switches to Admin.
               </div>
             )}
@@ -164,7 +164,7 @@ export function AdminLoginPage() {
                 Sign in
               </Button>
             </form>
-          </div>
+          </Card>
         </div>
 
         <p className="text-center text-caption-1-medium text-text-tertiary lg:invisible">

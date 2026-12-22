@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { formatINR, rupeesToPaise } from '@kalaa/shared';
+import {
+  ORDER_STATUS_TRANSITIONS,
+  calcGstPaise,
+  calcLineTotalPaise,
+  formatINR,
+  paiseToRupees,
+  rupeesToPaise,
+} from '@kalaa/shared';
 import {
   ApiError,
   apiRequest,
@@ -10,6 +17,7 @@ import {
   setAccessToken,
   setOnSessionExpired,
 } from '../src/lib/api';
+import { getCachedData, invalidateCache, setCachedData } from '../src/lib/cache';
 import { isIosDevice, isPushSupported, isStandalonePwa } from '../src/lib/push';
 import { orderStatusTone, formatDateShort } from '../src/components/ui';
 import { buildLedgerStatementPdfBlob } from '../src/lib/pdfFallback';
@@ -218,5 +226,48 @@ describe('Client statement PDF generator', () => {
     expect(text.startsWith('%PDF-1.4')).toBe(true);
     expect(text.includes('%%EOF')).toBe(true);
     expect(text.includes('INV-2026-0001')).toBe(true);
+  });
+});
+
+describe('Order calculations & cache synchronization helpers', () => {
+  it('recalculates edited order item totals and GST accurately in integer paise', () => {
+    const editedUnitPaise = rupeesToPaise(245.5);
+    expect(paiseToRupees(editedUnitPaise)).toBe(245.5);
+    const line1 = calcLineTotalPaise(editedUnitPaise, 12);
+    const line2 = calcLineTotalPaise(rupeesToPaise(100), 3);
+    const subtotal = line1 + line2;
+    const gst = calcGstPaise(subtotal, 1800);
+    expect(subtotal).toBe(324600);
+    expect(gst).toBe(58428);
+    expect(subtotal + gst).toBe(383028);
+  });
+
+  it('invalidates matching order and dashboard cache prefixes cleanly without wiping unrelated keys', () => {
+    setCachedData('admin:orders:ALL', [{ _id: 'o1' }]);
+    setCachedData('admin:orders:NEW_ORDER', [{ _id: 'o1' }]);
+    setCachedData('admin:dashboard', { totalOrders: 1 });
+    setCachedData('customer:orders:ALL', [{ _id: 'o1' }]);
+    setCachedData('customer:home', { totalOrders: 1 });
+    setCachedData('admin:products', []);
+
+    invalidateCache('admin:orders:');
+    invalidateCache('admin:dashboard');
+    expect(getCachedData('admin:orders:ALL')).toBeUndefined();
+    expect(getCachedData('admin:orders:NEW_ORDER')).toBeUndefined();
+    expect(getCachedData('admin:dashboard')).toBeUndefined();
+    expect(getCachedData('admin:products')).toEqual([]);
+
+    invalidateCache('customer:orders:');
+    invalidateCache('customer:home');
+    expect(getCachedData('customer:orders:ALL')).toBeUndefined();
+    expect(getCachedData('customer:home')).toBeUndefined();
+  });
+
+  it('enforces the simplified 5-step order pipeline while keeping legacy READY_FOR_DISPATCH forwardable', () => {
+    expect(ORDER_STATUS_TRANSITIONS.NEW_ORDER).toContain('CONFIRMED');
+    expect(ORDER_STATUS_TRANSITIONS.CONFIRMED).toContain('PROCESSING');
+    expect(ORDER_STATUS_TRANSITIONS.PROCESSING).toContain('DISPATCHED');
+    expect(ORDER_STATUS_TRANSITIONS.DISPATCHED).toContain('DELIVERED');
+    expect(ORDER_STATUS_TRANSITIONS.READY_FOR_DISPATCH).toContain('DISPATCHED');
   });
 });

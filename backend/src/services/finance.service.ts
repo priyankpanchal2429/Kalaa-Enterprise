@@ -28,6 +28,7 @@ import { nextFormattedCode } from '../database/sequence.js';
 import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
 import { SettingsService } from './settings.service.js';
+import { sseHub } from '../realtime/sseHub.js';
 
 export class LedgerService {
   /**
@@ -435,6 +436,12 @@ export class InvoiceService {
 
         order.gstPaise = gstPaise;
         order.totalPaise = grandTotalPaise;
+        order.paymentStatus =
+          outstandingPaise === 0
+            ? PAYMENT_STATUS.PAID
+            : appliedPaidPaise > 0
+              ? PAYMENT_STATUS.PARTIALLY_PAID
+              : PAYMENT_STATUS.UNPAID;
         await order.save({ session });
 
         await LedgerService.appendEntry(
@@ -483,6 +490,10 @@ export class InvoiceService {
       data: { invoiceId: created._id.toString(), invoiceNumber: created.invoiceNumber },
       sseEvent: 'ledger:updated',
       ssePayload: { invoiceNumber: created.invoiceNumber },
+    });
+    sseHub.emitToAdmins('order:updated', {
+      _id: created.orderId?.toString(),
+      invoiceNumber: created.invoiceNumber,
     });
 
     return created;
@@ -678,6 +689,12 @@ export class PaymentService {
       sseEvent: 'ledger:updated',
       ssePayload: { paymentNumber: created.paymentNumber, newOutstandingPaise: newOutstanding },
     });
+    if (created.orderId) {
+      sseHub.emitToAdmins('order:updated', {
+        _id: created.orderId.toString(),
+        paymentNumber: created.paymentNumber,
+      });
+    }
 
     return { payment: created, newOutstandingPaise: newOutstanding, deduplicated: false };
   }
@@ -817,6 +834,12 @@ export class PaymentService {
         sseEvent: 'ledger:updated',
         ssePayload: { paymentNumber: originalNumber, newOutstandingPaise: newOutstanding },
       });
+      if (reversalDoc?.orderId) {
+        sseHub.emitToAdmins('order:updated', {
+          _id: reversalDoc.orderId.toString(),
+          paymentNumber: originalNumber,
+        });
+      }
     }
 
     return reversalDoc;

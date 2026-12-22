@@ -23,6 +23,7 @@ const TEXT_FAMILIES = [
   "headline",
   "body",
   "body-2",
+  "footnote",
   "caption-1",
   "caption-2",
 ] as const;

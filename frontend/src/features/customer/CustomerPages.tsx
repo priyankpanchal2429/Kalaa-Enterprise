@@ -1,6 +1,9 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
+import { invalidateCache } from '@/lib/cache';
+import { DesktopToolbar } from '@/components/DesktopToolbar';
 import {
   RiBox3Line,
   RiSearchLine,
@@ -9,6 +12,7 @@ import {
   RiSubtractLine,
   RiDeleteBinLine,
   RiDownloadLine,
+  RiErrorWarningLine,
   RiFileList3Line,
   RiLogoutBoxRLine,
   RiMoonLine,
@@ -24,6 +28,7 @@ import {
   RiWallet3Line,
 } from '@remixicon/react';
 import {
+  ORDER_FILTER_STATUSES,
   ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   calculateRatioPercent,
@@ -45,10 +50,8 @@ import {
   OrderStepper,
   PageHeading,
   PageLoader,
-  Select,
   Sheet,
   StatusDot,
-  StepProgress,
   Textarea,
   formatDateShort,
   formatTodayLong,
@@ -201,7 +204,7 @@ export function CustomerHomePage() {
         <InstallAppBanner compact />
 
         {/* Hero Outstanding Balance Card */}
-        <div className="fintech-black-card rounded-[20px] p-4 shadow-md sm:rounded-3xl sm:p-5">
+        <div className="fintech-black-card rounded-2xl p-4 shadow-md sm:p-5">
           <p className="text-[11px] font-semibold tracking-wider uppercase text-white/65">
             Outstanding Balance
           </p>
@@ -213,7 +216,7 @@ export function CustomerHomePage() {
               type="button"
               onClick={() => setHideBalance((v) => !v)}
               aria-label={hideBalance ? 'Show balance' : 'Hide balance'}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-opacity hover:text-white cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-opacity hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 cursor-pointer"
             >
               {hideBalance ? <RiEyeLine className="h-4 w-4" /> : <RiEyeOffLine className="h-4 w-4" />}
             </button>
@@ -233,18 +236,18 @@ export function CustomerHomePage() {
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
+            <Button
+              variant="hero"
               onClick={() => navigate('/customer/products')}
-              className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-white px-3 text-[12.5px] font-semibold text-[#111318] transition-opacity hover:opacity-90 cursor-pointer"
+              className="w-full text-[12.5px]"
             >
               <RiAddLine className="h-4 w-4 shrink-0" />
               New Order
-            </button>
+            </Button>
             <button
               type="button"
               onClick={() => navigate('/customer/payments')}
-              className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-white/15 px-3 text-[12.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 cursor-pointer"
+              className="flex h-9 w-full items-center justify-center gap-1.5 rounded-[10px] bg-white/15 px-3 text-[12.5px] font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 cursor-pointer"
             >
               <RiWallet3Line className="h-4 w-4 shrink-0" />
               View Ledger
@@ -253,22 +256,22 @@ export function CustomerHomePage() {
         </div>
 
         {/* Visual 2-Up Metric Strip */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 items-stretch gap-2.5">
           <button
             type="button"
             onClick={() => navigate('/customer/payments')}
-            className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] cursor-pointer"
+            className="flex h-full flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div>
+            <div className="flex w-full items-center justify-between gap-2">
+              <div className="min-w-0">
                 <p className="text-[11.5px] font-medium text-text-secondary">Paid Ratio</p>
                 <p className="font-display mt-1 text-[22px] font-semibold leading-none text-text-primary tabular-nums">
                   <OdometerPercent value={paidPct} />
                 </p>
               </div>
-              <CollectionDonut percent={paidPct} size={42} />
+              <CollectionDonut percent={paidPct} size={40} />
             </div>
-            <p className="mt-2.5 text-[11px] text-text-tertiary tabular-nums">
+            <p className="mt-3 text-[11px] text-text-tertiary tabular-nums">
               {hideBalance ? '••••' : <Money paise={data.totalPaidPaise} compact />} settled
             </p>
           </button>
@@ -276,10 +279,10 @@ export function CustomerHomePage() {
           <button
             type="button"
             onClick={() => navigate('/customer/orders')}
-            className="flex flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] cursor-pointer"
+            className="flex h-full flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-3.5 text-left shadow-[var(--fintech-card-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div>
+            <div className="flex w-full items-center justify-between gap-2">
+              <div className="min-w-0">
                 <p className="text-[11.5px] font-medium text-text-secondary">Total Orders</p>
                 <p className="font-display mt-1 text-[22px] font-semibold leading-none text-text-primary tabular-nums">
                   <OdometerText value={String(data.totalOrders)} />
@@ -287,7 +290,7 @@ export function CustomerHomePage() {
               </div>
               <MiniSparkline values={sparkValues} width={48} height={20} />
             </div>
-            <p className="mt-2.5 text-[11px] text-text-tertiary">
+            <p className="mt-3 text-[11px] text-text-tertiary">
               {data.pendingOrders} active · {data.completedOrders} delivered
             </p>
           </button>
@@ -316,11 +319,11 @@ export function CustomerHomePage() {
         {/* Mobile Recent Orders */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-[15.5px] font-semibold text-text-primary">Recent Orders</h2>
+            <h2 className="text-[15px] font-semibold text-text-primary">Recent Orders</h2>
             <button
               type="button"
               onClick={() => navigate('/customer/orders')}
-              className="text-[12.5px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
+              className="rounded text-caption-1-semibold text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
             >
               All Orders
             </button>
@@ -373,9 +376,7 @@ export function CustomerHomePage() {
 
       {/* DESKTOP FULL-WIDTH PORTAL */}
       <div className="hidden space-y-5 lg:block">
-        <div className="max-w-md">
-          <InstallAppBanner compact />
-        </div>
+        <InstallAppBanner compact />
 
         {/* Row 1: 4-Column Visual KPI Strip */}
         <section className="stagger-grid grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -551,7 +552,7 @@ export function CustomerHomePage() {
         </section>
 
         {/* Row 3: Full-Width Recent Orders Table */}
-        <section className="overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
+        <section className="overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)]">
           <div className="flex items-center justify-between border-b border-border-default px-5 py-3.5">
             <div>
               <h2 className="text-[15px] font-semibold text-text-primary">Recent Orders</h2>
@@ -559,13 +560,13 @@ export function CustomerHomePage() {
                 Click any order to view item breakdown, delivery timeline, and invoice PDF
               </p>
             </div>
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="secondary"
               onClick={() => navigate('/customer/orders')}
-              className="inline-flex items-center gap-1 rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)] px-3 py-1.5 text-[12.5px] font-medium text-text-primary transition-opacity hover:opacity-85 cursor-pointer"
             >
               All orders <RiArrowRightSLine className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
 
           {data.recentOrders.length === 0 ? (
@@ -578,7 +579,8 @@ export function CustomerHomePage() {
               />
             </div>
           ) : (
-            <table className="w-full text-left text-[13.5px]">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13.5px]">
               <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                 <tr>
                   <th className="px-5 py-3">Order ID</th>
@@ -622,6 +624,7 @@ export function CustomerHomePage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
       </div>
@@ -646,13 +649,11 @@ export function CustomerProductsPage() {
   const [qty, setQty] = useState(1);
 
   const [cartOpen, setCartOpen] = useState(searchParams.get('cart') === 'open');
-  const [cartStep, setCartStep] = useState(0);
   const [orderNotes, setOrderNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('cart') === 'open') {
-      setCartStep(0);
       setCartOpen(true);
       setSearchParams({}, { replace: true });
     }
@@ -738,6 +739,8 @@ export function CustomerProductsPage() {
       clearCart();
       setOrderNotes('');
       setCartOpen(false);
+      invalidateCache('customer:orders:');
+      invalidateCache('customer:home');
       toast('Order placed', 'success');
       navigate('/customer/orders');
     } catch (err) {
@@ -748,7 +751,7 @@ export function CustomerProductsPage() {
   };
 
   return (
-    <div className="stagger-page space-y-4">
+    <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
         icon={<RiBox3Line className="h-5 w-5" />}
         title="Wholesale Catalogue"
@@ -756,31 +759,37 @@ export function CustomerProductsPage() {
         actions={
           <Button
             variant={cart.length > 0 ? 'primary' : 'secondary'}
-            onClick={() => {
-              setCartStep(0);
-              setCartOpen(true);
-            }}
+            onClick={() => setCartOpen(true)}
           >
             <RiShoppingCart2Line className="h-4 w-4" /> View Cart ({cart.length})
           </Button>
         }
       />
 
+      <div className="flex items-center justify-between gap-2 px-0.5 lg:hidden">
+        <PageHeading>Catalogue</PageHeading>
+        {cart.length > 0 && (
+          <Button size="sm" onClick={() => setCartOpen(true)}>
+            <RiShoppingCart2Line className="h-3.5 w-3.5" /> Cart ({cart.length})
+          </Button>
+        )}
+      </div>
+
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <RiSearchLine className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
+          <RiSearchLine className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search products or SKU"
-            className="h-10 w-full rounded-[10px] border border-border-default bg-[var(--fintech-surface)] pl-10 pr-4 text-[13.5px] text-text-primary placeholder:text-text-placeholder outline-none focus:border-border-focus"
+            className="h-9 w-full rounded-[10px] border border-border-default bg-[var(--fintech-surface)] pl-9 pr-3.5 text-body-2-regular text-text-primary placeholder:text-text-placeholder outline-none focus:border-border-focus"
           />
         </div>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value)}
           aria-label="Sort products"
-          className="h-10 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3.5 text-[13px] font-medium text-text-primary outline-none focus:border-border-focus"
+          className="h-9 rounded-[10px] border border-border-default bg-[var(--fintech-surface)] px-3 text-body-2-medium text-text-primary outline-none focus:border-border-focus"
         >
           <option value="name_asc">A–Z</option>
           <option value="price_asc">Price ↑</option>
@@ -789,13 +798,14 @@ export function CustomerProductsPage() {
       </div>
 
       {/* Category Pills */}
-      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
         <button
+          type="button"
           onClick={() => setCategoryId('')}
-          className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+          className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-caption-1-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
             categoryId === ''
               ? 'fintech-black-card text-white shadow-xs'
-              : 'bg-[var(--fintech-surface)] text-text-secondary shadow-xs'
+              : 'border border-border-default bg-[var(--fintech-surface)] text-text-secondary hover:border-border-strong hover:text-text-primary'
           }`}
         >
           All
@@ -803,11 +813,12 @@ export function CustomerProductsPage() {
         {categories.map((c) => (
           <button
             key={c._id}
+            type="button"
             onClick={() => setCategoryId(c._id)}
-            className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-caption-1-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
               categoryId === c._id
                 ? 'fintech-black-card text-white shadow-xs'
-                : 'bg-[var(--fintech-surface)] text-text-secondary shadow-xs'
+                : 'border border-border-default bg-[var(--fintech-surface)] text-text-secondary hover:border-border-strong hover:text-text-primary'
             }`}
           >
             {c.name}
@@ -827,8 +838,8 @@ export function CustomerProductsPage() {
         <>
           {/* Mobile Compact 2-Line Divided Catalogue List */}
           <div
-            className={`divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden ${
-              cart.length > 0 ? 'mb-24' : ''
+            className={`divide-y divide-separator-border overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden ${
+              cart.length > 0 ? 'mb-20' : ''
             }`}
           >
             {products.map((p) => {
@@ -949,80 +960,85 @@ export function CustomerProductsPage() {
                 <Card
                   key={p._id}
                   onClick={() => openProduct(p)}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border-default/80 p-3.5"
+                  className="flex flex-col justify-between gap-3 p-4"
                 >
-                  <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)]">
-                    {p.images[0]?.url ? (
-                      <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
-                    ) : (
-                      <RiBox3Line className="h-7 w-7 text-text-tertiary" />
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-[14.5px] font-semibold text-text-primary">{p.name}</p>
-                      <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-text-secondary">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            p.isAvailable ? 'bg-[#16a34a] dark:bg-[#4ade80]' : 'bg-[#dc2626] dark:bg-[#f87171]'
-                          }`}
-                        />
-                        {p.isAvailable ? 'Available' : 'Out'}
-                      </span>
+                  <div className="space-y-3">
+                    <div className="flex h-32 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)]">
+                      {p.images[0]?.url ? (
+                        <img src={p.images[0].url} alt={p.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <RiBox3Line className="h-7 w-7 text-text-tertiary" />
+                      )}
                     </div>
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <div className="flex min-w-0 items-baseline gap-1.5 tabular-nums">
-                        <span className="text-[14.5px] font-semibold text-text-primary">
-                          <Money paise={displayPrice} />
-                          <span className="text-[11px] font-normal text-text-secondary">/{p.unit}</span>
+                    <div className="space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="truncate text-[14.5px] font-semibold text-text-primary">{p.name}</p>
+                        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-text-secondary">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              p.isAvailable ? 'bg-[#16a34a] dark:bg-[#4ade80]' : 'bg-[#dc2626] dark:bg-[#f87171]'
+                            }`}
+                          />
+                          {p.isAvailable ? 'Available' : 'Out'}
                         </span>
-                        {showMrp && (
-                          <span className="text-[11px] text-text-tertiary line-through">
-                            <Money paise={p.sellingPricePaise} />
-                          </span>
-                        )}
                       </div>
-                      <span className="shrink-0 text-[11px] text-text-tertiary tabular-nums">
-                        MOQ {p.minOrderQty}
-                      </span>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="flex min-w-0 items-baseline gap-1.5 tabular-nums">
+                          <span className="text-[14.5px] font-semibold text-text-primary">
+                            <Money paise={displayPrice} />
+                            <span className="text-[11px] font-normal text-text-secondary">/{p.unit}</span>
+                          </span>
+                          {showMrp && (
+                            <span className="text-[11px] text-text-tertiary line-through">
+                              <Money paise={p.sellingPricePaise} />
+                            </span>
+                          )}
+                        </div>
+                        <span className="shrink-0 text-[11px] text-text-tertiary tabular-nums">
+                          MOQ {p.minOrderQty}
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t border-separator-border pt-2.5">
                     <span className="text-[11.5px] text-text-secondary">
                       {activeVariants > 0 ? `${activeVariants} variants` : 'Direct order'}
                     </span>
-                    {p.isAvailable &&
-                      (activeVariants > 0 ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openProduct(p);
-                          }}
-                        >
-                          Select
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            addToCart({
-                              key: `${p._id}:base`,
-                              productId: p._id,
-                              name: p.name,
-                              unit: p.unit,
-                              unitPricePaise: displayPrice,
-                              minOrderQty: p.minOrderQty,
-                              quantity: p.minOrderQty,
-                              imageUrl: p.images[0]?.url,
-                            });
-                          }}
-                        >
-                          + Add
-                        </Button>
-                      ))}
+                    {!p.isAvailable ? (
+                      <Button size="sm" variant="secondary" disabled onClick={(e) => e.stopPropagation()}>
+                        Unavailable
+                      </Button>
+                    ) : activeVariants > 0 ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openProduct(p);
+                        }}
+                      >
+                        Select
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addToCart({
+                            key: `${p._id}:base`,
+                            productId: p._id,
+                            name: p.name,
+                            unit: p.unit,
+                            unitPricePaise: displayPrice,
+                            minOrderQty: p.minOrderQty,
+                            quantity: p.minOrderQty,
+                            imageUrl: p.images[0]?.url,
+                          });
+                        }}
+                      >
+                        + Add
+                      </Button>
+                    )}
                   </div>
                 </Card>
               );
@@ -1031,33 +1047,36 @@ export function CustomerProductsPage() {
         </>
       )}
 
-      {/* Floating Cart Bar: 1 item | Amount | High-contrast View Cart Pill */}
-      {cart.length > 0 && (
-        <div className="fixed bottom-[calc(82px+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-24px)] max-w-md -translate-x-1/2 lg:bottom-6">
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="fintech-black-card flex min-h-[54px] w-full items-center justify-between gap-2.5 rounded-[16px] py-2 pl-3.5 pr-2 text-white shadow-lg transition-transform active:scale-[0.99] cursor-pointer"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-white/80 shrink-0 sm:text-[13px]">
-                <RiShoppingCart2Line className="h-4 w-4 text-white" />
-                <span>
-                  {cart.length} {cart.length === 1 ? 'item' : 'items'}
+      {/* Floating Cart Bar (Portaled so PullToRefresh transforms never trap fixed positioning) */}
+      {cart.length > 0 &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed bottom-[calc(82px+env(safe-area-inset-bottom))] left-1/2 z-30 w-[calc(100%-24px)] max-w-md -translate-x-1/2 lg:bottom-6">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="fintech-black-card flex min-h-[54px] w-full items-center justify-between gap-2.5 rounded-2xl py-2 pl-3.5 pr-2 text-white shadow-lg transition-transform active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-white/80 sm:text-[13px]">
+                  <RiShoppingCart2Line className="h-4 w-4 text-white" />
+                  <span>
+                    {cart.length} {cart.length === 1 ? 'item' : 'items'}
+                  </span>
                 </span>
+                <span className="h-4 w-px shrink-0 bg-white/20" aria-hidden />
+                <span className="truncate text-[15px] font-bold tabular-nums text-white sm:text-[15.5px]">
+                  <Money paise={cartTotalPaise} />
+                </span>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white px-3.5 py-2 text-[13px] font-semibold text-[#111317] shadow-xs">
+                <span>View Cart</span>
+                <RiArrowRightSLine className="h-4 w-4" />
               </span>
-              <span className="h-4 w-px shrink-0 bg-white/20" aria-hidden />
-              <span className="truncate text-[15px] font-bold tabular-nums text-white sm:text-[15.5px]">
-                <Money paise={cartTotalPaise} />
-              </span>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-[11px] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#111317] shadow-xs">
-              <span>View Cart</span>
-              <RiArrowRightSLine className="h-4 w-4" />
-            </span>
-          </button>
-        </div>
-      )}
+            </button>
+          </div>,
+          document.body,
+        )}
 
       {/* Product Detail Sheet */}
       <Sheet
@@ -1065,212 +1084,212 @@ export function CustomerProductsPage() {
         onClose={() => setSelectedProduct(null)}
         title={selectedProduct?.name ?? 'Product'}
       >
-        {selectedProduct && (
-          <div className="space-y-4">
-            {selectedProduct.images[0]?.url && (
-              <img
-                src={selectedProduct.images[0].url}
-                alt={selectedProduct.name}
-                className="h-48 w-full rounded-[14px] object-cover"
-              />
-            )}
-            <p className="text-[14px] text-text-secondary">
-              {selectedProduct.description || 'Wholesale supply item from Kalaa Enterprise.'}
-            </p>
-            <p className="text-[12px] text-text-secondary">
-              SKU: {selectedProduct.sku} · Unit: {selectedProduct.unit}
-            </p>
+        {selectedProduct &&
+          (() => {
+            const activeVar = selectedProduct.variants.find((v) => v._id === selectedVariantId);
+            const activeMoq = activeVar?.minOrderQty ?? selectedProduct.minOrderQty ?? 1;
+            const safeQty = Math.max(activeMoq, qty);
+            return (
+              <div className="space-y-4">
+                {selectedProduct.images[0]?.url && (
+                  <img
+                    src={selectedProduct.images[0].url}
+                    alt={selectedProduct.name}
+                    className="h-48 w-full rounded-2xl object-cover"
+                  />
+                )}
+                <p className="text-body-regular text-text-secondary">
+                  {selectedProduct.description || 'Wholesale supply item from Kalaa Enterprise.'}
+                </p>
+                <p className="text-caption-1-regular text-text-secondary">
+                  SKU: {activeVar?.sku || selectedProduct.sku} · Unit: {selectedProduct.unit} · MOQ:{' '}
+                  {activeMoq}
+                </p>
 
-            {selectedProduct.variants.filter((v) => v.isActive).length > 0 && (
-              <div>
-                <p className="mb-2 text-[13px] font-semibold">Select Variant</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {selectedProduct.variants
-                    .filter((v) => v.isActive)
-                    .map((v) => (
-                      <button
-                        key={v._id}
-                        onClick={() => {
-                          setSelectedVariantId(v._id);
-                          setQty(v.minOrderQty || 1);
-                        }}
-                        className={`rounded-[12px] border p-2.5 text-left cursor-pointer ${
-                          selectedVariantId === v._id
-                            ? 'fintech-black-card border-transparent text-white'
-                            : 'border-separator-border bg-background-primary-default'
-                        }`}
-                      >
-                        <p className="text-[13px] font-semibold">{v.label}</p>
-                        <p
-                          className={`text-[12px] ${
-                            selectedVariantId === v._id ? 'text-white/75' : 'text-text-secondary'
-                          }`}
-                        >
-                          <Money paise={v.wholesalePricePaise || v.sellingPricePaise} />
-                        </p>
-                      </button>
-                    ))}
+                {selectedProduct.variants.filter((v) => v.isActive).length > 0 && (
+                  <div>
+                    <p className="mb-2 text-body-2-semibold text-text-primary">Select Variant</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {selectedProduct.variants
+                        .filter((v) => v.isActive)
+                        .map((v) => (
+                          <button
+                            type="button"
+                            key={v._id}
+                            onClick={() => {
+                              setSelectedVariantId(v._id);
+                              setQty(v.minOrderQty || 1);
+                            }}
+                            className={`rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer ${
+                              selectedVariantId === v._id
+                                ? 'fintech-black-card border-transparent text-white'
+                                : 'border-border-default bg-[var(--fintech-surface)] hover:border-border-strong'
+                            }`}
+                          >
+                            <p className="text-body-2-semibold">{v.label}</p>
+                            <p
+                              className={`text-caption-1-regular ${
+                                selectedVariantId === v._id ? 'text-white/75' : 'text-text-secondary'
+                              }`}
+                            >
+                              <Money paise={v.wholesalePricePaise || v.sellingPricePaise} />
+                            </p>
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] p-3">
+                  <span className="text-body-2-medium text-text-primary">
+                    Quantity ({selectedProduct.unit})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Decrease quantity"
+                      disabled={safeQty <= activeMoq}
+                      onClick={() => setQty((n) => Math.max(activeMoq, n - 1))}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface)] text-text-primary transition-opacity hover:opacity-80 disabled:opacity-40 cursor-pointer"
+                    >
+                      <RiSubtractLine className="h-4 w-4" />
+                    </button>
+                    <input
+                      type="number"
+                      min={activeMoq}
+                      value={safeQty}
+                      onChange={(e) => setQty(Math.max(activeMoq, Number(e.target.value) || activeMoq))}
+                      className="h-8 w-16 rounded-lg border border-border-default bg-[var(--fintech-surface)] text-center text-body-semibold text-text-primary tabular-nums outline-none focus:border-border-focus"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase quantity"
+                      onClick={() => setQty((n) => Math.max(activeMoq, n) + 1)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface)] text-text-primary transition-opacity hover:opacity-80 cursor-pointer"
+                    >
+                      <RiAddLine className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
 
-            <div className="flex items-center justify-between rounded-[12px] border border-border-default bg-[var(--fintech-surface-soft)] p-3">
-              <span className="text-[13.5px] font-medium text-text-primary">
-                Quantity ({selectedProduct.unit})
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label="Decrease quantity"
-                  onClick={() => setQty((n) => Math.max(1, n - 1))}
-                  className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-border-default bg-[var(--fintech-surface)] text-text-primary transition-opacity hover:opacity-80 cursor-pointer"
+                <Button
+                  size="lg"
+                  className="w-full"
+                  disabled={!selectedProduct.isAvailable}
+                  onClick={handleAddSelected}
                 >
-                  <RiSubtractLine className="h-4 w-4" />
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  value={qty}
-                  onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
-                  className="h-8 w-16 rounded-[8px] border border-border-default bg-[var(--fintech-surface)] text-center text-[14px] font-semibold text-text-primary tabular-nums outline-none focus:border-border-focus"
-                />
-                <button
-                  type="button"
-                  aria-label="Increase quantity"
-                  onClick={() => setQty((n) => n + 1)}
-                  className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-border-default bg-[var(--fintech-surface)] text-text-primary transition-opacity hover:opacity-80 cursor-pointer"
-                >
-                  <RiAddLine className="h-4 w-4" />
-                </button>
+                  {selectedProduct.isAvailable ? 'Add to Cart' : 'Currently Unavailable'}
+                </Button>
               </div>
-            </div>
-
-            <Button
-              size="lg"
-              className="w-full"
-              disabled={!selectedProduct.isAvailable}
-              onClick={handleAddSelected}
-            >
-              {selectedProduct.isAvailable ? 'Add to Cart' : 'Currently Unavailable'}
-            </Button>
-          </div>
-        )}
+            );
+          })()}
       </Sheet>
 
-      {/* Cart & Checkout Sheet */}
+      {/* Single-Screen Cart & Checkout Sheet */}
       <Sheet
         open={cartOpen}
-        onClose={() => {
-          setCartOpen(false);
-          setCartStep(0);
-        }}
+        onClose={() => setCartOpen(false)}
         title="Your Order Cart"
         footer={
           cart.length > 0 ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <Button
                 type="button"
                 variant="secondary"
                 className="flex-1"
-                onClick={() => (cartStep === 0 ? setCartOpen(false) : setCartStep(0))}
+                disabled={submitting}
+                onClick={() => setCartOpen(false)}
               >
-                {cartStep === 0 ? 'Continue Shopping' : 'Back'}
+                Continue Shopping
               </Button>
-              {cartStep === 0 ? (
-                <Button type="button" className="flex-1" onClick={() => setCartStep(1)}>
-                  Next: Review
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  className="flex-1"
-                  loading={submitting}
-                  onClick={handlePlaceOrder}
-                >
-                  Confirm & Place Order
-                </Button>
-              )}
+              <Button
+                type="button"
+                className="flex-1"
+                loading={submitting}
+                onClick={handlePlaceOrder}
+              >
+                Place Order
+              </Button>
             </div>
           ) : undefined
         }
       >
         {cart.length === 0 ? (
-          <p className="py-8 text-center text-[14px] text-text-secondary">Your cart is empty.</p>
+          <p className="py-8 text-center text-body-regular text-text-secondary">Your cart is empty.</p>
         ) : (
           <div className="space-y-4">
-            <StepProgress
-              steps={['Items', 'Notes & Confirm']}
-              currentStep={cartStep}
-              onSelectStep={setCartStep}
-              allowJump
+            <div className="divide-y divide-separator-border">
+              {cart.map((item) => (
+                <div key={item.key} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-body-semibold text-text-primary">
+                      {item.name}
+                      {item.variantLabel ? ` · ${item.variantLabel}` : ''}
+                    </p>
+                    <p className="text-caption-1-regular text-text-secondary tabular-nums">
+                      <Money paise={item.unitPricePaise} /> / {item.unit}
+                      {item.minOrderQty > 1 ? ` · MOQ ${item.minOrderQty}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (item.quantity <= item.minOrderQty) {
+                          removeFromCart(item.key);
+                        } else {
+                          updateCartQty(item.key, item.quantity - 1);
+                        }
+                      }}
+                      aria-label={`Decrease quantity of ${item.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] transition-colors hover:border-border-strong cursor-pointer"
+                    >
+                      <RiSubtractLine className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-8 text-center text-body-medium tabular-nums">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateCartQty(item.key, item.quantity + 1)}
+                      aria-label={`Increase quantity of ${item.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-[var(--fintech-surface-soft)] transition-colors hover:border-border-strong cursor-pointer"
+                    >
+                      <RiAddLine className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeFromCart(item.key)}
+                      aria-label={`Remove ${item.name} from cart`}
+                      className="ml-1 rounded-lg p-1.5 text-status-rose-text transition-colors hover:bg-status-rose-background cursor-pointer"
+                    >
+                      <RiDeleteBinLine className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Textarea
+              label="Order Notes (optional)"
+              placeholder="Delivery instructions, urgent items, etc."
+              value={orderNotes}
+              onChange={(e) => setOrderNotes(e.target.value)}
             />
 
-            {cartStep === 0 ? (
-              <div className="divide-y divide-separator-border">
-                {cart.map((item) => (
-                  <div key={item.key} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-semibold">
-                        {item.name}
-                        {item.variantLabel ? ` · ${item.variantLabel}` : ''}
-                      </p>
-                      <p className="text-[12px] text-text-secondary">
-                        <Money paise={item.unitPricePaise} /> / {item.unit}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => updateCartQty(item.key, item.quantity - 1)}
-                        aria-label={`Decrease quantity of ${item.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default transition-colors hover:bg-background-secondary-hover cursor-pointer"
-                      >
-                        <RiSubtractLine className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="w-8 text-center text-[14px] font-medium tabular-nums">
-                        {item.quantity}
-                      </span>
-                      <button
-                        onClick={() => updateCartQty(item.key, item.quantity + 1)}
-                        aria-label={`Increase quantity of ${item.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-background-secondary-default transition-colors hover:bg-background-secondary-hover cursor-pointer"
-                      >
-                        <RiAddLine className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => removeFromCart(item.key)}
-                        aria-label={`Remove ${item.name} from cart`}
-                        className="ml-1 rounded-lg p-1.5 text-status-rose-text transition-colors hover:bg-status-rose-background cursor-pointer"
-                      >
-                        <RiDeleteBinLine className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+            <div className="rounded-2xl border border-border-default bg-[var(--fintech-surface-soft)] p-3.5">
+              <div className="flex items-center justify-between text-body-2-regular text-text-secondary">
+                <span>Items ({cart.length})</span>
+                <span className="tabular-nums">{cart.reduce((acc, i) => acc + i.quantity, 0)} units</span>
               </div>
-            ) : (
-              <div className="space-y-4">
-                <Textarea
-                  label="Order Notes (optional)"
-                  placeholder="Delivery instructions, urgent items, etc."
-                  value={orderNotes}
-                  onChange={(e) => setOrderNotes(e.target.value)}
-                />
-
-                <div className="rounded-[14px] bg-background-secondary-default p-3.5">
-                  <div className="flex items-center justify-between text-[13px] text-text-secondary">
-                    <span>Items</span>
-                    <span>{cart.reduce((acc, i) => acc + i.quantity, 0)} units</span>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[16px] font-bold">
-                    <span>Order Total</span>
-                    <Money paise={cartTotalPaise} />
-                  </div>
-                  <p className="mt-1 text-[12px] text-text-secondary">
-                    Prices are subject to final confirmation by Kalaa Enterprise.
-                  </p>
-                </div>
+              <div className="mt-1.5 flex items-center justify-between text-headline-bold text-text-primary">
+                <span>Order Total</span>
+                <Money paise={cartTotalPaise} />
               </div>
-            )}
+              <p className="mt-1 text-caption-1-regular text-text-secondary">
+                Prices are subject to final confirmation by Kalaa Enterprise.
+              </p>
+            </div>
           </div>
         )}
       </Sheet>
@@ -1283,18 +1302,38 @@ export function CustomerProductsPage() {
 export function CustomerOrdersPage() {
   const { liveTick, toast } = useApp();
   const navigate = useNavigate();
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
 
+  const params = statusFilter !== 'ALL' ? `?status=${statusFilter}` : '';
   const {
     data: orders = [],
     loading,
+    error: ordersError,
+    refetch: load,
   } = useCachedQuery<OrderRow[]>(
-    'customer:orders',
-    () => apiRequest<OrderRow[]>('/api/v1/orders'),
+    `customer:orders:${statusFilter}`,
+    () => apiRequest<OrderRow[]>(`/api/v1/orders${params}`),
     {
       refreshToken: liveTick,
       onError: (err) => toast(err.message, 'error'),
     },
   );
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredOrders = useMemo(
+    () =>
+      normalizedQuery
+        ? orders.filter(
+            (o) =>
+              o.orderNumber.toLowerCase().includes(normalizedQuery) ||
+              (o.customerNotes ?? '').toLowerCase().includes(normalizedQuery),
+          )
+        : orders,
+    [orders, normalizedQuery],
+  );
+
+  const filters = ['ALL', ...ORDER_FILTER_STATUSES];
 
   const openOrder = (id: string) => {
     navigate(`/customer/orders/${id}`);
@@ -1303,46 +1342,97 @@ export function CustomerOrdersPage() {
   if (loading && orders.length === 0) return <PageLoader />;
 
   return (
-    <div className="stagger-page space-y-4">
+    <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
         icon={<RiFileList3Line className="h-5 w-5" />}
         title="My Orders"
-        countLabel={`${orders.length} order${orders.length === 1 ? '' : 's'}`}
+        countLabel={`${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'}`}
         actions={
           <Button onClick={() => navigate('/customer/products')}>
             <RiAddLine className="h-4 w-4" /> New Order
           </Button>
         }
       />
-      <PageHeading className="px-0.5 lg:hidden">My Orders</PageHeading>
-      {orders.length === 0 ? (
+
+      <div className="flex items-center justify-between gap-2 px-0.5 lg:hidden">
+        <PageHeading>My Orders</PageHeading>
+        <Button size="sm" onClick={() => navigate('/customer/products')}>
+          <RiAddLine className="h-4 w-4" /> New Order
+        </Button>
+      </div>
+
+      <DesktopToolbar
+        filters={filters.map((f) => ({
+          key: f,
+          label: f === 'ALL' ? 'All' : ORDER_STATUS_LABELS[f as OrderStatus],
+        }))}
+        activeFilter={statusFilter}
+        onFilterChange={setStatusFilter}
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search order # or note..."
+        countLabel={`${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'}`}
+      />
+
+      {ordersError && orders.length === 0 ? (
+        <EmptyState
+          icon={<RiErrorWarningLine className="h-6 w-6" />}
+          title="Unable to load orders"
+          description={ordersError.message || 'Check your connection and retry.'}
+          action={<Button onClick={() => void load()}>Retry</Button>}
+        />
+      ) : filteredOrders.length === 0 ? (
         <EmptyState
           icon={<RiFileList3Line className="h-6 w-6" />}
-          title="No orders yet"
-          description="Your order history will appear here once you place an order."
+          title={searchQuery.trim() || statusFilter !== 'ALL' ? 'No matching orders' : 'No orders yet'}
+          description={
+            searchQuery.trim() || statusFilter !== 'ALL'
+              ? 'Try clearing your search or switching the status filter.'
+              : 'Your order history will appear here once you place an order.'
+          }
+          action={
+            searchQuery.trim() || statusFilter !== 'ALL' ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('ALL');
+                }}
+              >
+                Reset Filters
+              </Button>
+            ) : (
+              <Button onClick={() => navigate('/customer/products')}>Browse Products</Button>
+            )
+          }
         />
       ) : (
         <>
           <div className="stagger-grid space-y-2.5 lg:hidden">
-            {orders.map((o) => (
+            {filteredOrders.map((o) => (
               <Card key={o._id} onClick={() => openOrder(o._id)} className="p-3.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="doc-code text-[14.5px] font-semibold tabular-nums text-text-primary">
+                  <div className="min-w-0">
+                    <p className="doc-code truncate text-[14.5px] font-semibold tabular-nums text-text-primary">
                       {o.orderNumber}
                     </p>
-                    <p className="mt-0.5 text-[12px] text-text-secondary">
+                    <p className="mt-0.5 text-[12px] text-text-secondary tabular-nums">
                       {formatDateShort(o.createdAt)}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <p className="text-[15px] font-bold text-text-primary tabular-nums">
                       <Money paise={o.totalPaise} />
                     </p>
                   </div>
                 </div>
+                {o.customerNotes && (
+                  <p className="mt-2 truncate text-[12px] text-text-secondary">
+                    Note: {o.customerNotes}
+                  </p>
+                )}
                 <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-separator-border pt-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <StatusDot tone={orderStatusTone(o.status)} className="text-[11.5px]">
                       {ORDER_STATUS_LABELS[o.status] ?? o.status}
                     </StatusDot>
@@ -1350,7 +1440,7 @@ export function CustomerOrdersPage() {
                       {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
                     </StatusDot>
                   </div>
-                  <RiArrowRightSLine className="h-4 w-4 text-text-secondary" />
+                  <RiArrowRightSLine className="h-4 w-4 shrink-0 text-text-secondary" />
                 </div>
               </Card>
             ))}
@@ -1364,33 +1454,37 @@ export function CustomerOrdersPage() {
                   <th className="px-5 py-3">Placed On</th>
                   <th className="px-5 py-3">Order Status</th>
                   <th className="px-5 py-3">Payment</th>
+                  <th className="px-5 py-3">Note</th>
                   <th className="px-5 py-3 text-right">Total Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-separator-border">
-                {orders.map((o) => (
+                {filteredOrders.map((o) => (
                   <tr
                     key={o._id}
                     onClick={() => openOrder(o._id)}
-                    className="cursor-pointer transition-colors hover:bg-[var(--fintech-surface-soft)]/70"
+                    className="cursor-pointer transition-colors duration-150 hover:bg-[var(--fintech-surface-soft)]/70"
                   >
-                    <td className="doc-code px-5 py-3.5 font-semibold text-text-primary">
+                    <td className="doc-code px-5 py-3.5 font-semibold text-text-primary whitespace-nowrap">
                       {o.orderNumber}
                     </td>
-                    <td className="px-5 py-3.5 text-text-secondary tabular-nums">
+                    <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
                       {formatDateShort(o.createdAt)}
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       <StatusDot tone={orderStatusTone(o.status)} className="text-[12px]">
                         {ORDER_STATUS_LABELS[o.status] ?? o.status}
                       </StatusDot>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       <StatusDot tone={orderStatusTone(o.paymentStatus)} className="text-[12px]">
                         {PAYMENT_STATUS_LABELS[o.paymentStatus] ?? o.paymentStatus}
                       </StatusDot>
                     </td>
-                    <td className="px-5 py-3.5 text-right font-semibold tabular-nums">
+                    <td className="max-w-[220px] truncate px-5 py-3.5 text-[12.5px] text-text-secondary">
+                      {o.customerNotes || '—'}
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
                       <Money paise={o.totalPaise} />
                     </td>
                   </tr>
@@ -1554,15 +1648,17 @@ export function CustomerPaymentsPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
         {/* Invoices */}
         <div className="space-y-2.5 lg:col-span-5">
-          <h2 className="px-1 text-[17px] font-semibold lg:text-[15px]">Invoices</h2>
+          <div className="flex min-h-[32px] items-center justify-between px-1">
+            <h2 className="text-[15px] font-semibold text-text-primary">Invoices</h2>
+          </div>
           {data.invoices.length === 0 ? (
             <Card>
-              <p className="text-center text-[14px] text-text-secondary">No invoices issued yet.</p>
+              <p className="text-center text-body-regular text-text-secondary">No invoices issued yet.</p>
             </Card>
           ) : (
             <div className="stagger-grid space-y-2.5">
               {data.invoices.map((inv) => (
-                <Card key={inv._id} className="lg:border lg:border-border-default/80">
+                <Card key={inv._id}>
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="doc-code text-[15px] font-semibold tabular-nums">{inv.invoiceNumber}</p>
@@ -1617,8 +1713,8 @@ export function CustomerPaymentsPage() {
 
         {/* Transaction Ledger */}
         <div className="space-y-2.5 lg:col-span-7">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <h2 className="text-[17px] font-semibold lg:text-[15px]">Transaction History</h2>
+          <div className="flex min-h-[32px] items-center justify-between gap-2 px-1">
+            <h2 className="text-[15px] font-semibold text-text-primary">Transaction History</h2>
             <Button
               size="sm"
               variant="secondary"
@@ -1630,13 +1726,13 @@ export function CustomerPaymentsPage() {
           </div>
           {data.ledger.length === 0 ? (
             <Card>
-              <p className="text-center text-[14px] text-text-secondary">No transactions yet.</p>
+              <p className="text-center text-body-regular text-text-secondary">No transactions yet.</p>
             </Card>
           ) : (
             <>
               <div className="stagger-grid space-y-2 lg:hidden">
                 {data.ledger.map((e) => (
-                  <Card key={e._id} className="p-3">
+                  <Card key={e._id} className="p-3.5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="truncate text-[13.5px] font-semibold text-text-primary">{e.description}</p>
@@ -1665,34 +1761,34 @@ export function CustomerPaymentsPage() {
               </div>
 
               <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:block">
-                <table className="w-full text-left text-[13px]">
+                <table className="w-full text-left text-[13.5px]">
                   <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                     <tr>
-                      <th className="px-4 py-3">Reference</th>
-                      <th className="px-4 py-3">Description</th>
-                      <th className="px-4 py-3">Date</th>
-                      <th className="px-4 py-3 text-right">Debit / Credit</th>
-                      <th className="px-4 py-3 text-right">Balance</th>
+                      <th className="px-5 py-3">Reference</th>
+                      <th className="px-5 py-3">Description</th>
+                      <th className="px-5 py-3">Date</th>
+                      <th className="px-5 py-3 text-right">Debit / Credit</th>
+                      <th className="px-5 py-3 text-right">Balance</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-separator-border">
                     {data.ledger.map((e) => (
                       <tr key={e._id}>
-                        <td className="doc-code px-4 py-3 font-semibold text-text-primary">
+                        <td className="doc-code px-5 py-3.5 font-semibold text-text-primary whitespace-nowrap">
                           {e.refNumber}
                         </td>
-                        <td className="px-4 py-3 text-text-primary">{e.description}</td>
-                        <td className="px-4 py-3 text-text-secondary tabular-nums">
+                        <td className="px-5 py-3.5 text-text-primary">{e.description}</td>
+                        <td className="px-5 py-3.5 text-text-secondary tabular-nums whitespace-nowrap">
                           {formatDateShort(e.entryDate)}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
                           {e.debitPaise > 0 ? (
                             <span className="text-status-rose-text">+<Money paise={e.debitPaise} /></span>
                           ) : (
                             <span className="text-status-lime-text">-<Money paise={e.creditPaise} /></span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap">
                           <Money paise={e.runningBalancePaise} />
                         </td>
                       </tr>
@@ -1816,17 +1912,18 @@ export function CustomerProfilePage() {
   };
 
   return (
-    <div className="stagger-page space-y-3 lg:space-y-5">
+    <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
         icon={<RiUser3Line className="h-5 w-5" />}
         title="Account"
         countLabel={user?.companyName || user?.name}
       />
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start lg:gap-6">
+      <PageHeading className="px-0.5 lg:hidden">Account</PageHeading>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
         {/* Left Column (5 cols desktop, full compact stack mobile) */}
-        <div className="space-y-3 lg:col-span-5">
+        <div className="space-y-4 lg:col-span-5">
           {/* Compact Monochrome Identity Card */}
-          <div className="fintech-black-card rounded-[20px] p-4 shadow-lg">
+          <div className="fintech-black-card rounded-2xl p-4 shadow-lg lg:p-5">
             <div className="relative z-10 flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-[13px] font-bold text-white">
@@ -2055,7 +2152,7 @@ export function CustomerProfilePage() {
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-[16px] bg-[var(--fintech-surface)] text-[14px] font-semibold text-[#dc2626] shadow-[var(--fintech-card-shadow)] transition-opacity hover:opacity-85 dark:text-[#f87171] cursor-pointer"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border-default bg-[var(--fintech-surface)] text-body-semibold text-[#dc2626] shadow-[var(--fintech-card-shadow)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring dark:text-[#f87171] cursor-pointer"
           >
             <RiLogoutBoxRLine className="h-4 w-4" />
             <span>Sign Out</span>
@@ -2066,9 +2163,9 @@ export function CustomerProfilePage() {
         <div className="hidden space-y-4 lg:col-span-7 lg:block">
           <SessionsCard onSessionsChange={() => void refetchSessions()} />
 
-          <Card className="space-y-3 p-4">
+          <Card className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[14px] font-semibold text-text-primary">
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-text-primary">
                 <RiNotification3Line className="h-4 w-4 text-text-secondary" />
                 <span>Recent Notifications</span>
               </div>

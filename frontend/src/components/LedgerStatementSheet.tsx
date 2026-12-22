@@ -282,28 +282,28 @@ export function LedgerStatementSheet({
                 ))}
               </div>
 
-              <div className="hidden overflow-hidden rounded-2xl border border-border-default bg-[var(--fintech-surface)] sm:block">
-                <table className="w-full text-left text-[12.5px]">
-                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11px] font-semibold text-text-tertiary">
+              <div className="hidden overflow-x-auto rounded-2xl border border-border-default bg-[var(--fintech-surface)] sm:block">
+                <table className="w-full text-left text-body-2-regular">
+                  <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-caption-2-semibold text-text-tertiary">
                     <tr>
-                      <th className="px-3.5 py-2.5">Date</th>
-                      <th className="px-3.5 py-2.5">Ref #</th>
-                      <th className="px-3.5 py-2.5">Description</th>
-                      <th className="px-3.5 py-2.5 text-right">Debit / Credit</th>
-                      <th className="px-3.5 py-2.5 text-right">Balance</th>
+                      <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3">Ref #</th>
+                      <th className="px-4 py-3">Description</th>
+                      <th className="px-4 py-3 text-right">Debit / Credit</th>
+                      <th className="px-4 py-3 text-right">Balance</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-separator-border">
                     {filteredEntries.map((entry) => (
                       <tr key={entry._id}>
-                        <td className="px-3.5 py-2.5 text-text-secondary tabular-nums">
+                        <td className="px-4 py-3 text-text-secondary tabular-nums whitespace-nowrap">
                           {formatDateShort(entry.entryDate)}
                         </td>
-                        <td className="doc-code px-3.5 py-2.5 font-semibold text-text-primary">
+                        <td className="doc-code px-4 py-3 font-semibold text-text-primary whitespace-nowrap">
                           {entry.refNumber}
                         </td>
-                        <td className="px-3.5 py-2.5 text-text-primary">{entry.description}</td>
-                        <td className="px-3.5 py-2.5 text-right font-semibold tabular-nums">
+                        <td className="px-4 py-3 text-text-primary">{entry.description}</td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
                           {entry.debitPaise > 0 ? (
                             <span className="text-[#dc2626] dark:text-[#f87171]">
                               +<Money paise={entry.debitPaise} />
@@ -314,7 +314,7 @@ export function LedgerStatementSheet({
                             </span>
                           )}
                         </td>
-                        <td className="px-3.5 py-2.5 text-right font-semibold tabular-nums">
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
                           <Money paise={entry.runningBalancePaise} />
                         </td>
                       </tr>

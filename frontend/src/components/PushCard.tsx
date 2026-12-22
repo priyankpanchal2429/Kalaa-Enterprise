@@ -217,7 +217,7 @@ export function PushOptInCard() {
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <p className="truncate text-body-semibold text-text-primary">Push notifications</p>
+              <p className="truncate text-[15px] font-semibold text-text-primary">Push notifications</p>
               <StatusDot
                 tone={
                   enabled
@@ -226,7 +226,7 @@ export function PushOptInCard() {
                       ? 'red'
                       : 'orange'
                 }
-                className="text-[11px] text-text-secondary"
+                className="text-caption-2-semibold text-text-secondary"
               >
                 {statusLabel}
               </StatusDot>

@@ -166,7 +166,7 @@ export function WelcomeAuthPage({
               </Button>
             </Card>
           ) : (
-            <Card className="p-6">
+            <Card className="p-6 lg:p-7">
               <div className="mb-6 grid grid-cols-2 rounded-xl border border-border-default bg-[var(--fintech-surface-soft)] p-1">
                 <button
                   type="button"
@@ -175,7 +175,7 @@ export function WelcomeAuthPage({
                     setMode('customer-login');
                   }}
                   className={cx(
-                    'h-9 rounded-lg text-body-medium transition-colors duration-150 cursor-pointer',
+                    'h-9 rounded-lg text-body-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer',
                     mode === 'customer-login'
                       ? 'bg-[var(--fintech-surface)] text-text-primary shadow-xs'
                       : 'text-text-secondary hover:text-text-primary',
@@ -190,7 +190,7 @@ export function WelcomeAuthPage({
                     setMode('register');
                   }}
                   className={cx(
-                    'h-9 rounded-lg text-body-medium transition-colors duration-150 cursor-pointer',
+                    'h-9 rounded-lg text-body-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer',
                     mode === 'register'
                       ? 'bg-[var(--fintech-surface)] text-text-primary shadow-xs'
                       : 'text-text-secondary hover:text-text-primary',
@@ -237,7 +237,7 @@ export function WelcomeAuthPage({
                     <button
                       type="button"
                       onClick={() => setForgotOpen((v) => !v)}
-                      className="text-[12.5px] font-medium text-text-secondary underline-offset-2 hover:text-text-primary hover:underline cursor-pointer"
+                      className="rounded text-caption-1-medium text-text-secondary underline-offset-2 hover:text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
                     >
                       Forgot password?
                     </button>

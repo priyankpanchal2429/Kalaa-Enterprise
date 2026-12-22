@@ -28,21 +28,41 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   NEW_ORDER: 'New Order',
   CONFIRMED: 'Confirmed',
   PROCESSING: 'Processing',
-  READY_FOR_DISPATCH: 'Ready for Dispatch',
+  READY_FOR_DISPATCH: 'Processing',
   DISPATCHED: 'Dispatched',
   PARTIALLY_DELIVERED: 'Partially Delivered',
   DELIVERED: 'Delivered',
   CANCELLED: 'Cancelled',
 };
 
-/** Valid forward/admin transitions for the order state machine. */
+/** Ordered 5-step active pipeline for progress indicators and customer tracking. */
+export const ACTIVE_ORDER_PIPELINE = [
+  ORDER_STATUS.NEW_ORDER,
+  ORDER_STATUS.CONFIRMED,
+  ORDER_STATUS.PROCESSING,
+  ORDER_STATUS.DISPATCHED,
+  ORDER_STATUS.DELIVERED,
+] as const;
+
+/** Simplified filter options shown across Admin & Customer Orders toolbars. */
+export const ORDER_FILTER_STATUSES: readonly OrderStatus[] = [
+  ORDER_STATUS.NEW_ORDER,
+  ORDER_STATUS.CONFIRMED,
+  ORDER_STATUS.PROCESSING,
+  ORDER_STATUS.DISPATCHED,
+  ORDER_STATUS.PARTIALLY_DELIVERED,
+  ORDER_STATUS.DELIVERED,
+  ORDER_STATUS.CANCELLED,
+];
+
+/** Valid forward/admin transitions for the simplified order state machine. */
 export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   NEW_ORDER: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['PROCESSING', 'READY_FOR_DISPATCH', 'CANCELLED'],
-  PROCESSING: ['READY_FOR_DISPATCH', 'DISPATCHED', 'CANCELLED'],
-  READY_FOR_DISPATCH: ['DISPATCHED', 'PARTIALLY_DELIVERED', 'DELIVERED', 'CANCELLED'],
-  DISPATCHED: ['PARTIALLY_DELIVERED', 'DELIVERED'],
-  PARTIALLY_DELIVERED: ['PARTIALLY_DELIVERED', 'DELIVERED'],
+  CONFIRMED: ['PROCESSING', 'DISPATCHED', 'CANCELLED'],
+  PROCESSING: ['DISPATCHED', 'DELIVERED', 'CANCELLED'],
+  READY_FOR_DISPATCH: ['DISPATCHED', 'DELIVERED', 'CANCELLED'],
+  DISPATCHED: ['DELIVERED'],
+  PARTIALLY_DELIVERED: ['DELIVERED'],
   DELIVERED: [],
   CANCELLED: [],
 };

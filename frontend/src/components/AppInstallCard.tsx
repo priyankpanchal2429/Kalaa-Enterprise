@@ -41,8 +41,8 @@ export function InstallAppBanner({ compact = false }: { compact?: boolean }) {
     <div
       className={
         compact
-          ? 'rounded-2xl bg-[var(--fintech-surface)] px-3.5 py-2.5 shadow-[var(--fintech-card-shadow)] lg:border lg:border-border-default'
-          : 'rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)]'
+          ? 'rounded-2xl border border-border-default bg-[var(--fintech-surface)] px-4 py-3 shadow-[var(--fintech-card-shadow)]'
+          : 'rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-4 shadow-[var(--fintech-card-shadow)] lg:p-5'
       }
     >
       <div className="flex items-center justify-between gap-3">

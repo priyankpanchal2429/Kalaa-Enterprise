@@ -142,7 +142,7 @@ export function prefetchRoute(path: string): void {
     return;
   }
   if (cleanPath === '/customer/orders') {
-    prefetchKey('customer:orders', () => apiRequest('/api/v1/orders'));
+    prefetchKey('customer:orders:ALL', () => apiRequest('/api/v1/orders'));
     return;
   }
   if (cleanPath.startsWith('/customer/orders/')) {

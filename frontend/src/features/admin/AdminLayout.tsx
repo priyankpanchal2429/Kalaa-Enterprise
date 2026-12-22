@@ -238,13 +238,13 @@ export function AdminLayout() {
         <div className="app-gutter flex min-h-[52px] items-center justify-between gap-3 pb-2">
           <BrandLockup size="sm" />
           <div className="relative flex shrink-0 items-center gap-2" ref={menuRef}>
-            <span className="rounded-full bg-[var(--fintech-surface)] px-3 py-1 text-caption-1-semibold text-text-secondary shadow-xs">
+            <span className="rounded-full border border-border-default bg-[var(--fintech-surface)] px-3 py-1 text-caption-1-semibold text-text-secondary shadow-xs">
               Admin
             </span>
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 cursor-pointer"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-default bg-[var(--fintech-surface)] text-text-primary shadow-xs transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
               aria-label="Open menu"
               aria-expanded={menuOpen}
             >
@@ -254,7 +254,7 @@ export function AdminLayout() {
             {menuOpen && (
               <div
                 role="menu"
-                className="animate-page absolute right-0 top-12 z-50 w-52 rounded-2xl border border-black/[0.06] bg-[var(--fintech-surface)] p-1.5 shadow-xl dark:border-white/[0.1]"
+                className="animate-page absolute right-0 top-12 z-50 w-52 rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-1.5 shadow-xl"
               >
                 <button
                   type="button"

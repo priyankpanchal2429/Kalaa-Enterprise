@@ -46,13 +46,13 @@ export function DesktopAnalyticsChart({
   const totalPaise = series.reduce((sum, item) => sum + item.totalPaise, 0);
 
   return (
-    <section className="rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
+    <section className="flex h-full flex-col justify-between rounded-2xl border border-border-default bg-[var(--fintech-surface)] p-5 shadow-[var(--fintech-card-shadow)]">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-text-primary">
             {title}
           </h3>
-          <p className="mt-0.5 text-[12.5px] text-text-secondary">
+          <p className="mt-0.5 text-caption-1-regular text-text-secondary">
             {series.length > 0 ? (
               <>
                 <Money paise={totalPaise} compact /> · {subtitle} ({series.length})
@@ -62,17 +62,17 @@ export function DesktopAnalyticsChart({
             )}
           </p>
         </div>
-        <StatusDot tone="green" className="text-[11px] text-text-secondary">
+        <StatusDot tone="green" className="text-caption-2-semibold text-text-secondary">
           Live
         </StatusDot>
       </div>
 
       {series.length === 0 ? (
-        <div className="flex h-52 items-center justify-center rounded-xl bg-[var(--fintech-surface-soft)] text-[13px] text-text-tertiary">
+        <div className="flex min-h-52 flex-1 items-center justify-center rounded-xl bg-[var(--fintech-surface-soft)] text-body-2-regular text-text-tertiary">
           No order activity recorded yet
         </div>
       ) : (
-        <div className="h-52 w-full">
+        <div className="h-52 w-full flex-1">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={series} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
               <defs>

@@ -219,6 +219,24 @@
   --text-body-2-bold--letter-spacing: 0;
   --text-body-2-bold--font-weight: 700;
 
+  /* ===== Footnote — 13 / 18 (alias aligned with Body 2 for form labels & meta) */
+  --text-footnote-regular: 0.8125rem;
+  --text-footnote-regular--line-height: 1.125rem;
+  --text-footnote-regular--letter-spacing: 0;
+  --text-footnote-regular--font-weight: 400;
+  --text-footnote-medium: 0.8125rem;
+  --text-footnote-medium--line-height: 1.125rem;
+  --text-footnote-medium--letter-spacing: 0;
+  --text-footnote-medium--font-weight: 500;
+  --text-footnote-semibold: 0.8125rem;
+  --text-footnote-semibold--line-height: 1.125rem;
+  --text-footnote-semibold--letter-spacing: 0;
+  --text-footnote-semibold--font-weight: 600;
+  --text-footnote-bold: 0.8125rem;
+  --text-footnote-bold--line-height: 1.125rem;
+  --text-footnote-bold--letter-spacing: 0;
+  --text-footnote-bold--font-weight: 700;
+
   /* ===== Caption 1 — 12 / 16 (tracking 0.15) =============================== */
   --text-caption-1-regular: 0.75rem;
   --text-caption-1-regular--line-height: 1rem;

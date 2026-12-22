@@ -51,14 +51,25 @@ ordersRouter.get(
     }
     if (typeof req.query.q === 'string' && req.query.q.trim()) {
       const q = escapeRegex(req.query.q.trim());
-      filter.$or = [
-        { orderNumber: { $regex: q, $options: 'i' } },
-        { 'customerSnapshot.name': { $regex: q, $options: 'i' } },
-        { 'customerSnapshot.companyName': { $regex: q, $options: 'i' } },
-      ];
+      filter.$or = isAdmin
+        ? [
+            { orderNumber: { $regex: q, $options: 'i' } },
+            { 'customerSnapshot.name': { $regex: q, $options: 'i' } },
+            { 'customerSnapshot.companyName': { $regex: q, $options: 'i' } },
+            { 'customerSnapshot.mobile': { $regex: q, $options: 'i' } },
+            { 'customerSnapshot.customerCode': { $regex: q, $options: 'i' } },
+          ]
+        : [
+            { orderNumber: { $regex: q, $options: 'i' } },
+            { customerNotes: { $regex: q, $options: 'i' } },
+          ];
     }
 
-    const orders = await OrderModel.find(filter).sort({ createdAt: -1 }).limit(150).lean();
+    const orders = await OrderModel.find(filter)
+      .select(isAdmin ? '' : '-internalNotes')
+      .sort({ createdAt: -1 })
+      .limit(150)
+      .lean();
     res.json({ success: true, data: orders });
   }),
 );
@@ -72,7 +83,9 @@ ordersRouter.get(
     const filter: Record<string, unknown> = { _id: orderObjId };
     if (!isAdmin) filter.customerId = req.user!.sub;
 
-    const order = await OrderModel.findOne(filter).lean();
+    const order = await OrderModel.findOne(filter)
+      .select(isAdmin ? '' : '-internalNotes')
+      .lean();
     if (!order) throw AppError.notFound('Order not found');
 
     const [items, deliveries, invoice] = await Promise.all([

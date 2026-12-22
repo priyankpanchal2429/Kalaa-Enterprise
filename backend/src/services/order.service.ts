@@ -3,6 +3,7 @@ import {
   ORDER_STATUS,
   ORDER_STATUS_TRANSITIONS,
   PAYMENT_STATUS,
+  PAYMENT_TYPE,
   calcLineTotalPaise,
   formatINR,
   type OrderStatus,
@@ -13,6 +14,7 @@ import {
   InvoiceModel,
   OrderItemModel,
   OrderModel,
+  PaymentModel,
   ProductModel,
   type IOrder,
 } from '../database/index.js';
@@ -262,14 +264,84 @@ export class OrderService {
     }
 
     const prevStatus = order.status;
-    order.status = input.status;
-    if (input.internalNotes !== undefined) order.internalNotes = input.internalNotes;
-    if (input.status === ORDER_STATUS.CONFIRMED && !order.confirmedAt) order.confirmedAt = new Date();
-    if (input.status === ORDER_STATUS.CANCELLED) {
-      order.cancelledAt = new Date();
-      order.cancelReason = input.cancelReason ?? '';
+    const isAdvancingToDispatch =
+      prevStatus !== input.status && input.status === ORDER_STATUS.DISPATCHED;
+    const isAdvancingToDelivered =
+      prevStatus !== input.status && input.status === ORDER_STATUS.DELIVERED;
+
+    if (isAdvancingToDispatch || isAdvancingToDelivered) {
+      const session = await mongoose.startSession();
+      try {
+        await session.withTransaction(async () => {
+          order.status = input.status;
+          if (input.internalNotes !== undefined) order.internalNotes = input.internalNotes;
+          if (!order.confirmedAt) order.confirmedAt = new Date();
+
+          const items = await OrderItemModel.find({ orderId: order._id }).session(session);
+          if (isAdvancingToDispatch) {
+            for (const item of items) {
+              if (item.dispatchedQty < item.orderedQty) {
+                item.dispatchedQty = item.orderedQty;
+                await item.save({ session });
+              }
+            }
+          } else if (isAdvancingToDelivered) {
+            const deliveryLines: Array<{
+              orderItemId: Types.ObjectId;
+              productName: string;
+              dispatchedQty: number;
+              deliveredQty: number;
+            }> = [];
+            for (const item of items) {
+              const dispatchDelta = Math.max(0, item.orderedQty - item.dispatchedQty);
+              const deliverDelta = Math.max(0, item.orderedQty - item.deliveredQty);
+              if (dispatchDelta > 0 || deliverDelta > 0) {
+                deliveryLines.push({
+                  orderItemId: item._id,
+                  productName: item.productSnapshot.name,
+                  dispatchedQty: dispatchDelta,
+                  deliveredQty: deliverDelta,
+                });
+              }
+              item.dispatchedQty = Math.max(item.dispatchedQty, item.orderedQty);
+              item.deliveredQty = item.orderedQty;
+              item.remainingQty = 0;
+              await item.save({ session });
+            }
+            if (deliveryLines.length > 0) {
+              await DeliveryModel.create(
+                [
+                  {
+                    orderId: order._id,
+                    customerId: order.customerId,
+                    deliveryDate: new Date(),
+                    items: deliveryLines,
+                    notes: 'Marked delivered',
+                    recordedBy: new Types.ObjectId(adminId),
+                  },
+                ],
+                { session },
+              );
+            }
+          }
+
+          await order.save({ session });
+        });
+      } finally {
+        await session.endSession();
+      }
+    } else {
+      order.status = input.status;
+      if (input.internalNotes !== undefined) order.internalNotes = input.internalNotes;
+      if (input.status === ORDER_STATUS.CONFIRMED && !order.confirmedAt) {
+        order.confirmedAt = new Date();
+      }
+      if (input.status === ORDER_STATUS.CANCELLED) {
+        order.cancelledAt = new Date();
+        order.cancelReason = input.cancelReason ?? '';
+      }
+      await order.save();
     }
-    await order.save();
 
     await AuditService.log({
       actorType: 'ADMIN',
@@ -352,6 +424,18 @@ export class OrderService {
         order.subtotalPaise = subtotalPaise;
         order.gstPaise = updatedGst;
         order.totalPaise = subtotalPaise + updatedGst;
+        const priorPayments = await PaymentModel.find({
+          orderId: order._id,
+          type: PAYMENT_TYPE.PAYMENT,
+          isReversed: false,
+        }).session(session);
+        const totalOrderPaid = priorPayments.reduce((sum, p) => sum + p.amountPaise, 0);
+        order.paymentStatus =
+          totalOrderPaid <= 0
+            ? PAYMENT_STATUS.UNPAID
+            : totalOrderPaid >= order.totalPaise
+              ? PAYMENT_STATUS.PAID
+              : PAYMENT_STATUS.PARTIALLY_PAID;
         if (allItems.length > 0 && allItems.every((i) => i.remainingQty === 0)) {
           order.status = ORDER_STATUS.DELIVERED;
         }
@@ -436,6 +520,7 @@ export class OrderService {
       sseEvent: 'order:updated',
       ssePayload: order,
     });
+    sseHub.emitToCustomer(customerId, 'order:updated', order);
 
     return order;
   }

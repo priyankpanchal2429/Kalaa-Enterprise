@@ -459,7 +459,7 @@ export function AdminProductsPage() {
   });
 
   return (
-    <div className="stagger-page space-y-4">
+    <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
         icon={<RiBox3Line className="h-5 w-5" />}
         title="Products"
@@ -515,7 +515,7 @@ export function AdminProductsPage() {
         />
       ) : (
         <>
-          {/* Mobile Compact Product Cards with crisp 10px card gap */}
+          {/* Mobile Compact Product Cards */}
           <div className="stagger-grid space-y-2.5 lg:hidden">
             {filteredProducts.map((p) => {
               const displayPrice = p.wholesalePricePaise || p.sellingPricePaise;
@@ -526,10 +526,7 @@ export function AdminProductsPage() {
                   : 'orange';
               const statusText = !p.isActive ? 'Archived' : p.isAvailable ? 'Active' : 'Out';
               return (
-                <div
-                  key={p._id}
-                  className="space-y-2.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3 shadow-[var(--fintech-card-shadow)]"
-                >
+                <Card key={p._id} className="space-y-2.5 p-3.5">
                   <div className="flex items-center gap-2.5">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border-default bg-[var(--fintech-surface-soft)]">
                       {p.images[0]?.url ? (
@@ -598,7 +595,7 @@ export function AdminProductsPage() {
                       )}
                     </div>
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
@@ -614,7 +611,7 @@ export function AdminProductsPage() {
                   : 'orange';
               const statusText = !p.isActive ? 'Archived' : p.isAvailable ? 'Active' : 'Out';
               return (
-                <Card key={p._id} className="flex flex-col justify-between gap-2.5 p-3.5">
+                <Card key={p._id} className="flex flex-col justify-between gap-3 p-4">
                   <div className="space-y-2.5">
                     <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-xl bg-[var(--fintech-surface-soft)]">
                       {p.images[0]?.url ? (
@@ -833,7 +830,6 @@ export function AdminProductsPage() {
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
                     className="h-[40px] shrink-0"
                     onClick={() => setInlineCatOpen((v) => !v)}
                   >
@@ -854,11 +850,10 @@ export function AdminProductsPage() {
                           void createInlineCategory();
                         }
                       }}
-                      className="h-9 flex-1 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-[13px] text-text-primary outline-none focus:border-border-focus"
+                      className="h-9 flex-1 rounded-lg border border-border-default bg-[var(--fintech-surface)] px-3 text-body-2-regular text-text-primary outline-none focus:border-border-focus"
                     />
                     <Button
                       type="button"
-                      size="sm"
                       loading={creatingCat}
                       onClick={() => void createInlineCategory()}
                     >
@@ -1257,7 +1252,7 @@ export function AdminCustomersPage() {
     : customers;
 
   return (
-    <div className="stagger-page space-y-4">
+    <div className="stagger-page space-y-4 lg:space-y-5">
       <DesktopPageHeader
         icon={<RiGroupLine className="h-5 w-5" />}
         title="Customers"
@@ -1308,16 +1303,13 @@ export function AdminCustomersPage() {
         <EmptyState icon={<RiGroupLine className="h-6 w-6" />} title="No matching customers" />
       ) : (
         <>
-          {/* Mobile Separated Client Cards (10px gap, no Customer IDs, organized 2-button footer) */}
+          {/* Mobile Separated Client Cards */}
           <div className="stagger-grid space-y-2.5 lg:hidden">
             {filteredCustomers.map((c) => {
               const statusLabel = c.status.charAt(0) + c.status.slice(1).toLowerCase();
               const statusTone = orderStatusTone(c.status);
               return (
-                <div
-                  key={c._id}
-                  className="space-y-2.5 rounded-[14px] border border-border-default bg-[var(--fintech-surface)] p-3.5 shadow-[var(--fintech-card-shadow)]"
-                >
+                <Card key={c._id} className="space-y-2.5 p-3.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-semibold text-text-primary">
@@ -1410,7 +1402,7 @@ export function AdminCustomersPage() {
                       </>
                     )}
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>

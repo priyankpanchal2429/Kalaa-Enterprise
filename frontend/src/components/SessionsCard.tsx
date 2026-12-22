@@ -68,11 +68,11 @@ export function SessionsCard({
     <div className="space-y-2.5">
       {!embedded && (
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[14px] font-semibold text-text-primary">
+          <div className="flex items-center gap-2 text-[15px] font-semibold text-text-primary">
             <RiComputerLine className="h-4 w-4 text-text-secondary" />
             <span>Active sessions</span>
           </div>
-          <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-text-secondary tabular-nums">
+          <span className="rounded-full bg-[var(--fintech-surface-soft)] px-2.5 py-0.5 text-caption-2-semibold text-text-secondary tabular-nums">
             {sessions.length} device{sessions.length === 1 ? '' : 's'}
           </span>
         </div>

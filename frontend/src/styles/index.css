@@ -182,15 +182,68 @@
   text-align: center;
 }
 
+@keyframes statusPop {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes subtleSuccessFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.28);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(22, 163, 74, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+  }
+}
+
+.anim-status-pop {
+  animation: statusPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-success-pulse {
+  animation: subtleSuccessFlash 700ms ease-out;
+}
+
+.anim-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.anim-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.anim-collapse > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-page,
   .stagger-page > *,
   .stagger-grid > *,
   .anim-sweep,
-  .anim-svg-line {
+  .anim-svg-line,
+  .anim-status-pop,
+  .anim-success-pulse {
     animation: none !important;
   }
-  .odo-strip {
+  .odo-strip,
+  .anim-collapse {
     transition: none !important;
   }
 }
@@ -238,7 +291,7 @@
 
 .pwa-main-scroll {
   padding-top: 12px;
-  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 1024px) {

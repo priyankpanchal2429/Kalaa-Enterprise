@@ -75,6 +75,39 @@ vi.mock('../src/database/models/system.model.js', () => ({
   MessageLogModel: { create: vi.fn() },
 }));
 
+const mockOrderSelect = vi.fn(() => ({
+  sort: vi.fn(() => ({
+    limit: vi.fn(() => ({
+      lean: vi.fn(async () => []),
+    })),
+  })),
+}));
+
+const mockOrderFind = vi.fn(() => ({
+  select: mockOrderSelect,
+}));
+
+vi.mock('../src/database/models/orders.model.js', () => ({
+  OrderModel: {
+    find: mockOrderFind,
+    findOne: vi.fn(() => ({ select: vi.fn(() => ({ lean: vi.fn(async () => null) })) })),
+    findById: vi.fn(),
+    findOneAndUpdate: vi.fn(),
+    updateOne: vi.fn(),
+    countDocuments: vi.fn(async () => 0),
+    aggregate: vi.fn(async () => []),
+  },
+  OrderItemModel: {
+    find: vi.fn(),
+    findOne: vi.fn(),
+    insertMany: vi.fn(),
+  },
+  DeliveryModel: {
+    find: vi.fn(),
+    create: vi.fn(),
+  },
+}));
+
 vi.mock('../src/config/webpush.js', () => ({
   isWebPushConfigured: false,
   webpush: { sendNotification: vi.fn() },
@@ -321,5 +354,96 @@ describe('Express API Integration: Auth, Portal Isolation & Validation', () => {
       failed: 0,
     });
     expect(String((res.body.data as { reason?: string })?.reason ?? '')).toMatch(/VAPID/i);
+  });
+
+  it('scopes GET /api/v1/orders by role, supports expanded search & status, and strips internalNotes for customers', async () => {
+    const adminRes = await invokeApp(app, {
+      method: 'GET',
+      path: '/api/v1/orders?status=READY_FOR_DISPATCH&q=98765',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminRes.status).toBe(200);
+    const adminFilter = (mockOrderFind.mock.calls as unknown[][])[0][0] as Record<string, unknown>;
+    expect(adminFilter.status).toBe('READY_FOR_DISPATCH');
+    expect(adminFilter.customerId).toBeUndefined();
+    expect(JSON.stringify(adminFilter.$or)).toContain('customerSnapshot.mobile');
+    expect(JSON.stringify(adminFilter.$or)).toContain('customerSnapshot.customerCode');
+    expect((mockOrderSelect.mock.calls as unknown[][])[0][0]).toBe('');
+
+    const custRes = await invokeApp(app, {
+      method: 'GET',
+      path: '/api/v1/orders?status=NEW_ORDER&q=urgent',
+      headers: { authorization: `Bearer ${customerToken}` },
+    });
+    expect(custRes.status).toBe(200);
+    const custFilter = (mockOrderFind.mock.calls as unknown[][])[1][0] as Record<string, unknown>;
+    expect(custFilter.customerId).toBe('507f1f77bcf86cd799439022');
+    expect(custFilter.status).toBe('NEW_ORDER');
+    expect(JSON.stringify(custFilter.$or)).toContain('customerNotes');
+    expect((mockOrderSelect.mock.calls as unknown[][])[1][0]).toBe('-internalNotes');
+  });
+
+  it('blocks customers from admin-only order item/status/delivery mutations (403 FORBIDDEN)', async () => {
+    const [itemsRes, statusRes, deliveryRes] = await Promise.all([
+      invokeApp(app, {
+        method: 'PATCH',
+        path: '/api/v1/orders/507f1f77bcf86cd799439033/items',
+        headers: { authorization: `Bearer ${customerToken}` },
+        body: {
+          items: [
+            {
+              orderItemId: '507f1f77bcf86cd799439044',
+              orderedQty: 5,
+              unitPricePaise: 15000,
+            },
+          ],
+        },
+      }),
+      invokeApp(app, {
+        method: 'PATCH',
+        path: '/api/v1/orders/507f1f77bcf86cd799439033/status',
+        headers: { authorization: `Bearer ${customerToken}` },
+        body: { status: 'CONFIRMED' },
+      }),
+      invokeApp(app, {
+        method: 'POST',
+        path: '/api/v1/orders/507f1f77bcf86cd799439033/deliveries',
+        headers: { authorization: `Bearer ${customerToken}` },
+        body: {
+          deliveryDate: '2026-12-22',
+          items: [
+            {
+              orderItemId: '507f1f77bcf86cd799439044',
+              dispatchedQty: 1,
+              deliveredQty: 1,
+            },
+          ],
+        },
+      }),
+    ]);
+
+    expect(itemsRes.status).toBe(403);
+    expect(statusRes.status).toBe(403);
+    expect(deliveryRes.status).toBe(403);
+  });
+
+  it('validates PATCH /api/v1/orders/:id/items payload via adminUpdateOrderItemsSchema', async () => {
+    const res = await invokeApp(app, {
+      method: 'PATCH',
+      path: '/api/v1/orders/507f1f77bcf86cd799439033/items',
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: {
+        items: [
+          {
+            orderItemId: '507f1f77bcf86cd799439044',
+            orderedQty: 0,
+            unitPricePaise: -500,
+          },
+        ],
+      },
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('VALIDATION_ERROR');
   });
 });
