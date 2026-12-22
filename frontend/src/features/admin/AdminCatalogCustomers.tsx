@@ -74,8 +74,6 @@ function QueuedImagePreview({
   );
 }
 
-const PRODUCT_FORM_ID = 'admin-product-form';
-
 export function AdminProductsPage() {
   const { liveTick, toast } = useApp();
   const [catOpen, setCatOpen] = useState(false);
@@ -277,8 +275,9 @@ export function AdminProductsPage() {
     }
   };
 
-  const saveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveProduct = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (saving) return;
     setFormError('');
 
     const trimmedName = form.name.trim();
@@ -546,8 +545,8 @@ export function AdminProductsPage() {
               Cancel
             </Button>
             <Button
-              type="submit"
-              form={PRODUCT_FORM_ID}
+              type="button"
+              onClick={() => void saveProduct()}
               loading={saving}
               className="flex-1 sm:flex-none sm:min-w-[160px]"
             >
@@ -556,7 +555,7 @@ export function AdminProductsPage() {
           </div>
         }
       >
-        <form id={PRODUCT_FORM_ID} onSubmit={saveProduct} noValidate className="space-y-4">
+        <form onSubmit={(e) => void saveProduct(e)} noValidate className="space-y-4">
           {formError && (
             <div
               role="alert"
@@ -657,7 +656,7 @@ export function AdminProductsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <Input
-              label="Wholesale Price (₹)"
+              label="Wholesale (₹)"
               type="number"
               step="0.01"
               min={0}
@@ -667,7 +666,7 @@ export function AdminProductsPage() {
               required
             />
             <Input
-              label="Selling / MRP Price (₹)"
+              label="Selling Price (₹)"
               type="number"
               step="0.01"
               min={0}

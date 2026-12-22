@@ -150,11 +150,14 @@ export function PullToRefresh({
         </div>
       </div>
 
-      {/* Smooth Elastic Content Offset */}
+      {/* Smooth Elastic Content Offset (only create transform layer while pulling so fixed children never trap) */}
       <div
         className={cx(
-          'w-full will-change-transform',
-          !isDragging && 'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          'w-full',
+          (isDragging || contentOffsetY > 0) && 'will-change-transform',
+          !isDragging &&
+            contentOffsetY > 0 &&
+            'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
         )}
         style={{ transform: contentOffsetY > 0 ? `translateY(${contentOffsetY}px)` : undefined }}
       >
