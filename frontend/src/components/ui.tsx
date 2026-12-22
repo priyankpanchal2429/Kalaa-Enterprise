@@ -10,6 +10,20 @@ import { Spinner } from '@/components/base/spinner/spinner';
 import { BrandLogo } from '@/components/BrandLogo';
 import { cx } from '@/utils/cx';
 
+/** Unified page heading class applied across all User & Admin views. */
+export const PAGE_HEADING_CLASS =
+  'text-[20px] font-semibold leading-[1.25] tracking-[-0.02em] text-text-primary';
+
+export function PageHeading({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return <h1 className={cx(PAGE_HEADING_CLASS, className)}>{children}</h1>;
+}
+
 export function Card({
   children,
   className = '',

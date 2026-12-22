@@ -21,12 +21,14 @@ import {
   EmptyState,
   Input,
   Money,
+  PageHeading,
   PageLoader,
   Select,
   Sheet,
   StepProgress,
   Textarea,
   ToggleSwitch,
+  formatDateShort,
 } from '../../components/ui';
 import { PushOptInCard } from '../../components/PushCard';
 import { SessionsCard } from '../../components/SessionsCard';
@@ -257,12 +259,34 @@ export function AdminPaymentsPage() {
   const totalOutstandingPaise = outstanding.reduce((sum, c) => sum + c.cachedOutstandingPaise, 0);
 
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div className="space-y-3.5 lg:space-y-5">
       <div className="flex items-center justify-between gap-2 lg:hidden">
-        <h1 className="truncate text-[21px] font-semibold tracking-[-0.01em]">Payments &amp; ledger</h1>
+        <PageHeading className="truncate">Payments &amp; Ledger</PageHeading>
         <Button size="sm" onClick={() => openPayModal()}>
           <RiWallet3Line className="h-4 w-4" /> Record
         </Button>
+      </div>
+
+      {/* Mobile Compact 3-Up Summary Strip */}
+      <div className="grid grid-cols-3 gap-2 lg:hidden">
+        <div className="fintech-black-card rounded-xl px-2.5 py-2">
+          <p className="text-[10.5px] font-medium text-white/70">Outstanding</p>
+          <p className="mt-0.5 text-[13.5px] font-semibold text-white tabular-nums">
+            <Money paise={totalOutstandingPaise} compact />
+          </p>
+        </div>
+        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-2.5 py-2">
+          <p className="text-[10.5px] font-medium text-text-secondary">Due Accounts</p>
+          <p className="mt-0.5 text-[13.5px] font-semibold text-text-primary tabular-nums">
+            {outstanding.length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-2.5 py-2">
+          <p className="text-[10.5px] font-medium text-text-secondary">Receipts</p>
+          <p className="mt-0.5 text-[13.5px] font-semibold text-text-primary tabular-nums">
+            {payments.length}
+          </p>
+        </div>
       </div>
 
       {/* Desktop 3-Card Summary Strip */}
@@ -300,7 +324,7 @@ export function AdminPaymentsPage() {
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder={
-          tab === 'outstanding' ? 'Search customer, mobile, code...' : 'Search receipt # or customer...'
+          tab === 'outstanding' ? 'Search customer or code' : 'Search receipt # or customer'
         }
         actions={
           <div className="flex items-center gap-2">
@@ -338,21 +362,32 @@ export function AdminPaymentsPage() {
             />
           ) : (
             <>
-              <div className="space-y-3 lg:hidden">
+              <div className="divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden">
                 {filteredOutstanding.map((c) => (
-                  <Card key={c._id} className="space-y-3">
+                  <div key={c._id} className="space-y-2 px-3 py-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[15px] font-bold">{c.companyName}</p>
-                        <p className="text-[13px] text-text-secondary">
-                          {c.name} · {c.mobile}
+                      <div className="min-w-0">
+                        <p className="truncate text-[13.5px] font-semibold text-text-primary">
+                          {c.companyName}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-text-secondary tabular-nums">
+                          {c.name} · Billed <Money paise={c.cachedTotalBilledPaise} compact /> · Paid{' '}
+                          <Money paise={c.cachedTotalPaidPaise} compact />
                         </p>
                       </div>
-                      <p className="text-[18px] font-bold text-status-rose-text">
+                      <p className="shrink-0 text-[13.5px] font-semibold text-[#dc2626] dark:text-[#f87171] tabular-nums">
                         <Money paise={c.cachedOutstandingPaise} />
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex items-center justify-between gap-1.5 border-t border-separator-border pt-2">
+                      <div className="flex items-center gap-1.5">
+                        <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
+                          Ledger
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
+                          Remind
+                        </Button>
+                      </div>
                       <Button
                         size="sm"
                         onClick={() =>
@@ -361,14 +396,8 @@ export function AdminPaymentsPage() {
                       >
                         Record Payment
                       </Button>
-                      <Button size="sm" variant="secondary" onClick={() => setLedgerTarget(c)}>
-                        <RiFileList3Line className="h-3.5 w-3.5" /> Send Ledger
-                      </Button>
-                      <Button size="sm" variant="secondary" onClick={() => setReminderTarget(c)}>
-                        <RiSendPlaneLine className="h-3.5 w-3.5" /> Remind
-                      </Button>
                     </div>
-                  </Card>
+                  </div>
                 ))}
               </div>
 
@@ -437,28 +466,41 @@ export function AdminPaymentsPage() {
             <EmptyState icon={<RiWallet3Line className="h-6 w-6" />} title="No payments found" />
           ) : (
             <>
-              <div className="space-y-2.5 lg:hidden">
+              <div className="divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden">
                 {filteredPayments.map((p) => (
-                  <Card key={p._id} className="flex items-center justify-between gap-3">
+                  <div key={p._id} className="flex items-center justify-between gap-2.5 px-3 py-2.5">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-[14px] font-bold tabular-nums">{p.paymentNumber}</span>
-                        <Badge tone={p.type === 'REVERSAL' ? 'red' : p.isReversed ? 'orange' : 'green'}>
-                          {p.isReversed ? 'REVERSED' : p.type}
-                        </Badge>
+                        <span className="doc-code text-[13px] font-semibold text-text-primary">
+                          {p.paymentNumber}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-text-secondary">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              p.type === 'REVERSAL'
+                                ? 'bg-[#dc2626] dark:bg-[#f87171]'
+                                : p.isReversed
+                                  ? 'bg-[#ea580c] dark:bg-[#fb923c]'
+                                  : 'bg-[#16a34a] dark:bg-[#4ade80]'
+                            }`}
+                          />
+                          {p.isReversed ? 'Reversed' : p.type.charAt(0) + p.type.slice(1).toLowerCase()}
+                        </span>
                       </div>
-                      <p className="truncate text-[13px] text-text-secondary">
+                      <p className="mt-0.5 truncate text-[12px] text-text-secondary">
                         {p.customerId?.companyName ?? 'Customer'} · {PAYMENT_METHOD_LABELS[p.method]}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-text-tertiary tabular-nums">
+                        {formatDateShort(p.paymentDate)}
                         {p.reference ? ` · ${p.reference}` : ''}
                       </p>
-                      <p className="text-[11px] text-text-secondary">
-                        {new Date(p.paymentDate).toLocaleDateString('en-IN')}
-                      </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       <p
-                        className={`text-[15px] font-bold ${
-                          p.type === 'REVERSAL' ? 'text-status-rose-text' : 'text-status-lime-text'
+                        className={`text-[13.5px] font-semibold tabular-nums ${
+                          p.type === 'REVERSAL'
+                            ? 'text-[#dc2626] dark:text-[#f87171]'
+                            : 'text-status-lime-text'
                         }`}
                       >
                         <Money paise={p.amountPaise} />
@@ -469,14 +511,14 @@ export function AdminPaymentsPage() {
                           disabled={reversingId === p._id}
                           onClick={() => reversePayment(p._id)}
                           aria-label={`Reverse payment ${p.paymentNumber}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-status-rose-background text-status-rose-text transition-opacity hover:opacity-85 disabled:opacity-45 cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#dc2626]/20 bg-status-rose-background text-[#dc2626] transition-opacity hover:opacity-85 disabled:opacity-45 dark:border-[#f87171]/25 dark:text-[#f87171] cursor-pointer"
                           title="Reverse payment"
                         >
                           <RiArrowGoBackLine className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
-                  </Card>
+                  </div>
                 ))}
               </div>
 
@@ -884,7 +926,7 @@ export function AdminSettingsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-[24px] font-semibold tracking-[-0.01em] lg:hidden">Settings</h1>
+      <PageHeading className="lg:hidden">Settings</PageHeading>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
         <div className="space-y-4 lg:col-span-7">

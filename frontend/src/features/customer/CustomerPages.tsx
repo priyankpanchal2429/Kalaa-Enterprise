@@ -43,6 +43,7 @@ import {
   Input,
   Money,
   OrderStepper,
+  PageHeading,
   PageLoader,
   Select,
   Sheet,
@@ -173,9 +174,9 @@ export function CustomerHomePage() {
       <div className="space-y-3.5 lg:hidden">
         {/* Personal Greeting */}
         <div className="px-0.5 leading-tight">
-          <h1 className="truncate text-[20px] font-semibold tracking-tight text-text-primary">
+          <PageHeading className="truncate">
             {greeting}, {displayName.split(' ')[0]}
-          </h1>
+          </PageHeading>
           <p className="mt-0.5 truncate text-[12px] text-text-secondary">{companyLine}</p>
         </div>
 
@@ -415,14 +416,14 @@ export function CustomerHomePage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[12.5px] font-medium text-text-secondary">{greeting}</p>
-            <h1 className="truncate text-[22px] font-semibold tracking-tight text-text-primary">
+            <PageHeading className="truncate">
               {displayName}
               {user?.companyName && user.companyName.trim() !== displayName ? (
                 <span className="ml-2 text-[14px] font-normal text-text-secondary">
                   · {user.companyName.trim()}
                 </span>
               ) : null}
-            </h1>
+            </PageHeading>
           </div>
           <div className="w-full max-w-sm">
             <InstallAppBanner compact />
@@ -1318,7 +1319,7 @@ export function CustomerOrdersPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="px-1 text-[22px] font-bold lg:hidden">My Orders</h1>
+      <PageHeading className="px-0.5 lg:hidden">My Orders</PageHeading>
       {orders.length === 0 ? (
         <EmptyState
           icon={<RiFileList3Line className="h-6 w-6" />}
@@ -1474,7 +1475,7 @@ export function CustomerPaymentsPage() {
   return (
     <div className="space-y-4 lg:space-y-5">
       <div className="flex items-center justify-between gap-2 px-0.5 lg:hidden">
-        <h1 className="truncate text-[20px] font-bold">Account &amp; Ledger</h1>
+        <PageHeading className="truncate">Account &amp; Ledger</PageHeading>
         <Button
           size="sm"
           variant="secondary"

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCachedQuery } from '@/hooks/use-cached-query';
 import { DesktopToolbar } from '@/components/DesktopToolbar';
 import {
+  RiArrowDownSLine,
   RiFileTextLine,
   RiTruckLine,
   RiDownloadLine,
@@ -34,10 +35,12 @@ import {
   Input,
   Money,
   OrderStepper,
+  PageHeading,
   PageLoader,
   Sheet,
   StepProgress,
   Textarea,
+  formatDateShort,
   orderStatusTone,
 } from '../../components/ui';
 import { DesktopAnalyticsChart } from '../../components/DesktopAnalyticsChart';
@@ -604,6 +607,8 @@ export function AdminOrdersPage() {
   const { liveTick, toast } = useApp();
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'grouped' | 'list'>('grouped');
+  const [expandedCustomers, setExpandedCustomers] = useState<Record<string, boolean>>({});
   const [detail, setDetail] = useState<{
     order: OrderSummary & { customerNotes?: string; internalNotes?: string };
     items: Array<{
@@ -654,6 +659,74 @@ export function AdminOrdersPage() {
           o.customerSnapshot.customerCode.toLowerCase().includes(normalizedQuery),
       )
     : orders;
+
+  const customerGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        companyName: string;
+        customerName: string;
+        orders: OrderSummary[];
+        latestAtMs: number;
+        latestDate: string;
+        totalPaise: number;
+      }
+    >();
+
+    for (const o of filteredOrders) {
+      const key =
+        o.customerSnapshot.customerCode?.trim() ||
+        o.customerSnapshot.companyName?.trim().toLowerCase() ||
+        o._id;
+      const ts = new Date(o.createdAt).getTime() || 0;
+      const existing = map.get(key);
+      if (existing) {
+        existing.orders.push(o);
+        existing.totalPaise += o.totalPaise;
+        if (ts > existing.latestAtMs) {
+          existing.latestAtMs = ts;
+          existing.latestDate = o.createdAt;
+        }
+      } else {
+        map.set(key, {
+          key,
+          companyName: o.customerSnapshot.companyName,
+          customerName: o.customerSnapshot.name,
+          orders: [o],
+          latestAtMs: ts,
+          latestDate: o.createdAt,
+          totalPaise: o.totalPaise,
+        });
+      }
+    }
+
+    return Array.from(map.values())
+      .map((g) => ({
+        ...g,
+        orders: [...g.orders].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        ),
+      }))
+      .sort((a, b) => b.latestAtMs - a.latestAtMs);
+  }, [filteredOrders]);
+
+  const toggleCustomerGroup = (key: string) => {
+    setExpandedCustomers((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const orderStatusDotClass = (s: OrderStatus): string => {
+    if (s === 'DELIVERED') return 'bg-[#16a34a] dark:bg-[#4ade80]';
+    if (s === 'CANCELLED') return 'bg-[#dc2626] dark:bg-[#f87171]';
+    if (s === 'NEW_ORDER' || s === 'CONFIRMED') return 'bg-[#2563eb] dark:bg-[#60a5fa]';
+    return 'bg-[#ea580c] dark:bg-[#fb923c]';
+  };
+
+  const newCount = orders.filter((o) => o.status === 'NEW_ORDER').length;
+  const dispatchCount = orders.filter((o) =>
+    ['CONFIRMED', 'PROCESSING', 'READY_FOR_DISPATCH', 'DISPATCHED', 'PARTIALLY_DELIVERED'].includes(o.status),
+  ).length;
+  const deliveredCount = orders.filter((o) => o.status === 'DELIVERED').length;
 
   const openOrder = useCallback(
     async (id: string) => {
@@ -1000,8 +1073,54 @@ export function AdminOrdersPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-[24px] font-bold lg:hidden">Orders</h1>
+    <div className="space-y-3.5 lg:space-y-4">
+      <div className="flex items-center justify-between gap-2 lg:hidden">
+        <PageHeading>Orders</PageHeading>
+        <div
+          role="group"
+          aria-label="Order view mode"
+          className="inline-flex rounded-lg border border-border-default bg-[var(--fintech-surface)] p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode('grouped')}
+            className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+              viewMode === 'grouped'
+                ? 'bg-[#111317] text-white dark:bg-white dark:text-[#111317]'
+                : 'text-text-secondary'
+            }`}
+          >
+            By Client
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className={`rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+              viewMode === 'list'
+                ? 'bg-[#111317] text-white dark:bg-white dark:text-[#111317]'
+                : 'text-text-secondary'
+            }`}
+          >
+            All
+          </button>
+        </div>
+      </div>
+
+      {/* Compact Mobile Queue Summary */}
+      <div className="grid grid-cols-3 gap-2 lg:hidden">
+        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2">
+          <p className="text-[11px] font-medium text-text-secondary">New</p>
+          <p className="mt-0.5 text-[15px] font-semibold text-text-primary tabular-nums">{newCount}</p>
+        </div>
+        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2">
+          <p className="text-[11px] font-medium text-text-secondary">In Dispatch</p>
+          <p className="mt-0.5 text-[15px] font-semibold text-text-primary tabular-nums">{dispatchCount}</p>
+        </div>
+        <div className="rounded-xl border border-border-default bg-[var(--fintech-surface)] px-3 py-2">
+          <p className="text-[11px] font-medium text-text-secondary">Delivered</p>
+          <p className="mt-0.5 text-[15px] font-semibold text-text-primary tabular-nums">{deliveredCount}</p>
+        </div>
+      </div>
 
       <DesktopToolbar
         filters={filters.map((f) => ({
@@ -1015,8 +1134,38 @@ export function AdminOrdersPage() {
         }}
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Search order #, company, mobile..."
+        searchPlaceholder="Search orders"
         countLabel={`${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'}`}
+        actions={
+          <div
+            role="group"
+            aria-label="Order view mode"
+            className="hidden rounded-lg border border-border-default bg-[var(--fintech-surface)] p-0.5 lg:inline-flex"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('grouped')}
+              className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
+                viewMode === 'grouped'
+                  ? 'bg-[#111317] text-white dark:bg-white dark:text-[#111317]'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              By Client
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-[#111317] text-white dark:bg-white dark:text-[#111317]'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              All Orders
+            </button>
+          </div>
+        }
       />
 
       {loading && orders.length === 0 ? (
@@ -1025,34 +1174,109 @@ export function AdminOrdersPage() {
         <EmptyState icon={<RiFileTextLine className="h-6 w-6" />} title="No matching orders" />
       ) : (
         <>
-          {/* Mobile Orders List */}
-          <div className="space-y-2.5 lg:hidden">
-            {filteredOrders.map((o) => (
-              <Card key={o._id} onClick={() => void openOrder(o._id)}>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-bold tabular-nums">{o.orderNumber}</p>
-                    <p className="truncate text-[13px] text-text-secondary">
-                      {o.customerSnapshot.companyName} ·{' '}
-                      {new Date(o.createdAt).toLocaleDateString('en-IN')}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="text-right">
-                      <p className="text-[15px] font-bold">
-                        <Money paise={o.totalPaise} />
-                      </p>
-                      <div className="mt-1 flex justify-end gap-1">
-                        <Badge tone={orderStatusTone(o.status)}>
-                          {ORDER_STATUS_LABELS[o.status]}
-                        </Badge>
-                      </div>
+          {/* Mobile Compact Single-Surface Orders View */}
+          <div className="divide-y divide-separator-border overflow-hidden rounded-[14px] border border-border-default bg-[var(--fintech-surface)] shadow-[var(--fintech-card-shadow)] lg:hidden">
+            {viewMode === 'grouped'
+              ? customerGroups.map((g) => {
+                  const isOpen = Boolean(expandedCustomers[g.key]);
+                  return (
+                    <div key={g.key}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleCustomerGroup(g.key)}
+                        className={`flex w-full items-center justify-between gap-2.5 px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                          isOpen ? 'bg-[var(--fintech-surface-soft)]' : 'hover:bg-[var(--fintech-surface-soft)]/60'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13.5px] font-semibold text-text-primary">
+                            {g.companyName}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-text-secondary tabular-nums">
+                            {g.orders.length} order{g.orders.length === 1 ? '' : 's'} · Latest{' '}
+                            {formatDateShort(g.latestDate)}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-[13px] font-semibold text-text-primary tabular-nums">
+                            <Money paise={g.totalPaise} />
+                          </span>
+                          <span className="flex h-6 w-6 items-center justify-center rounded-md border border-border-default bg-[var(--fintech-surface)] text-text-secondary">
+                            <RiArrowDownSLine
+                              className={`h-4 w-4 transition-transform duration-150 ${
+                                isOpen ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </span>
+                        </div>
+                      </button>
+
+                      {isOpen && (
+                        <div className="divide-y divide-separator-border border-t border-separator-border bg-[var(--fintech-surface)]">
+                          {g.orders.map((o) => (
+                            <button
+                              key={o._id}
+                              type="button"
+                              onClick={() => void openOrder(o._id)}
+                              className="flex w-full items-center justify-between gap-2 py-2.5 pl-4 pr-3 text-left transition-colors active:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <p className="doc-code truncate text-[13px] font-semibold text-text-primary">
+                                  {o.orderNumber}
+                                </p>
+                                <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-secondary tabular-nums">
+                                  <span>{formatDateShort(o.createdAt)}</span>
+                                  <span>·</span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <span className={`h-1.5 w-1.5 rounded-full ${orderStatusDotClass(o.status)}`} />
+                                    {ORDER_STATUS_LABELS[o.status]} · {PAYMENT_STATUS_LABELS[o.paymentStatus]}
+                                  </span>
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <span className="text-[13px] font-semibold text-text-primary tabular-nums">
+                                  <Money paise={o.totalPaise} />
+                                </span>
+                                <RiArrowRightSLine className="h-4 w-4 text-text-tertiary" />
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <RiArrowRightSLine className="h-4 w-4 text-text-secondary" />
-                  </div>
-                </div>
-              </Card>
-            ))}
+                  );
+                })
+              : filteredOrders.map((o) => (
+                  <button
+                    key={o._id}
+                    type="button"
+                    onClick={() => void openOrder(o._id)}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors active:bg-[var(--fintech-surface-soft)] cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-semibold text-text-primary">
+                        {o.customerSnapshot.companyName}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-secondary tabular-nums">
+                        <span className="doc-code">{o.orderNumber}</span>
+                        <span>·</span>
+                        <span>{formatDateShort(o.createdAt)}</span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className={`h-1.5 w-1.5 rounded-full ${orderStatusDotClass(o.status)}`} />
+                          {ORDER_STATUS_LABELS[o.status]}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="text-[13px] font-semibold text-text-primary tabular-nums">
+                        <Money paise={o.totalPaise} />
+                      </span>
+                      <RiArrowRightSLine className="h-4 w-4 text-text-tertiary" />
+                    </div>
+                  </button>
+                ))}
           </div>
 
           {/* Desktop 7/5 Master-Detail Workspace */}
@@ -1061,48 +1285,115 @@ export function AdminOrdersPage() {
               <table className="w-full text-left text-[13.5px]">
                 <thead className="border-b border-border-default bg-[var(--fintech-surface-soft)] text-[11.5px] font-semibold text-text-tertiary">
                   <tr>
-                    <th className="px-4 py-3">Order</th>
-                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">{viewMode === 'grouped' ? 'Customer / Order' : 'Order'}</th>
+                    <th className="px-4 py-3">{viewMode === 'grouped' ? 'Latest / Payment' : 'Customer'}</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-separator-border">
-                  {filteredOrders.map((o) => {
-                    const selected = detail?.order._id === o._id;
-                    return (
-                      <tr
-                        key={o._id}
-                        onClick={() => void openOrder(o._id)}
-                        className={`cursor-pointer transition-colors ${
-                          selected
-                            ? 'bg-[var(--fintech-surface-soft)]'
-                            : 'hover:bg-[var(--fintech-surface-soft)]/70'
-                        }`}
-                      >
-                        <td className="doc-code px-4 py-3.5 font-semibold text-text-primary">
-                          {o.orderNumber}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-semibold text-text-primary">
-                            {o.customerSnapshot.companyName}
-                          </p>
-                          <p className="text-[11.5px] text-text-secondary">
-                            {new Date(o.createdAt).toLocaleDateString('en-IN')} ·{' '}
-                            {o.customerSnapshot.name}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <Badge tone={orderStatusTone(o.status)}>
-                            {ORDER_STATUS_LABELS[o.status]}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums">
-                          <Money paise={o.totalPaise} />
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {viewMode === 'grouped'
+                    ? customerGroups.map((g) => {
+                        const isOpen = Boolean(expandedCustomers[g.key]);
+                        return (
+                          <Fragment key={g.key}>
+                            <tr
+                              onClick={() => toggleCustomerGroup(g.key)}
+                              className={`cursor-pointer transition-colors ${
+                                isOpen
+                                  ? 'bg-[var(--fintech-surface-soft)]'
+                                  : 'hover:bg-[var(--fintech-surface-soft)]/70'
+                              }`}
+                            >
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2">
+                                  <RiArrowDownSLine
+                                    className={`h-4 w-4 shrink-0 text-text-secondary transition-transform duration-150 ${
+                                      isOpen ? 'rotate-180' : ''
+                                    }`}
+                                  />
+                                  <span className="font-semibold text-text-primary">{g.companyName}</span>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 text-[12px] text-text-secondary tabular-nums">
+                                Latest {formatDateShort(g.latestDate)}
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className="text-[12px] font-medium text-text-secondary tabular-nums">
+                                  {g.orders.length} order{g.orders.length === 1 ? '' : 's'}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                                <Money paise={g.totalPaise} />
+                              </td>
+                            </tr>
+                            {isOpen &&
+                              g.orders.map((o) => {
+                                const selected = detail?.order._id === o._id;
+                                return (
+                                  <tr
+                                    key={o._id}
+                                    onClick={() => void openOrder(o._id)}
+                                    className={`cursor-pointer transition-colors ${
+                                      selected
+                                        ? 'bg-[var(--fintech-surface-soft)]'
+                                        : 'hover:bg-[var(--fintech-surface-soft)]/50'
+                                    }`}
+                                  >
+                                    <td className="doc-code py-2.5 pl-10 pr-4 font-semibold text-text-primary">
+                                      {o.orderNumber}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-[12px] text-text-secondary tabular-nums">
+                                      {formatDateShort(o.createdAt)} · {PAYMENT_STATUS_LABELS[o.paymentStatus]}
+                                    </td>
+                                    <td className="px-4 py-2.5">
+                                      <Badge tone={orderStatusTone(o.status)}>
+                                        {ORDER_STATUS_LABELS[o.status]}
+                                      </Badge>
+                                    </td>
+                                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
+                                      <Money paise={o.totalPaise} />
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                          </Fragment>
+                        );
+                      })
+                    : filteredOrders.map((o) => {
+                        const selected = detail?.order._id === o._id;
+                        return (
+                          <tr
+                            key={o._id}
+                            onClick={() => void openOrder(o._id)}
+                            className={`cursor-pointer transition-colors ${
+                              selected
+                                ? 'bg-[var(--fintech-surface-soft)]'
+                                : 'hover:bg-[var(--fintech-surface-soft)]/70'
+                            }`}
+                          >
+                            <td className="doc-code px-4 py-3 font-semibold text-text-primary">
+                              {o.orderNumber}
+                            </td>
+                            <td className="px-4 py-3">
+                              <p className="font-semibold text-text-primary">
+                                {o.customerSnapshot.companyName}
+                              </p>
+                              <p className="text-[11.5px] text-text-secondary">
+                                {formatDateShort(o.createdAt)} · {o.customerSnapshot.name}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <Badge tone={orderStatusTone(o.status)}>
+                                {ORDER_STATUS_LABELS[o.status]}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                              <Money paise={o.totalPaise} />
+                            </td>
+                          </tr>
+                        );
+                      })}
                 </tbody>
               </table>
             </div>

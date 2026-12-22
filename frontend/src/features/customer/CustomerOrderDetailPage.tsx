@@ -26,6 +26,7 @@ import {
   InfoSection,
   Money,
   OrderStepper,
+  PageHeading,
   PageLoader,
   orderStatusTone,
 } from '@/components/ui';
@@ -168,7 +169,7 @@ export function CustomerOrderDetailPage() {
         >
           <RiArrowLeftLine className="h-4 w-4" />
         </button>
-        <h1 className="text-headline-semibold text-text-primary">Order Details</h1>
+        <PageHeading>Order Details</PageHeading>
         <div className="w-9" />
       </div>
 

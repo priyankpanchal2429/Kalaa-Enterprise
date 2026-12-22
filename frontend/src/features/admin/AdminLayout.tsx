@@ -15,6 +15,7 @@ import {
   RiWallet3Line,
 } from '@remixicon/react';
 import { useApp } from '@/contexts/AppContext';
+import { PAGE_HEADING_CLASS } from '@/components/ui';
 import { BrandLockup } from '@/components/BrandLogo';
 import { Avatar } from '@/components/base/avatar/avatar';
 import { MobileDock } from '@/components/MobileDock';
@@ -224,7 +225,7 @@ export function AdminLayout() {
         {/* Desktop Editorial Topbar */}
         <header className="sticky top-0 z-20 hidden h-[60px] items-center justify-between gap-4 border-b border-border-default bg-[var(--fintech-canvas)]/90 px-7 backdrop-blur-md lg:flex">
           <div className="flex items-center gap-3">
-            <h1 className="text-[18px] font-semibold tracking-[-0.02em] text-text-primary">
+            <h1 className={PAGE_HEADING_CLASS}>
               {ADMIN_PAGE_TITLES[location.pathname] ?? 'Overview'}
             </h1>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-[var(--fintech-surface)] px-2.5 py-0.5 text-[11.5px] font-medium text-text-secondary">
